@@ -78,79 +78,20 @@ Each prompt focuses on one task, making the workflow:
 ## Implementation
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/11-prompt-chaining/basic_prompt_chaining.py
+
 from typing import List, Dict, Any
 import anthropic
-
 class PromptChain:
-    """Sequential chain of specialized prompts."""
-
     def __init__(self, api_key: str):
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.chain: List[Dict[str, str]] = []
-
     def add_prompt(self, name: str, template: str):
-        """Add prompt to chain."""
-        self.chain.append({"name": name, "template": template})
         return self
-
     def run(self, initial_input: str) -> Dict[str, str]:
-        """Execute chain sequentially."""
-        state = {"input": initial_input}
-        current_output = initial_input
-
-        for prompt_spec in self.chain:
-            name = prompt_spec["name"]
-            template = prompt_spec["template"]
-
-            # Inject previous output
-            prompt = template.replace("{input}", current_output)
-
-            # Call LLM
-            response = self.client.messages.create(
-                model="claude-sonnet-4-5",
-                max_tokens=1024,
-                messages=[{"role": "user", "content": prompt}]
-            )
-
-            current_output = response.content[0].text.strip()
-            state[name] = current_output
-
-            print(f"[{name}] Complete")
-
-        state["final_output"] = current_output
-        return state
-
-
-# Usage: Code Review Chain
-chain = PromptChain(api_key="your-key")
-
-chain.add_prompt(
-    "analyze",
-    "Analyze this code for potential issues:\n\n{input}\n\nList all issues:"
-).add_prompt(
-    "prioritize",
-    "Issues found:\n{input}\n\nPrioritize by severity (critical/high/medium/low):"
-).add_prompt(
-    "explain",
-    "Prioritized issues:\n{input}\n\nExplain the top 3 critical issues in detail:"
-).add_prompt(
-    "suggest",
-    "Critical issues:\n{input}\n\nSuggest specific fixes for each issue:"
-).add_prompt(
-    "implement",
-    "Suggested fixes:\n{input}\n\nImplement the fixes as code patches:"
-)
-
-code = """
 def process_data(data):
     result = []
     for item in data:
-        result.append(item / 0)  # Bug!
     return result
-"""
-
-result = chain.run(code)
-print(result["implement"])
 ```
 
 ---
@@ -158,60 +99,13 @@ print(result["implement"])
 ## Advanced: Conditional Chaining
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/11-prompt-chaining/basic_prompt_chaining.py
+
 class ConditionalChain(PromptChain):
-    """Chain with conditional branching."""
-
     def add_conditional_prompt(self, name: str, template: str,
-                                condition: callable):
-        """Add prompt that only runs if condition is met."""
-        self.chain.append({
-            "name": name,
-            "template": template,
-            "condition": condition
-        })
         return self
-
     def run(self, initial_input: str) -> Dict[str, str]:
-        """Execute chain with conditional steps."""
-        state = {"input": initial_input}
-        current_output = initial_input
-
-        for prompt_spec in self.chain:
-            # Check condition if present
-            if "condition" in prompt_spec:
-                if not prompt_spec["condition"](state):
-                    print(f"[{prompt_spec['name']}] Skipped")
-                    continue
-
-            # Execute prompt
-            name = prompt_spec["name"]
-            template = prompt_spec["template"]
-            prompt = template.replace("{input}", current_output)
-
-            response = self.client.messages.create(
-                model="claude-sonnet-4-5",
-                max_tokens=1024,
-                messages=[{"role": "user", "content": prompt}]
-            )
-
-            current_output = response.content[0].text.strip()
-            state[name] = current_output
-
-        state["final_output"] = current_output
-        return state
-
-
-# Usage with conditions
-chain = ConditionalChain(api_key="your-key")
-
-chain.add_prompt(
-    "check_quality",
-    "Rate code quality (1-10):\n{input}"
-).add_conditional_prompt(
-    "refactor",
-    "Refactor this low-quality code:\n{input}",
-    condition=lambda state: int(state.get("check_quality", "10")) < 5
-)
 ```
 
 ---

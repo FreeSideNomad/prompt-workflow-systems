@@ -111,47 +111,13 @@ Many tasks benefit from **iteration**—generating output, evaluating it, and re
 ### The Basic Loop
 
 ```python
+# Simplified for illustration
+# See full examples in code/examples/
+
 def summarize_with_refinement(paper_text: str, iterations: int = 2) -> str:
     """Summarize, then refine based on self-critique."""
-
-    # Initial summary
-    summary = summarize_paper_structured(paper_text)
-
-    # Refinement loop
-    for i in range(iterations):
-        # Critique current summary
-        critique = client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=300,
-            messages=[{
-                "role": "user",
-                "content": f"""Critique this summary of a research paper:
-
-Summary: {summary}
-
 What's missing or unclear? Be specific."""
-            }]
-        ).content[0].text
-
-        # Refine based on critique
-        summary = client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=500,
-            messages=[{
-                "role": "user",
-                "content": f"""Improve this summary based on the critique:
-
-Original summary: {summary}
-
-Critique: {critique}
-
 Improved summary:"""
-            }]
-        ).content[0].text
-
-        print(f"Iteration {i+1} complete")
-
-    return summary
 ```
 
 **This introduces several key concepts:**
@@ -166,66 +132,14 @@ Improved summary:"""
 Fixed iterations are crude. Better: **stop when quality is sufficient**.
 
 ```python
+# Simplified for illustration
+# See full examples in code/examples/
+
 def summarize_until_good(paper_text: str, max_iterations: int = 5) -> str:
     """Refine until summary meets quality criteria."""
-
-    summary = summarize_paper_structured(paper_text)
-
-    for i in range(max_iterations):
-        # Evaluate quality (score 1-10)
-        evaluation = client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=100,
-            messages=[{
-                "role": "user",
-                "content": f"""Rate this research paper summary on quality (1-10):
-
-Summary: {summary}
-
-Consider: accuracy, completeness, clarity, conciseness.
-
 Score (just the number):"""
-            }]
-        ).content[0].text.strip()
-
-        score = int(evaluation)
-        print(f"Iteration {i+1}: Quality score = {score}")
-
-        # Termination condition
-        if score >= 8:
-            print("Quality threshold met!")
-            break
-
-        # Otherwise, refine
-        critique = client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=300,
-            messages=[{
-                "role": "user",
-                "content": f"""This summary scored {score}/10. What needs improvement?
-
-Summary: {summary}
-
 Specific improvements needed:"""
-            }]
-        ).content[0].text
-
-        summary = client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=500,
-            messages=[{
-                "role": "user",
-                "content": f"""Improve this summary:
-
-{summary}
-
-Improvements needed: {critique}
-
 Improved summary:"""
-            }]
-        ).content[0].text
-
-    return summary
 ```
 
 **Now we have a state machine:**
@@ -248,52 +162,13 @@ Improved summary:"""
 For complex workflows, explicit state management helps:
 
 ```python
+# Simplified for illustration
+# See full examples in code/examples/
+
 from typing import TypedDict, List
-
 class SummaryState(TypedDict):
-    paper_text: str
-    summary: str
-    critiques: List[str]
-    scores: List[int]
-    iteration: int
-
 def summarize_with_state(paper_text: str) -> SummaryState:
     """Summarize with explicit state tracking."""
-
-    state: SummaryState = {
-        "paper_text": paper_text,
-        "summary": "",
-        "critiques": [],
-        "scores": [],
-        "iteration": 0
-    }
-
-    # Initial summary
-    state["summary"] = summarize_paper_structured(state["paper_text"])
-
-    while state["iteration"] < 5:
-        state["iteration"] += 1
-
-        # Evaluate
-        score = evaluate_summary(state["summary"])
-        state["scores"].append(score)
-
-        if score >= 8:
-            break
-
-        # Critique and refine
-        critique = critique_summary(state["summary"], score)
-        state["critiques"].append(critique)
-
-        state["summary"] = refine_summary(state["summary"], critique)
-
-    return state
-
-# Now we can inspect the full history
-result = summarize_with_state(paper)
-print(f"Final summary after {result['iteration']} iterations")
-print(f"Score progression: {result['scores']}")
-print(f"Final score: {result['scores'][-1]}")
 ```
 
 **Benefits of explicit state:**
@@ -320,156 +195,44 @@ Now let's build a true multi-agent system using the **Planner-Executor-Critic (P
 ### The Solution: Three Specialized Agents
 
 ```python
+# Simplified for illustration
+# See full examples in code/examples/
+
 class PlannerAgent:
     """Creates structured plans for complex tasks."""
-
     def __init__(self, client):
-        self.client = client
-
     def plan(self, goal: str) -> str:
-        """Create a structured plan to achieve goal."""
-
         prompt = f"""You are a strategic planner. Create a detailed plan for this goal:
-
-Goal: {goal}
-
-Create a step-by-step plan with:
-1. Research questions to answer
-2. Outline structure (sections and subsections)
-3. Key points to cover in each section
-
-Plan:"""
-
         response = self.client.messages.create(
             model="claude-sonnet-4-5",
             max_tokens=1000,
             messages=[{"role": "user", "content": prompt}]
-        )
-
         return response.content[0].text
-
-
 class ExecutorAgent:
-    """Executes plans by generating content."""
-
-    def __init__(self, client):
-        self.client = client
-
-    def execute(self, plan: str, step: str) -> str:
-        """Execute a specific step from the plan."""
-
-        prompt = f"""You are a research writer. Execute this step from the plan:
-
-Overall plan:
-{plan}
-
-Current step to execute:
-{step}
-
-Write comprehensive, accurate content for this step:"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=2000,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text
-
-
-class CriticAgent:
-    """Evaluates outputs and suggests improvements."""
-
-    def __init__(self, client):
-        self.client = client
-
-    def critique(self, plan: str, output: str) -> dict:
-        """Evaluate output against plan."""
-
-        prompt = f"""You are a critical reviewer. Evaluate this output:
-
-Plan: {plan}
-
-Output: {output}
-
-Provide:
-1. Quality score (1-10)
-2. What's done well
-3. What needs improvement
-4. Specific actionable feedback
-
-Format as:
-SCORE: [number]
-STRENGTHS: [list]
-WEAKNESSES: [list]
-FEEDBACK: [specific improvements]"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=800,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        # Parse response (simplified)
-        text = response.content[0].text
-        score = int(text.split("SCORE:")[1].split("\n")[0].strip())
-
-        return {
-            "score": score,
-            "full_critique": text
-        }
+    # ... additional implementation ...
 ```
 
 ### Orchestrating the Agents
 
 ```python
+# Simplified for illustration
+# See full examples in code/examples/
+
 class PECOrchestrator:
     """Orchestrates Planner-Executor-Critic workflow."""
-
     def __init__(self, api_key: str):
-        client = anthropic.Anthropic(api_key=api_key)
-        self.planner = PlannerAgent(client)
-        self.executor = ExecutorAgent(client)
-        self.critic = CriticAgent(client)
-
     def create_report(self, topic: str) -> str:
-        """Create research report using PEC pattern."""
-
-        print("📋 Planning...")
         plan = self.planner.plan(f"Create a research report on: {topic}")
-        print(f"Plan created: {len(plan)} chars\n")
-
-        print("✍️  Executing...")
         draft = self.executor.execute(plan, "Write the full report based on this plan")
-        print(f"Draft created: {len(draft)} chars\n")
-
-        # Critique-refine loop
         for i in range(3):
-            print(f"🔍 Critique iteration {i+1}...")
             critique = self.critic.critique(plan, draft)
-
-            print(f"Score: {critique['score']}/10")
-
             if critique['score'] >= 8:
-                print("✅ Quality threshold met!")
-                break
-
-            print("🔧 Refining based on feedback...")
             draft = self.executor.execute(
-                plan,
-                f"Revise the report based on this feedback:\n{critique['full_critique']}"
-            )
-
         return draft
-
-
-# Usage
 orchestrator = PECOrchestrator(api_key="your-key")
 report = orchestrator.create_report("Retrieval-Augmented Generation in LLMs")
 print("\n" + "="*50)
-print("FINAL REPORT")
 print("="*50)
-print(report)
 ```
 
 ### What We've Built

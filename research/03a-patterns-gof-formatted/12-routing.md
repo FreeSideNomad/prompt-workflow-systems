@@ -77,130 +77,27 @@ Router classifies intent and dispatches to appropriate specialist.
 ## Implementation
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/12-routing/basic_routing.py
+
 from typing import Dict, List, Callable
 import anthropic
-
 class Route:
-    """Single route definition."""
-
     def __init__(self, name: str, keywords: List[str], handler: Callable):
-        self.name = name
-        self.keywords = keywords
-        self.handler = handler
-
-
 class SemanticRouter:
-    """Route requests to specialized handlers."""
-
     def __init__(self, api_key: str):
         self.client = anthropic.Anthropic(api_key=api_key)
         self.routes: List[Route] = []
         self.default_handler = None
-
     def add_route(self, name: str, keywords: List[str], handler: Callable):
-        """Register a route."""
-        route = Route(name, keywords, handler)
-        self.routes.append(route)
-        return self
-
     def set_default(self, handler: Callable):
-        """Set default handler for unmatched requests."""
         self.default_handler = handler
-        return self
-
     def classify(self, user_input: str) -> str:
-        """Classify user intent using LLM."""
-        routes_desc = "\n".join([
-            f"- {r.name}: {', '.join(r.keywords)}"
-            for r in self.routes
-        ])
-
-        prompt = f"""Classify this user request into ONE category:
-
-User request: {user_input}
-
-Available categories:
-{routes_desc}
-
-Respond with ONLY the category name."""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=50,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text.strip()
-
     def route(self, user_input: str) -> str:
-        """Classify and route to handler."""
-        # Classify intent
-        intent = self.classify(user_input)
-
-        # Find matching route
-        for route in self.routes:
-            if route.name.lower() == intent.lower():
-                print(f"[Router] Routing to: {route.name}")
-                return route.handler(user_input)
-
-        # Fallback to default
-        if self.default_handler:
-            print(f"[Router] Using default handler")
-            return self.default_handler(user_input)
-
-        return "Sorry, I couldn't handle that request."
-
-
-# Handler functions
 def code_handler(request: str) -> str:
-    """Handle coding requests."""
-    return f"[Code Expert] Processing: {request}"
-
 def writing_handler(request: str) -> str:
-    """Handle creative writing."""
-    return f"[Writer] Processing: {request}"
-
 def analysis_handler(request: str) -> str:
-    """Handle data analysis."""
-    return f"[Analyst] Processing: {request}"
-
 def support_handler(request: str) -> str:
-    """Handle support requests."""
-    return f"[Support] Processing: {request}"
-
-
-# Usage
-router = SemanticRouter(api_key="your-key")
-
-router.add_route(
-    "code",
-    ["programming", "debug", "implement", "function"],
-    code_handler
-).add_route(
-    "writing",
-    ["write", "creative", "story", "essay"],
-    writing_handler
-).add_route(
-    "analysis",
-    ["analyze", "data", "statistics", "trends"],
-    analysis_handler
-).add_route(
-    "support",
-    ["help", "how to", "question", "explain"],
-    support_handler
-).set_default(support_handler)
-
-# Test routing
-requests = [
-    "Debug this Python function",
-    "Write a story about AI",
-    "Analyze sales trends",
-    "How do I use this feature?"
-]
-
-for req in requests:
-    result = router.route(req)
-    print(result)
 ```
 
 ---
@@ -208,29 +105,16 @@ for req in requests:
 ## LangChain Implementation
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/12-routing/basic_routing.py
+
 from langchain.schema.runnable import RunnableBranch
 from langchain.prompts import ChatPromptTemplate
 from langchain_anthropic import ChatAnthropic
-
 llm = ChatAnthropic(model="claude-sonnet-4-5")
-
-# Define specialized chains
 code_chain = ChatPromptTemplate.from_template(
-    "As a coding expert: {input}"
-) | llm
-
 writing_chain = ChatPromptTemplate.from_template(
-    "As a creative writer: {input}"
-) | llm
-
-# Create router
 router = RunnableBranch(
-    (lambda x: "code" in x["input"].lower(), code_chain),
-    (lambda x: "write" in x["input"].lower(), writing_chain),
-    writing_chain  # default
-)
-
-# Use router
 result = router.invoke({"input": "Debug my code"})
 ```
 
@@ -239,57 +123,22 @@ result = router.invoke({"input": "Debug my code"})
 ## Embedding-Based Routing
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/12-routing/basic_routing.py
+
 from numpy import dot
 from numpy.linalg import norm
-
 class EmbeddingRouter:
-    """Route using semantic embeddings."""
-
     def __init__(self, client):
-        self.client = client
-        self.routes: Dict[str, Dict] = {}
-
     def add_route(self, name: str, examples: List[str], handler: Callable):
-        """Add route with example queries."""
         # Compute embedding centroid for examples
         embeddings = [self.get_embedding(ex) for ex in examples]
         centroid = sum(embeddings) / len(embeddings)
-
         self.routes[name] = {
-            "centroid": centroid,
-            "handler": handler
-        }
-
     def get_embedding(self, text: str):
-        """Get embedding vector (pseudo-code)."""
-        # Use embedding API
-        return [0.1, 0.2, 0.3]  # Placeholder
-
     def cosine_similarity(self, a, b):
-        """Compute similarity between vectors."""
         return dot(a, b) / (norm(a) * norm(b))
-
     def route(self, user_input: str) -> str:
-        """Route based on embedding similarity."""
-        query_embedding = self.get_embedding(user_input)
-
-        # Find most similar route
-        best_match = None
-        best_score = -1
-
-        for name, route_info in self.routes.items():
-            score = self.cosine_similarity(
-                query_embedding,
-                route_info["centroid"]
-            )
-            if score > best_score:
-                best_score = score
-                best_match = name
-
-        if best_match:
-            return self.routes[best_match]["handler"](user_input)
-
-        return "No matching route found."
 ```
 
 ---

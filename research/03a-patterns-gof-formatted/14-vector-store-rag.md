@@ -73,116 +73,25 @@ User Query → Embedding → Vector Search → Retrieve Docs →
 ## Implementation
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/14-vector-store-rag/basic_vector_store_rag.py
+
 from typing import List, Dict
 import numpy as np
 import anthropic
-
 class VectorStore:
-    """Simple in-memory vector store."""
-
     def __init__(self):
-        self.documents: List[str] = []
-        self.embeddings: List[np.ndarray] = []
-
     def add_documents(self, docs: List[str], embeddings: List[np.ndarray]):
-        """Add documents with their embeddings."""
-        self.documents.extend(docs)
-        self.embeddings.extend(embeddings)
-
     def similarity_search(self, query_embedding: np.ndarray, k: int = 3) -> List[str]:
-        """Find k most similar documents."""
-        scores = [
-            np.dot(query_embedding, doc_emb) /
-            (np.linalg.norm(query_embedding) * np.linalg.norm(doc_emb))
-            for doc_emb in self.embeddings
-        ]
-
-        # Get top-k indices
-        top_k_indices = np.argsort(scores)[-k:][::-1]
-
-        return [self.documents[i] for i in top_k_indices]
-
-
 class RAGSystem:
-    """Retrieval-Augmented Generation system."""
-
     def __init__(self, api_key: str):
         self.client = anthropic.Anthropic(api_key=api_key)
         self.vector_store = VectorStore()
-
     def get_embedding(self, text: str) -> np.ndarray:
-        """Get embedding for text (placeholder)."""
-        # In production, use actual embedding API
-        # e.g., OpenAI, Cohere, or Anthropic embeddings
-        return np.random.rand(384)  # Placeholder
-
     def index_documents(self, documents: List[str]):
-        """Index documents into vector store."""
-        embeddings = [self.get_embedding(doc) for doc in documents]
-        self.vector_store.add_documents(documents, embeddings)
-
     def retrieve(self, query: str, k: int = 3) -> List[str]:
-        """Retrieve relevant documents."""
-        query_embedding = self.get_embedding(query)
-        return self.vector_store.similarity_search(query_embedding, k)
-
     def generate(self, query: str, context_docs: List[str]) -> str:
-        """Generate answer using retrieved context."""
-        context = "\n\n".join([
-            f"Document {i+1}:\n{doc}"
-            for i, doc in enumerate(context_docs)
-        ])
-
-        prompt = f"""Answer the question using ONLY information from the provided documents. If the answer is not in the documents, say so.
-
-Documents:
-{context}
-
-Question: {query}
-
-Answer:"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=1024,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text.strip()
-
     def query(self, question: str) -> Dict[str, any]:
-        """End-to-end RAG query."""
-        # Retrieve relevant documents
-        retrieved_docs = self.retrieve(question, k=3)
-
-        # Generate answer
-        answer = self.generate(question, retrieved_docs)
-
-        return {
-            "question": question,
-            "answer": answer,
-            "sources": retrieved_docs
-        }
-
-
-# Usage
-rag = RAGSystem(api_key="your-key")
-
-# Index knowledge base
-knowledge_base = [
-    "Python was created by Guido van Rossum in 1991.",
-    "Python is known for its simple, readable syntax.",
-    "Python supports multiple programming paradigms.",
-    "The Python Software Foundation manages Python development.",
-    "Python 3.0 was released in 2008 with breaking changes."
-]
-
-rag.index_documents(knowledge_base)
-
-# Query
-result = rag.query("Who created Python?")
-print(result["answer"])
-print("\nSources:", result["sources"])
 ```
 
 ---
@@ -190,29 +99,21 @@ print("\nSources:", result["sources"])
 ## LangChain Implementation
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/14-vector-store-rag/basic_vector_store_rag.py
+
 from langchain_community.vectorstores import Chroma
 from langchain_anthropic import ChatAnthropic
 from langchain.chains import RetrievalQA
 from langchain_community.embeddings import HuggingFaceEmbeddings
-
-# Setup
 embeddings = HuggingFaceEmbeddings()
 llm = ChatAnthropic(model="claude-sonnet-4-5")
-
-# Create vector store
 documents = [...]  # List of documents
 vectorstore = Chroma.from_texts(documents, embeddings)
-
-# Create RAG chain
 qa_chain = RetrievalQA.from_chain_type(
     llm=llm,
     retriever=vectorstore.as_retriever(search_kwargs={"k": 3}),
     return_source_documents=True
-)
-
-# Query
-result = qa_chain({"query": "Who created Python?"})
-print(result["result"])
 ```
 
 ---
@@ -220,40 +121,20 @@ print(result["result"])
 ## Advanced: Re-ranking
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/14-vector-store-rag/basic_vector_store_rag.py
+
 class ReRankingRAG(RAGSystem):
-    """RAG with re-ranking for better relevance."""
-
     def retrieve_and_rerank(self, query: str, k: int = 10, top_k: int = 3) -> List[str]:
-        """Retrieve many, then re-rank to top_k."""
-        # Initial retrieval (over-fetch)
         candidates = self.retrieve(query, k=k)
-
-        # Re-rank using LLM
         docs_text = "\n\n".join([
-            f"Document {i+1}:\n{doc}"
             for i, doc in enumerate(candidates)
-        ])
-
-        prompt = f"""Rank these documents by relevance to the query.
-Return ONLY the numbers of the top {top_k} most relevant documents, comma-separated.
-
-Query: {query}
-
-{docs_text}
-
-Top {top_k} document numbers:"""
-
         response = self.client.messages.create(
             model="claude-sonnet-4-5",
             max_tokens=50,
             messages=[{"role": "user", "content": prompt}]
-        )
-
-        # Parse rankings (simplified)
         rankings = response.content[0].text.strip()
-        # Get top documents based on re-ranking
         # ... (parse and return top documents)
-
         return candidates[:top_k]  # Placeholder
 ```
 

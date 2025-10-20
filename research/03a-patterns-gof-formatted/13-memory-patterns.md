@@ -81,68 +81,22 @@ Implement memory layers:
 ### Short-term Memory (Buffer)
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/13-memory-patterns/basic_memory_patterns.py
+
 from typing import List, Dict
 import anthropic
-
 class ConversationBuffer:
-    """Simple message buffer for short-term memory."""
-
     def __init__(self, max_messages: int = 10):
-        self.messages: List[Dict[str, str]] = []
-        self.max_messages = max_messages
-
     def add_message(self, role: str, content: str):
-        """Add message to buffer."""
-        self.messages.append({"role": role, "content": content})
-
-        # Keep only recent messages
         if len(self.messages) > self.max_messages:
             self.messages = self.messages[-self.max_messages:]
-
     def get_messages(self) -> List[Dict[str, str]]:
-        """Get conversation history."""
-        return self.messages
-
     def clear(self):
-        """Clear buffer."""
         self.messages = []
-
-
 class MemoryAgent:
-    """Agent with conversation memory."""
-
     def __init__(self, api_key: str):
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.memory = ConversationBuffer(max_messages=10)
-
     def chat(self, user_message: str) -> str:
-        """Chat with memory."""
-        # Add user message to memory
-        self.memory.add_message("user", user_message)
-
-        # Call LLM with full history
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=1024,
-            messages=self.memory.get_messages()
-        )
-
-        assistant_message = response.content[0].text
-
-        # Add assistant response to memory
-        self.memory.add_message("assistant", assistant_message)
-
-        return assistant_message
-
-
-# Usage
-agent = MemoryAgent(api_key="your-key")
-
-print(agent.chat("My name is Alice"))
-# "Nice to meet you, Alice!"
-
-print(agent.chat("What's my name?"))
-# "Your name is Alice."
 ```
 
 ---
@@ -150,59 +104,21 @@ print(agent.chat("What's my name?"))
 ### Long-term Memory (Summarization)
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/13-memory-patterns/basic_memory_patterns.py
+
 class SummarizingMemory:
-    """Compress old messages into summaries."""
-
     def __init__(self, client, max_messages: int = 10):
-        self.client = client
-        self.messages: List[Dict[str, str]] = []
-        self.summary: str = ""
-        self.max_messages = max_messages
-
     def add_message(self, role: str, content: str):
-        """Add message and summarize if needed."""
-        self.messages.append({"role": role, "content": content})
-
         if len(self.messages) > self.max_messages:
-            # Summarize old messages
             self.summary = self._create_summary()
-            # Keep only recent messages
             self.messages = self.messages[-5:]
-
     def _create_summary(self) -> str:
-        """Create summary of conversation history."""
-        conversation = "\n".join([
-            f"{msg['role']}: {msg['content']}"
-            for msg in self.messages[:-5]
-        ])
-
-        prompt = f"""Summarize this conversation, preserving key facts:
-
-{conversation}
-
-Summary:"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=500,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text.strip()
-
     def get_context(self) -> str:
-        """Get full context (summary + recent messages)."""
         context = ""
         if self.summary:
             context = f"Previous conversation summary:\n{self.summary}\n\n"
-
         context += "Recent conversation:\n"
-        context += "\n".join([
-            f"{msg['role']}: {msg['content']}"
-            for msg in self.messages
-        ])
-
-        return context
 ```
 
 ---
@@ -210,47 +126,21 @@ Summary:"""
 ### Entity Memory
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/13-memory-patterns/basic_memory_patterns.py
+
 class EntityMemory:
-    """Track facts about specific entities."""
-
     def __init__(self, client):
-        self.client = client
-        self.entities: Dict[str, Dict[str, str]] = {}
-
     def extract_entities(self, conversation: str):
-        """Extract and update entity information."""
-        prompt = f"""Extract entities and facts from this conversation:
-
-{conversation}
-
-Format as JSON:
-{{
-  "person_name": {{"attribute": "value", ...}},
-  ...
-}}"""
-
         response = self.client.messages.create(
             model="claude-sonnet-4-5",
             max_tokens=500,
             messages=[{"role": "user", "content": prompt}]
-        )
-
-        # Parse and update entities (simplified)
-        # In production, use structured output
-        # self.entities.update(parsed_entities)
-
     def get_entity_info(self, entity_name: str) -> Dict[str, str]:
-        """Retrieve information about entity."""
-        return self.entities.get(entity_name, {})
-
     def get_context_for_entities(self, entities: List[str]) -> str:
-        """Get context about mentioned entities."""
         context = "Known information:\n"
         for entity in entities:
             info = self.get_entity_info(entity)
-            if info:
-                context += f"- {entity}: {info}\n"
-        return context
 ```
 
 ---

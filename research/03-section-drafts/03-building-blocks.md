@@ -154,36 +154,21 @@ Never assume. When in doubt, ask."""
 Roles become powerful when composed:
 
 ```python
+# Simplified for illustration
+# See full examples in code/examples/
+
 class MultiRoleAgent:
     """Agent that can switch between roles."""
-
-    ROLES = {
-        "planner": PLANNER_ROLE,
-        "executor": EXECUTOR_ROLE,
-        "critic": CRITIC_ROLE,
-        "coder": CODER_ROLE,
-    }
-
     def __init__(self, client):
-        self.client = client
-
     def act_as(self, role: str, task: str) -> str:
-        """Execute task in specified role."""
         role_prompt = self.ROLES[role]
-
         prompt = f"{role_prompt}\n\n{task}"
-
         response = self.client.messages.create(
             model="claude-sonnet-4-5",
             max_tokens=2000,
             messages=[{"role": "user", "content": prompt}]
-        )
-
         return response.content[0].text
-
-# Usage
 agent = MultiRoleAgent(client)
-
 plan = agent.act_as("planner", "Build a todo app")
 code = agent.act_as("coder", f"Implement this plan:\n{plan}")
 review = agent.act_as("critic", f"Review this code:\n{code}")
@@ -260,82 +245,22 @@ Be specific. Reference line numbers when possible.
 ### Implementing a Skills Registry
 
 ```python
+# Simplified for illustration
+# See full examples in code/examples/
+
 import yaml
 from pathlib import Path
 from typing import Dict, Any
-
 class Skill:
     """Represents a single skill."""
-
     def __init__(self, path: Path):
-        content = path.read_text()
-
-        # Split frontmatter and body
-        parts = content.split("---", 2)
-        self.metadata = yaml.safe_load(parts[1])
-        self.template = parts[2].strip()
-
     def render(self, **kwargs) -> str:
-        """Render skill template with variables."""
         prompt = self.template
-
-        # Simple template substitution
         for key, value in kwargs.items():
             prompt = prompt.replace(f"{{{{{key}}}}}", str(value))
-
         return prompt
-
-
 class SkillsRegistry:
-    """Manages collection of skills."""
-
-    def __init__(self, skills_dir: str = "skills"):
-        self.skills_dir = Path(skills_dir)
-        self.skills: Dict[str, Skill] = {}
-        self._load_skills()
-
-    def _load_skills(self):
-        """Load all skills from directory."""
-        for skill_file in self.skills_dir.glob("*.md"):
-            skill = Skill(skill_file)
-            self.skills[skill.metadata["name"]] = skill
-
-    def get(self, name: str) -> Skill:
-        """Get skill by name."""
-        return self.skills[name]
-
-    def list(self) -> list:
-        """List all available skills."""
-        return [
-            {
-                "name": skill.metadata["name"],
-                "description": skill.metadata["description"],
-                "version": skill.metadata["version"]
-            }
-            for skill in self.skills.values()
-        ]
-
-
-# Usage
-registry = SkillsRegistry("./skills")
-
-# List available skills
-print(registry.list())
-
-# Use a skill
-reviewer_skill = registry.get("code_reviewer")
-prompt = reviewer_skill.render(
-    language="Python",
-    code="def divide(a, b):\n    return a / b"
-)
-
-response = client.messages.create(
-    model="claude-sonnet-4-5",
-    max_tokens=1000,
-    messages=[{"role": "user", "content": prompt}]
-)
-
-print(response.content[0].text)
+    # ... additional implementation ...
 ```
 
 ### Benefits of Skills
@@ -361,137 +286,45 @@ When agents collaborate, they need **well-defined interfaces**. Contracts specif
 ### Structured Outputs with JSON
 
 ```python
+# Simplified for illustration
+# See full examples in code/examples/
+
 import json
 from typing import TypedDict, List
-
 class CodeReviewOutput(TypedDict):
-    summary: str
-    bugs: List[str]
-    style_issues: List[str]
-    performance_issues: List[str]
-    security_issues: List[str]
-    suggestions: List[str]
-    score: int
-
-
 def review_code(code: str, language: str) -> CodeReviewOutput:
     """Review code with structured output."""
-
-    prompt = f"""Review this {language} code and respond with ONLY valid JSON (no markdown, no explanation):
-
-{code}
-
-JSON format:
-{{
-  "summary": "string",
-  "bugs": ["string"],
-  "style_issues": ["string"],
-  "performance_issues": ["string"],
-  "security_issues": ["string"],
-  "suggestions": ["string"],
-  "score": number
 }}"""
-
-    response = client.messages.create(
-        model="claude-sonnet-4-5",
-        max_tokens=1500,
-        messages=[{"role": "user", "content": prompt}]
-    )
-
-    # Parse JSON
-    review_json = json.loads(response.content[0].text)
-
-    return review_json
 ```
 
 ### Schema Validation
 
 ```python
-from pydantic import BaseModel, Field, validator
+# Simplified for illustration
+# See full examples in code/examples/
 
+from pydantic import BaseModel, Field, validator
 class CodeReview(BaseModel):
     """Validated code review output."""
-
-    summary: str = Field(..., min_length=10, max_length=500)
-    bugs: List[str]
-    style_issues: List[str]
-    performance_issues: List[str]
-    security_issues: List[str]
-    suggestions: List[str]
-    score: int = Field(..., ge=1, le=10)
-
-    @validator('score')
     def score_must_be_valid(cls, v):
-        if v < 1 or v > 10:
-            raise ValueError('Score must be between 1 and 10')
-        return v
-
-
 def review_code_validated(code: str, language: str) -> CodeReview:
-    """Review code with schema validation."""
-
-    # Get LLM response
     raw_output = review_code(code, language)
-
-    # Validate against schema
     validated = CodeReview(**raw_output)
-
     return validated
-
-# Usage
-try:
     review = review_code_validated(python_code, "Python")
-    print(f"Score: {review.score}/10")
-    print(f"Found {len(review.bugs)} bugs")
-except Exception as e:
-    print(f"Validation failed: {e}")
 ```
 
 ### Contracts in Multi-Agent Systems
 
 ```python
+# Simplified for illustration
+# See full examples in code/examples/
+
 class PlannerOutput(BaseModel):
-    steps: List[str]
-    dependencies: Dict[str, List[str]]
-    estimated_time: int  # minutes
-
 class ExecutorInput(BaseModel):
-    step_description: str
-    context: Dict[str, Any]
-    tools_available: List[str]
-
 class ExecutorOutput(BaseModel):
-    result: str
-    tools_used: List[str]
-    success: bool
-    errors: List[str]
-
-
 class ContractBasedOrchestrator:
-    """Orchestrator using strict contracts."""
-
-    def __init__(self, planner, executor):
-        self.planner = planner
-        self.executor = executor
-
-    def execute_workflow(self, goal: str) -> List[ExecutorOutput]:
-        # Planner produces PlannerOutput
-        plan: PlannerOutput = self.planner.plan(goal)
-
-        results = []
-        for step in plan.steps:
-            # Create validated input for executor
-            executor_input = ExecutorInput(
-                step_description=step,
-                context={},
-                tools_available=["search", "calculator"]
-            )
-
-            # Executor produces ExecutorOutput
-            output: ExecutorOutput = self.executor.execute(executor_input)
-            results.append(output)
-
-        return results
+    # ... additional implementation ...
 ```
 
 ---
@@ -510,43 +343,16 @@ Real-world inputs are often ambiguous:
 #### Strategy 1: Ask for Clarification
 
 ```python
+# Simplified for illustration
+# See full examples in code/examples/
+
 class ClarifyingAgent:
     """Agent that asks questions when input is unclear."""
-
     def __init__(self, client):
-        self.client = client
-
     def process_with_clarification(self, task: str) -> str:
-        # Check if task is clear
-        clarification_check = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=500,
-            messages=[{"role": "user", "content": f"""Analyze this task for ambiguities:
-
-Task: {task}
-
-If the task is completely clear, respond with "CLEAR".
-If ambiguous, respond with "AMBIGUOUS" followed by specific questions.
-
 Response:"""}]
-        ).content[0].text
-
-        if clarification_check.startswith("AMBIGUOUS"):
-            # Extract questions
-            questions = clarification_check.replace("AMBIGUOUS", "").strip()
-            print(f"Need clarification:\n{questions}")
-            return "CLARIFICATION_NEEDED"
-
-        # Task is clear, proceed
-        return self.execute_task(task)
-
     def execute_task(self, task: str) -> str:
-        # Execute the task
-        return self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=1000,
-            messages=[{"role": "user", "content": task}]
-        ).content[0].text
+    # ... additional implementation ...
 ```
 
 #### Strategy 2: Use Sensible Defaults
@@ -580,41 +386,13 @@ Unless specified, use these defaults:
 #### Strategy 3: Generate Multiple Interpretations
 
 ```python
+# Simplified for illustration
+# See full examples in code/examples/
+
 class MultiInterpretationAgent:
     """Generate outputs for multiple interpretations."""
-
     def process_ambiguous(self, task: str) -> List[Dict]:
-        # Identify possible interpretations
-        interpretations = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=500,
-            messages=[{"role": "user", "content": f"""List 2-3 reasonable interpretations of this task:
-
-Task: {task}
-
 Interpretations:"""}]
-        ).content[0].text.split("\n")
-
-        # Generate output for each interpretation
-        results = []
-        for interp in interpretations:
-            if interp.strip():
-                output = llm(f"{task}\n\nInterpretation: {interp}")
-                results.append({
-                    "interpretation": interp,
-                    "output": output
-                })
-
-        return results
-
-# Usage
-agent = MultiInterpretationAgent(client)
-results = agent.process_ambiguous("Make the report better")
-
-for i, result in enumerate(results):
-    print(f"\n=== Interpretation {i+1} ===")
-    print(result["interpretation"])
-    print(result["output"][:200] + "...")
 ```
 
 ### Anthropic's Ambiguity Guidelines
@@ -638,47 +416,24 @@ From "Building Effective Agents":
 ### Example: Modular Code Assistant
 
 ```python
+# Simplified for illustration
+# See full examples in code/examples/
+
 class CodeAssistant:
     """Modular code assistant using all building blocks."""
-
     def __init__(self, api_key: str):
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.skills = SkillsRegistry("./skills")
-
     def process_request(self, request: str) -> Dict:
-        """Process coding request using roles, skills, and contracts."""
-
-        # Step 1: Clarify ambiguities
         clarifier = ClarifyingAgent(self.client)
         if clarifier.process_with_clarification(request) == "CLARIFICATION_NEEDED":
             return {"status": "needs_clarification"}
-
-        # Step 2: Plan (using Planner role)
         planner_skill = self.skills.get("planner")
         plan = llm(planner_skill.render(goal=request))
-
-        # Step 3: Execute (using Coder role)
         coder_skill = self.skills.get("coder")
         code = llm(coder_skill.render(plan=plan))
-
-        # Step 4: Review (using Critic role + structured output)
         reviewer_skill = self.skills.get("code_reviewer")
         review_json = review_code_validated(code, "Python")
-
         # Step 5: Refine if needed
         if review_json.score < 8:
-            refiner_skill = self.skills.get("code_refiner")
-            code = llm(refiner_skill.render(
-                code=code,
-                feedback=review_json.suggestions
-            ))
-
-        return {
-            "status": "success",
-            "plan": plan,
-            "code": code,
-            "review": review_json,
-        }
 ```
 
 ---

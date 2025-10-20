@@ -85,152 +85,31 @@ Each level:
 ## Implementation
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/15-hierarchical-workflow/basic_hierarchical_workflow.py
+
 from typing import List, Dict, Any
 import anthropic
-
 class Worker:
-    """Leaf-level task executor."""
-
     def __init__(self, name: str, specialty: str, client: anthropic.Anthropic):
-        self.name = name
-        self.specialty = specialty
-        self.client = client
-
     def execute(self, task: str) -> str:
-        """Execute assigned task."""
         prompt = f"As a {self.specialty}, complete this task:\n{task}"
-
         response = self.client.messages.create(
             model="claude-sonnet-4-5",
             max_tokens=1024,
             messages=[{"role": "user", "content": prompt}]
-        )
-
         return response.content[0].text.strip()
-
-
 class SubOrchestrator:
-    """Mid-level manager of workers."""
-
     def __init__(self, name: str, domain: str, client: anthropic.Anthropic):
-        self.name = name
-        self.domain = domain
-        self.client = client
-        self.workers: List[Worker] = []
-
     def add_worker(self, worker: Worker):
-        """Add worker to team."""
-        self.workers.append(worker)
-
     def delegate(self, task: str) -> Dict[str, str]:
-        """Decompose task and delegate to workers."""
-        # Decompose into subtasks
-        worker_list = ", ".join([w.specialty for w in self.workers])
-
-        prompt = f"""Break down this {self.domain} task into subtasks for these roles: {worker_list}
-
-Task: {task}
-
-Output format:
-- [role]: subtask description"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=500,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        subtasks = self._parse_subtasks(response.content[0].text)
-
-        # Assign to workers
-        results = {}
-        for worker in self.workers:
-            if worker.specialty in subtasks:
-                subtask = subtasks[worker.specialty]
-                result = worker.execute(subtask)
-                results[worker.name] = result
-
-        return results
-
     def _parse_subtasks(self, text: str) -> Dict[str, str]:
-        """Parse subtask assignments (simplified)."""
-        # In production, use structured output
-        return {"backend developer": "Build API", "frontend developer": "Build UI"}
-
-
 class RootOrchestrator:
-    """Top-level orchestrator managing sub-orchestrators."""
-
     def __init__(self, api_key: str):
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.sub_orchestrators: List[SubOrchestrator] = []
-
     def add_sub_orchestrator(self, orchestrator: SubOrchestrator):
-        """Add sub-orchestrator."""
-        self.sub_orchestrators.append(orchestrator)
-
     def execute(self, goal: str) -> Dict[str, Any]:
-        """Execute hierarchical workflow."""
-        # Top-level decomposition
-        domains = ", ".join([so.domain for so in self.sub_orchestrators])
-
-        prompt = f"""Break down this goal into tasks for these departments: {domains}
-
-Goal: {goal}
-
-Output format:
-- [department]: task description"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=500,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        tasks = self._parse_tasks(response.content[0].text)
-
-        # Delegate to sub-orchestrators
-        all_results = {}
-        for sub_orch in self.sub_orchestrators:
-            if sub_orch.domain in tasks:
-                task = tasks[sub_orch.domain]
-                results = sub_orch.delegate(task)
-                all_results[sub_orch.name] = results
-
-        # Aggregate results
-        return self._aggregate(all_results)
-
     def _parse_tasks(self, text: str) -> Dict[str, str]:
-        """Parse department tasks."""
-        return {"engineering": "Build system", "design": "Create mockups"}
-
     def _aggregate(self, results: Dict[str, Any]) -> Dict[str, Any]:
-        """Aggregate results from all levels."""
-        return {
-            "status": "completed",
-            "results": results
-        }
-
-
-# Usage: Software Product Development
-root = RootOrchestrator(api_key="your-key")
-
-# Engineering sub-orchestrator
-engineering = SubOrchestrator("Engineering", "engineering", root.client)
-engineering.add_worker(Worker("Backend Dev", "backend developer", root.client))
-engineering.add_worker(Worker("Frontend Dev", "frontend developer", root.client))
-
-# Design sub-orchestrator
-design = SubOrchestrator("Design", "design", root.client)
-design.add_worker(Worker("UX Designer", "UX designer", root.client))
-design.add_worker(Worker("Visual Designer", "visual designer", root.client))
-
-root.add_sub_orchestrator(engineering)
-root.add_sub_orchestrator(design)
-
-# Execute
-result = root.execute("Build a todo app with modern UI")
-print(result)
 ```
 
 ---
@@ -238,41 +117,21 @@ print(result)
 ## LangGraph Hierarchical Implementation
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/15-hierarchical-workflow/basic_hierarchical_workflow.py
+
 from langgraph.graph import StateGraph, END
 from typing import TypedDict, List
-
 class WorkerState(TypedDict):
-    task: str
-    result: str
-
 class ManagerState(TypedDict):
-    tasks: List[str]
-    worker_results: List[str]
-
-# Worker subgraph
 def worker_node(state: WorkerState):
-    # Execute task
     return {"result": f"Completed: {state['task']}"}
-
 worker_graph = StateGraph(WorkerState)
-worker_graph.add_node("execute", worker_node)
-worker_graph.set_entry_point("execute")
-worker_graph.add_edge("execute", END)
 worker_subgraph = worker_graph.compile()
-
-# Manager graph that uses worker subgraph
 def manager_delegate(state: ManagerState):
     results = []
     for task in state["tasks"]:
-        # Invoke worker subgraph
         result = worker_subgraph.invoke({"task": task})
-        results.append(result["result"])
-    return {"worker_results": results}
-
-manager_graph = StateGraph(ManagerState)
-manager_graph.add_node("delegate", manager_delegate)
-manager_graph.set_entry_point("delegate")
-manager_graph.add_edge("delegate", END)
 ```
 
 ---

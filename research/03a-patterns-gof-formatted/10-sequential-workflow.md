@@ -77,75 +77,24 @@ Each step:
 ## Implementation
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/10-sequential-workflow/basic_sequential_workflow.py
+
 from typing import List, Dict, Any, Callable
 import anthropic
-
 class WorkflowStep:
-    """Single step in sequential workflow."""
-
     def __init__(self, name: str, prompt_template: str, client: anthropic.Anthropic):
-        self.name = name
-        self.prompt_template = prompt_template
-        self.client = client
-
     def execute(self, context: Dict[str, Any]) -> str:
-        """Execute step with context from previous steps."""
         prompt = self.prompt_template.format(**context)
-
         response = self.client.messages.create(
             model="claude-sonnet-4-5",
             max_tokens=1024,
             messages=[{"role": "user", "content": prompt}]
-        )
-
         return response.content[0].text.strip()
-
-
 class SequentialWorkflow:
-    """Linear pipeline of processing steps."""
-
     def __init__(self, api_key: str):
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.steps: List[WorkflowStep] = []
-
     def add_step(self, name: str, prompt_template: str):
-        """Add step to pipeline."""
-        step = WorkflowStep(name, prompt_template, self.client)
-        self.steps.append(step)
-        return self
-
     def execute(self, initial_input: str) -> Dict[str, Any]:
-        """Run all steps sequentially."""
-        context = {"input": initial_input}
-
-        for step in self.steps:
-            print(f"Executing: {step.name}")
-            result = step.execute(context)
-            context[step.name] = result
-            context["previous_output"] = result
-
-        return context
-
-
-# Usage: Research Report Pipeline
-workflow = SequentialWorkflow(api_key="your-key")
-
-workflow.add_step(
-    "gather",
-    "Research topic: {input}\n\nGather 3-5 key facts:"
-).add_step(
-    "analyze",
-    "Facts: {gather}\n\nAnalyze trends and patterns:"
-).add_step(
-    "synthesize",
-    "Analysis: {analyze}\n\nWrite executive summary:"
-).add_step(
-    "format",
-    "Summary: {synthesize}\n\nFormat as markdown report:"
-)
-
-result = workflow.execute("AI agents in 2025")
-print(result["format"])  # Final formatted report
 ```
 
 ---
@@ -153,47 +102,21 @@ print(result["format"])  # Final formatted report
 ## LangGraph Implementation
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/10-sequential-workflow/basic_sequential_workflow.py
+
 from langgraph.graph import StateGraph, END
 from typing import TypedDict
-
 class WorkflowState(TypedDict):
-    input: str
-    gathered: str
-    analyzed: str
-    synthesized: str
-    output: str
-
 def gather_node(state: WorkflowState):
-    # Research and gather information
     return {"gathered": gather_facts(state['input'])}
-
 def analyze_node(state: WorkflowState):
-    # Analyze gathered data
     return {"analyzed": analyze_data(state['gathered'])}
-
 def synthesize_node(state: WorkflowState):
-    # Create summary
     return {"synthesized": create_summary(state['analyzed'])}
-
 def format_node(state: WorkflowState):
-    # Format final output
     return {"output": format_report(state['synthesized'])}
-
-# Build linear graph
 workflow = StateGraph(WorkflowState)
-workflow.add_node("gather", gather_node)
-workflow.add_node("analyze", analyze_node)
-workflow.add_node("synthesize", synthesize_node)
-workflow.add_node("format", format_node)
-
-# Linear edges
-workflow.set_entry_point("gather")
-workflow.add_edge("gather", "analyze")
-workflow.add_edge("analyze", "synthesize")
-workflow.add_edge("synthesize", "format")
-workflow.add_edge("format", END)
-
-app = workflow.compile()
 ```
 
 ---

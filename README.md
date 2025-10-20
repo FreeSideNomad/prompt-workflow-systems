@@ -1,8 +1,10 @@
 # Prompt-Driven Agent Workflows: A Comprehensive Guide
 
-**Version 1.0** | **October 2025** | **64,000+ words** | **15 Patterns** | **3 Case Studies**
+**Version 1.0** | **October 2025** | **65,000+ words** | **15 Patterns** | **3 Case Studies**
 
 A comprehensive educational guide to designing, implementing, and optimizing prompt-driven agent workflows using Large Language Models.
+
+**Self-Contained Edition:** All 15 patterns are now fully documented inline in the Master Guide, making it ready for epub/PDF distribution without external dependencies.
 
 ---
 
@@ -10,15 +12,16 @@ A comprehensive educational guide to designing, implementing, and optimizing pro
 
 **New to agent workflows?** Start here:
 
-1. Read the [**Master Guide**](./research/04-assembled-guide-MASTER.md) introduction
-2. Build your first workflow in [**Section 2: Core Concepts**](./research/03-section-drafts/02-core-concepts-by-example.md)
-3. Explore [**15 GoF-Formatted Patterns**](./research/03a-patterns-gof-formatted/)
+1. Read the [**Master Guide**](./research/04-assembled-guide-MASTER.md) - completely self-contained with all patterns inline
+2. Build your first workflow in **Section 2: Core Concepts** (within the Master Guide)
+3. Explore **Complete Pattern Catalog** (Section 4a in Master Guide) - all 15 patterns fully documented
 
-**Looking for specific patterns?** Jump to:
-- [Chain-of-Thought](./research/03a-patterns-gof-formatted/01-chain-of-thought.md) - Step-by-step reasoning
-- [ReAct](./research/03a-patterns-gof-formatted/02-react.md) - Reasoning + Tool use
-- [Planner-Executor-Critic](./research/03a-patterns-gof-formatted/04-planner-executor-critic.md) - Multi-role workflows
-- [Vector Store RAG](./research/03a-patterns-gof-formatted/14-vector-store-rag.md) - Knowledge retrieval
+**Looking for specific patterns?** All documented inline in the Master Guide (Section 4a):
+- **Chain-of-Thought** - Step-by-step reasoning
+- **ReAct** - Reasoning + Tool use
+- **Planner-Executor-Critic** - Multi-role workflows
+- **Vector Store RAG** - Knowledge retrieval
+- Plus 11 more patterns with full GoF documentation
 
 ---
 
@@ -52,28 +55,29 @@ A comprehensive educational guide to designing, implementing, and optimizing pro
 
 ```
 /research/
-├── 04-assembled-guide-MASTER.md    # 📘 Main guide with TOC
+├── 04-assembled-guide-MASTER.md    # 📘 Complete self-contained guide (11,000+ lines)
+│                                   # Includes ALL patterns inline (Section 4a)
+├── 04a-pattern-catalog-complete.md # 📦 Pattern catalog source (also in MASTER)
 ├── 05-quality-report.md             # ✅ Quality assessment
 ├── 01-sources-gathered.md           # 📚 19 source summaries
 ├── 01a-prompt-patterns-research.md  # 🔍 41 patterns cataloged
 ├── 02-validated-outline.md          # ✓ Validated structure
 │
-├── 03a-patterns-gof-formatted/      # 📁 15 Pattern docs
+├── 03a-patterns-gof-formatted/      # 📁 15 Pattern source files
 │   ├── 01-chain-of-thought.md
 │   ├── 02-react.md
-│   ├── 03-tree-of-thoughts.md
-│   ├── ... (12 more patterns)
+│   ├── ... (13 more patterns)
 │   └── 15-hierarchical-workflow.md
+│   Note: All patterns are now in MASTER guide (Section 4a)
 │
-└── 03-section-drafts/               # 📁 9 Guide sections
+└── 03-section-drafts/               # 📁 9 Guide section sources
     ├── 01-introduction.md
     ├── 02-core-concepts-by-example.md
-    ├── 03-building-blocks.md
-    ├── ... (6 more sections)
+    ├── ... (7 more sections)
     └── 09-appendices.md
 
 /sources/                            # 📁 Academic papers (PDFs + markdown)
-/scripts/pdf_to_markdown.py          # 🛠️ Utility tool
+/scripts/                            # 🛠️ Utility scripts
 ```
 
 ---
@@ -129,7 +133,7 @@ Query → Embed → Search → Retrieve Docs → LLM(Query + Docs) → Answer
 **Best for:** Knowledge-intensive tasks
 **Benefit:** Grounded answers, reduced hallucination
 
-[**See all 15 patterns →**](./research/03a-patterns-gof-formatted/)
+[**See all 15 patterns in the Master Guide →**](./research/04-assembled-guide-MASTER.md#complete-pattern-catalog-section-4a)
 
 ---
 

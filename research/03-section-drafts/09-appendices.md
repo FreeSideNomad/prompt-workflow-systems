@@ -1,30 +1,191 @@
 # Section 9: Appendices
 
-## Appendix A: Pattern Quick Reference
+## Appendix A: Code Repository Structure
 
-### Pattern Index
+### Overview
 
-| Pattern | Category | Best For | Complexity | Reference |
-|---------|----------|----------|------------|-----------|
-| Chain-of-Thought | Reasoning | Math/logic problems | Low | 01-chain-of-thought.md |
-| ReAct | Reasoning | Tool use, multi-step tasks | Medium | 02-react.md |
-| Tree-of-Thoughts | Reasoning | Exploration, search | High | 03-tree-of-thoughts.md |
-| Planner-Executor-Critic | Orchestration | Complex planning tasks | Medium | 04-planner-executor-critic.md |
-| Self-Consistency | Reasoning | Reliability through voting | Medium | 05-self-consistency.md |
-| Reflexion | Reasoning | Learning from failures | Medium | 06-reflexion.md |
-| Clarifier-Loop | Capability | Quality refinement | Medium | 07-clarifier-loop.md |
-| Skills | Capability | Reusable prompts | Low | 08-modular-prompt-packs-skills.md |
-| Orchestrator-Worker | Orchestration | Parallel delegation | Medium | 09-orchestrator-worker.md |
-| Sequential Workflow | Orchestration | Linear pipelines | Low | 10-sequential-workflow.md |
-| Prompt Chaining | Orchestration | Modular steps | Low | 11-prompt-chaining.md |
-| Routing | Orchestration | Multi-domain systems | Medium | 12-routing.md |
-| Memory Patterns | Capability | Conversation context | Medium | 13-memory-patterns.md |
-| Vector Store RAG | Capability | Knowledge retrieval | Medium | 14-vector-store-rag.md |
-| Hierarchical Workflow | Orchestration | Multi-level org | High | 15-hierarchical-workflow.md |
+This guide includes a companion code repository with working implementations of all 15 patterns. Code examples in the main text are simplified for readability and print-friendliness. Full implementations with complete error handling, logging, and documentation are available in the `code/` directory.
+
+### Repository Structure
+
+```
+code/
+├── common.py              # Shared utilities (client creation, helpers)
+├── examples/
+│   ├── 01-chain-of-thought/
+│   │   ├── README.md
+│   │   ├── basic_cot.py
+│   │   └── advanced_cot.py
+│   ├── 02-react/
+│   │   ├── README.md
+│   │   ├── basic_react.py
+│   │   └── advanced_react.py
+│   ├── 03-tree-of-thoughts/
+│   │   ├── README.md
+│   │   └── basic_tot.py
+│   ├── 04-planner-executor-critic/
+│   │   ├── README.md
+│   │   └── basic_pec.py
+│   ├── 05-self-consistency/
+│   │   ├── README.md
+│   │   └── basic_self_consistency.py
+│   ├── 06-reflexion/
+│   │   ├── README.md
+│   │   └── basic_reflexion.py
+│   ├── 07-clarifier-loop/
+│   │   ├── README.md
+│   │   └── basic_clarifier_loop.py
+│   ├── 08-modular-prompt-packs-skills/
+│   │   ├── README.md
+│   │   ├── basic_skills.py
+│   │   └── sample-skills/
+│   │       ├── math-helper/
+│   │       └── writing-assistant/
+│   ├── 09-orchestrator-worker/
+│   │   ├── README.md
+│   │   └── basic_orchestrator_worker.py
+│   ├── 10-sequential-workflow/
+│   │   ├── README.md
+│   │   └── basic_sequential_workflow.py
+│   ├── 11-prompt-chaining/
+│   │   ├── README.md
+│   │   └── basic_prompt_chaining.py
+│   ├── 12-routing/
+│   │   ├── README.md
+│   │   └── basic_routing.py
+│   ├── 13-memory-patterns/
+│   │   ├── README.md
+│   │   └── basic_memory_patterns.py
+│   ├── 14-vector-store-rag/
+│   │   ├── README.md
+│   │   └── basic_vector_store_rag.py
+│   └── 15-hierarchical-workflow/
+│       ├── README.md
+│       └── basic_hierarchical_workflow.py
+└── requirements.txt       # Python dependencies
+```
+
+### Code in This Guide
+
+Throughout this guide, code examples include a header indicating where to find the full implementation:
+
+```python
+# Simplified for illustration
+# Full implementation: code/examples/01-chain-of-thought/basic_cot.py
+
+def example_function():
+    # Only core logic shown here
+    pass
+```
+
+This approach keeps the guide readable in print and PDF formats while providing access to complete, runnable code.
 
 ---
 
-## Appendix B: Glossary
+## Appendix B: Running the Examples
+
+### Prerequisites
+
+1. **Python 3.9+** installed on your system
+2. **Anthropic API key** (get one at https://console.anthropic.com/)
+
+### Setup Instructions
+
+```bash
+# 1. Clone or download the repository
+cd code/
+
+# 2. Create a virtual environment
+python3 -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Set up your API key
+# Create a .env file in the code/ directory:
+echo "ANTHROPIC_API_KEY=your_key_here" > .env
+```
+
+### Running Examples
+
+Each pattern directory contains a `basic_*.py` file that demonstrates the pattern:
+
+```bash
+# Run a specific example
+python examples/01-chain-of-thought/basic_cot.py
+
+# Run another example
+python examples/02-react/basic_react.py
+```
+
+Each example includes:
+- Clear console output showing the pattern in action
+- Commented code explaining key concepts
+- Multiple test cases demonstrating different scenarios
+
+### Understanding the Output
+
+Examples are designed to be educational, showing:
+1. **Input:** What task or problem is being solved
+2. **Process:** Step-by-step execution (thoughts, actions, iterations)
+3. **Output:** Final result
+4. **Metrics:** Token usage, latency, iteration counts (where applicable)
+
+### Common Utilities (`common.py`)
+
+All examples use shared utilities for consistency:
+
+```python
+from common import create_client
+
+client = create_client()  # Automatically loads API key from .env
+```
+
+The common module provides:
+- API client creation
+- Error handling helpers
+- Logging utilities
+- Token counting functions
+
+### Troubleshooting
+
+**Issue:** `ModuleNotFoundError: No module named 'anthropic'`
+- **Solution:** Make sure you've activated the virtual environment and run `pip install -r requirements.txt`
+
+**Issue:** API key errors
+- **Solution:** Verify your `.env` file exists in the `code/` directory and contains a valid API key
+
+**Issue:** Rate limit errors
+- **Solution:** Examples include retry logic, but you may need to add delays between runs
+
+---
+
+## Appendix C: Pattern Quick Reference
+
+### Pattern Index
+
+| Pattern | Category | Best For | Complexity | Code |
+|---------|----------|----------|------------|------|
+| Chain-of-Thought | Reasoning | Math/logic problems | Low | `code/examples/01-chain-of-thought/` |
+| ReAct | Reasoning | Tool use, multi-step tasks | Medium | `code/examples/02-react/` |
+| Tree-of-Thoughts | Reasoning | Exploration, search | High | `code/examples/03-tree-of-thoughts/` |
+| Planner-Executor-Critic | Orchestration | Complex planning tasks | Medium | `code/examples/04-planner-executor-critic/` |
+| Self-Consistency | Reasoning | Reliability through voting | Medium | `code/examples/05-self-consistency/` |
+| Reflexion | Reasoning | Learning from failures | Medium | `code/examples/06-reflexion/` |
+| Clarifier-Loop | Capability | Quality refinement | Medium | `code/examples/07-clarifier-loop/` |
+| Skills | Capability | Reusable prompts | Low | `code/examples/08-modular-prompt-packs-skills/` |
+| Orchestrator-Worker | Orchestration | Parallel delegation | Medium | `code/examples/09-orchestrator-worker/` |
+| Sequential Workflow | Orchestration | Linear pipelines | Low | `code/examples/10-sequential-workflow/` |
+| Prompt Chaining | Orchestration | Modular steps | Low | `code/examples/11-prompt-chaining/` |
+| Routing | Orchestration | Multi-domain systems | Medium | `code/examples/12-routing/` |
+| Memory Patterns | Capability | Conversation context | Medium | `code/examples/13-memory-patterns/` |
+| Vector Store RAG | Capability | Knowledge retrieval | Medium | `code/examples/14-vector-store-rag/` |
+| Hierarchical Workflow | Orchestration | Multi-level org | High | `code/examples/15-hierarchical-workflow/` |
+
+---
+
+## Appendix D: Glossary
 
 **Agent:** System combining LLM with reasoning loop, tools, and optional memory to accomplish goals autonomously.
 
@@ -82,7 +243,7 @@
 
 ---
 
-## Appendix C: Framework Comparison
+## Appendix E: Framework Comparison
 
 ### LangChain vs. LangGraph vs. AutoGen vs. CrewAI
 
@@ -121,7 +282,7 @@
 
 ---
 
-## Appendix D: Common Pitfalls and Solutions
+## Appendix F: Common Pitfalls and Solutions
 
 ### Pitfall 1: Over-Engineering
 
@@ -219,7 +380,7 @@ except (JSONDecodeError, ValidationError):
 
 ---
 
-## Appendix E: Setup and Installation
+## Appendix G: Setup and Installation
 
 ### Basic Setup
 
@@ -272,7 +433,7 @@ my-agent-project/
 
 ---
 
-## Appendix F: Additional Resources
+## Appendix H: Additional Resources
 
 ### Academic Papers
 
@@ -316,7 +477,7 @@ my-agent-project/
 
 ---
 
-## Appendix G: Contributing to This Guide
+## Appendix I: Contributing to This Guide
 
 This guide is open for community contributions:
 
@@ -336,7 +497,7 @@ This guide is open for community contributions:
 
 ---
 
-## Appendix H: Pattern Composition Cheat Sheet
+## Appendix J: Pattern Composition Cheat Sheet
 
 ### Common Compositions
 
@@ -367,7 +528,7 @@ Each step in sequence uses Chain-of-Thought reasoning
 
 ---
 
-## Appendix I: Version History
+## Appendix K: Version History
 
 **Version 1.0 (2025-10-19):**
 - Initial release

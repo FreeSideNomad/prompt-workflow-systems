@@ -77,141 +77,26 @@ A single agent doing all tasks is less effective than specialists.
 ## Implementation
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/09-orchestrator-worker/basic_orchestrator_worker.py
+
 from typing import List, Dict, Callable
 import anthropic
-
 class Worker:
-    """Specialized worker agent."""
-
     def __init__(self, name: str, expertise: str, client: anthropic.Anthropic):
-        self.name = name
-        self.expertise = expertise
-        self.client = client
-
     def execute(self, subtask: str) -> str:
-        """Execute assigned subtask."""
-        prompt = f"""You are a {self.expertise} specialist.
-
-Task: {subtask}
-
-Provide your expert analysis/output:"""
-
         response = self.client.messages.create(
             model="claude-sonnet-4-5",
             max_tokens=1024,
             messages=[{"role": "user", "content": prompt}]
-        )
-
         return response.content[0].text.strip()
-
-
 class Orchestrator:
-    """Central coordinator for multi-agent workflow."""
-
     def __init__(self, api_key: str):
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.workers: Dict[str, Worker] = {}
-
     def register_worker(self, name: str, expertise: str):
-        """Register a specialized worker."""
-        self.workers[name] = Worker(name, expertise, self.client)
-
     def delegate_task(self, task: str) -> Dict:
-        """Orchestrate task completion."""
-        # 1. Plan decomposition
-        subtasks = self._decompose_task(task)
-
-        # 2. Assign to workers
-        results = {}
-        for subtask_name, subtask_desc in subtasks.items():
-            worker = self._select_worker(subtask_desc)
-            print(f"Delegating to {worker.name}: {subtask_desc}")
-            results[subtask_name] = worker.execute(subtask_desc)
-
-        # 3. Synthesize
-        final_output = self._synthesize_results(task, results)
-
-        return {
-            'output': final_output,
-            'subtasks': subtasks,
-            'worker_outputs': results
-        }
-
     def _decompose_task(self, task: str) -> Dict[str, str]:
-        """Break task into subtasks."""
-        prompt = f"""Break this task into 2-4 specialized subtasks:
-
-Task: {task}
-
-Format:
-SUBTASK_1: [description]
-SUBTASK_2: [description]
-..."""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=512,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        # Parse subtasks
-        subtasks = {}
-        for line in response.content[0].text.strip().split('\n'):
-            if line.startswith('SUBTASK_'):
-                parts = line.split(':', 1)
-                if len(parts) == 2:
-                    key = parts[0].strip()
-                    value = parts[1].strip()
-                    subtasks[key] = value
-
-        return subtasks
-
     def _select_worker(self, subtask: str) -> Worker:
-        """Select best worker for subtask (simple matching)."""
-        # In production: use embeddings or more sophisticated matching
-        for worker in self.workers.values():
-            if any(word in subtask.lower() for word in worker.expertise.lower().split()):
-                return worker
-
-        # Default: return first worker
-        return list(self.workers.values())[0]
-
     def _synthesize_results(self, original_task: str, results: Dict) -> str:
-        """Combine worker outputs into final result."""
-        results_text = "\n\n".join([
-            f"{key}:\n{value}" for key, value in results.items()
-        ])
-
-        prompt = f"""Original task: {original_task}
-
-Worker results:
-{results_text}
-
-Synthesize into coherent final output:"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=2048,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text.strip()
-
-
-# Usage
-orchestrator = Orchestrator(api_key="your-key")
-
-# Register specialist workers
-orchestrator.register_worker("researcher", "web search and research")
-orchestrator.register_worker("analyst", "data analysis and statistics")
-orchestrator.register_worker("writer", "technical writing and documentation")
-
-# Delegate complex task
-result = orchestrator.delegate_task(
-    "Research the top 3 AI trends in 2025, analyze their market impact, and write a summary report"
-)
-
-print(result['output'])
 ```
 
 ---
@@ -219,43 +104,16 @@ print(result['output'])
 ## LangGraph Implementation
 
 ```python
+# Simplified for illustration
+# Full implementation: code/examples/09-orchestrator-worker/basic_orchestrator_worker.py
+
 from langgraph.graph import StateGraph, Send
 from typing import TypedDict, List
-
 class OrchestratorState(TypedDict):
-    task: str
-    subtasks: List[dict]
-    results: List[str]
-    final_output: str
-
 def orchestrator_node(state: OrchestratorState):
-    """Decompose and delegate."""
-    # Create subtasks
-    subtasks = decompose_task(state['task'])
-
-    # Use Send API to create dynamic workers
-    return [Send("worker", {"subtask": st}) for st in subtasks]
-
 def worker_node(state: dict):
-    """Execute subtask."""
     return {"result": execute_subtask(state['subtask'])}
-
 def synthesizer_node(state: OrchestratorState):
-    """Combine results."""
-    return {"final_output": synthesize(state['results'])}
-
-# Build graph
-workflow = StateGraph(OrchestratorState)
-workflow.add_node("orchestrator", orchestrator_node)
-workflow.add_node("worker", worker_node)
-workflow.add_node("synthesizer", synthesizer_node)
-
-workflow.set_entry_point("orchestrator")
-# orchestrator sends to workers dynamically
-workflow.add_edge("worker", "synthesizer")
-workflow.add_edge("synthesizer", END)
-
-app = workflow.compile()
 ```
 
 ---
