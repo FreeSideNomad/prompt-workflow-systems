@@ -16,7 +16,6 @@ KNOWLEDGE_BASE = {
 artificial intelligence systems behave as intended and
 remain beneficial to humanity. Key areas include alignment,
 robustness, interpretability, and governance.""",
-
         "key_findings": """Major developments in 2024 include:
 1) Improved constitutional AI methods for value alignment,
 2) Advances in mechanistic interpretability revealing
@@ -24,31 +23,26 @@ neural network internal representations,
 3) New frameworks for AI governance and regulation,
 4) Enhanced robustness testing for large language models,
 5) Progress in scalable oversight techniques.""",
-
         "challenges": """Current challenges include the alignment
 problem, emergent capabilities in large models, difficulty
 in specifying human values formally, measurement of AI
 system safety, and coordination among AI developers.""",
-
         "organizations": """Leading organizations include
 OpenAI Safety Team, Anthropic, DeepMind Safety, MIRI,
 Center for AI Safety, Future of Humanity Institute,
 and AI Safety Initiative.""",
-
         "future": """Future directions include developing
 better interpretability tools, scaling alignment techniques,
 creating comprehensive safety benchmarks, establishing
 global coordination mechanisms, and preparing for
 transformative AI.""",
     },
-
     "climate change": {
         "overview": """Climate change mitigation encompasses
 technologies and strategies to reduce greenhouse gas
 emissions and limit global temperature rise. Solutions span
 renewable energy, carbon capture, and sustainable practices
 across industries.""",
-
         "technologies": """Key mitigation technologies include:
 1) Solar and wind power generation,
 2) Battery storage and grid modernization,
@@ -56,54 +50,44 @@ across industries.""",
 4) Green hydrogen production,
 5) Electric vehicles and sustainable transport,
 6) Energy-efficient buildings and industrial processes.""",
-
         "progress": """Recent progress includes cost parity
 for renewables, scaling of battery technology, improved
 efficiency of carbon capture, growth in EV adoption,
 and international policy commitments.""",
-
         "barriers": """Implementation barriers include high
 upfront costs, infrastructure requirements, political
 resistance, coordination challenges, and technical
 limitations of current solutions.""",
-
         "future": """Future outlook includes continued cost
 reduction, technology breakthroughs in storage and capture,
 policy acceleration, and system-wide transformation of
 energy infrastructure.""",
     },
-
     "quantum computing": {
         "overview": """Quantum computing harnesses quantum
 mechanical phenomena to perform computations impossible
 for classical computers. Current focus is on achieving
 quantum advantage for practical applications.""",
-
         "applications": """Potential applications include
 cryptography, drug discovery, materials science,
 optimization problems, financial modeling, and
 artificial intelligence.""",
-
         "progress": """Recent advances include error
 correction improvements, increased qubit counts, longer
 coherence times, and demonstrations of quantum advantage
 in specific tasks.""",
-
         "challenges": """Key challenges are error rates,
 scalability, maintaining quantum states, and developing
 practical algorithms for quantum hardware.""",
     },
-
     "machine learning": {
         "overview": """Machine learning enables computers to
 learn from data without explicit programming. Deep learning
 has revolutionized fields from computer vision to natural
 language processing.""",
-
         "trends": """Current trends include foundation models,
 multimodal learning, efficient architectures, federated
 learning, and responsible AI development.""",
-
         "applications": """Applications span healthcare
 diagnostics, autonomous systems, language translation,
 scientific discovery, creative tools, and decision
@@ -239,7 +223,7 @@ def summarize_tool(text: str) -> str:
         return text
 
     # Extract first sentence or two
-    sentences = text.split('. ')
+    sentences = text.split(". ")
     summary_parts = []
     char_count = 0
 
@@ -249,10 +233,10 @@ def summarize_tool(text: str) -> str:
         summary_parts.append(sentence)
         char_count += len(sentence)
 
-    summary = '. '.join(summary_parts)
+    summary = ". ".join(summary_parts)
 
-    if not summary.endswith('.'):
-        summary += '.'
+    if not summary.endswith("."):
+        summary += "."
 
     summary += (
         " [Summary of longer content covering "
@@ -294,16 +278,14 @@ def fact_check_tool(claim: str) -> str:
         "absolutely",
     ]
 
-    if any(keyword in claim_lower
-           for keyword in unverified_keywords):
+    if any(keyword in claim_lower for keyword in unverified_keywords):
         return (
             "UNCERTAIN: Claim contains absolute statements "
             "that may require more nuance. Recommend "
             "qualifying language."
         )
 
-    if any(keyword in claim_lower
-           for keyword in verified_keywords):
+    if any(keyword in claim_lower for keyword in verified_keywords):
         return (
             "VERIFIED: Claim aligns with current research "
             "consensus and available evidence from multiple "
@@ -318,6 +300,7 @@ def fact_check_tool(claim: str) -> str:
 
 
 # Additional utility functions
+
 
 def get_sources_for_topic(topic: str) -> List[str]:
     """
@@ -361,17 +344,21 @@ def get_statistics_for_topic(topic: str) -> Dict[str, str]:
     }
 
     if "ai" in topic_lower or "machine" in topic_lower:
-        stats.update({
-            "models_released": "200+",
-            "parameters_billions": "1T+",
-            "compute_petaflops": "10K+",
-        })
+        stats.update(
+            {
+                "models_released": "200+",
+                "parameters_billions": "1T+",
+                "compute_petaflops": "10K+",
+            }
+        )
 
     elif "climate" in topic_lower:
-        stats.update({
-            "co2_reduction_gt": "2.5",
-            "renewable_capacity_gw": "500+",
-            "countries_committed": "150+",
-        })
+        stats.update(
+            {
+                "co2_reduction_gt": "2.5",
+                "renewable_capacity_gw": "500+",
+                "countries_committed": "150+",
+            }
+        )
 
     return stats

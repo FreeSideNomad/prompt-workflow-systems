@@ -12,15 +12,10 @@ from typing import List, Dict
 from dotenv import load_dotenv
 
 # Add parent directory to path for imports
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../..")
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
 
 # Load environment variables
-load_dotenv(
-    os.path.join(os.path.dirname(__file__), "../..", ".env")
-)
+load_dotenv(os.path.join(os.path.dirname(__file__), "../..", ".env"))
 
 from common import create_client
 
@@ -34,15 +29,11 @@ class ConversationBuffer:
 
     def add_message(self, role: str, content: str):
         """Add message to buffer."""
-        self.messages.append(
-            {"role": role, "content": content}
-        )
+        self.messages.append({"role": role, "content": content})
 
         # Keep only recent messages
         if len(self.messages) > self.max_messages:
-            self.messages = (
-                self.messages[-self.max_messages:]
-            )
+            self.messages = self.messages[-self.max_messages :]
 
     def get_messages(self) -> List[Dict[str, str]]:
         """Get conversation history."""
@@ -68,10 +59,12 @@ class MemoryAgent:
         self.memory.add_message("user", user_message)
 
         # Build context from memory
-        conversation = "\n".join([
-            f"{msg['role']}: {msg['content']}"
-            for msg in self.memory.get_messages()
-        ])
+        conversation = "\n".join(
+            [
+                f"{msg['role']}: {msg['content']}"
+                for msg in self.memory.get_messages()
+            ]
+        )
 
         prompt = f"""You are a helpful assistant with
 memory of the conversation. Continue the conversation
@@ -83,9 +76,7 @@ Conversation history:
 Respond as the assistant:"""
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.7,
-            max_tokens=512
+            prompt=prompt, temperature=0.7, max_tokens=512
         )
 
         # Add assistant response to memory
@@ -106,28 +97,27 @@ class SummarizingMemory:
 
     def add_message(self, role: str, content: str):
         """Add message and summarize if needed."""
-        self.messages.append(
-            {"role": role, "content": content}
-        )
+        self.messages.append({"role": role, "content": content})
 
         if len(self.messages) > self.max_messages:
-            print(
-                "\n[Memory]: Buffer full, creating "
-                "summary..."
-            )
+            print("\n[Memory]: Buffer full, creating " "summary...")
             # Summarize old messages
             self.summary = self._create_summary()
             # Keep only recent messages
             self.messages = self.messages[-3:]
-            print(f"[Memory]: Summary created: "
-                  f"{self.summary[:60]}...")
+            print(
+                f"[Memory]: Summary created: "
+                f"{self.summary[:60]}..."
+            )
 
     def _create_summary(self) -> str:
         """Create summary of conversation history."""
-        conversation = "\n".join([
-            f"{msg['role']}: {msg['content']}"
-            for msg in self.messages[:-3]
-        ])
+        conversation = "\n".join(
+            [
+                f"{msg['role']}: {msg['content']}"
+                for msg in self.messages[:-3]
+            ]
+        )
 
         prompt = f"""Summarize this conversation,
 preserving key facts and context:
@@ -137,9 +127,7 @@ preserving key facts and context:
 Provide a concise summary (2-3 sentences):"""
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.3,
-            max_tokens=300
+            prompt=prompt, temperature=0.3, max_tokens=300
         )
 
         return response.strip()
@@ -154,10 +142,12 @@ Provide a concise summary (2-3 sentences):"""
             )
 
         context += "Recent conversation:\n"
-        context += "\n".join([
-            f"{msg['role']}: {msg['content']}"
-            for msg in self.messages
-        ])
+        context += "\n".join(
+            [
+                f"{msg['role']}: {msg['content']}"
+                for msg in self.messages
+            ]
+        )
 
         return context
 
@@ -241,9 +231,7 @@ from this conversation. Format as a simple list:
 List each entity with its attributes:"""
 
     response = client.complete(
-        prompt=prompt,
-        temperature=0.3,
-        max_tokens=300
+        prompt=prompt, temperature=0.3, max_tokens=300
     )
 
     print("\n" + "-" * 70)

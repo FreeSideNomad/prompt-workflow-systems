@@ -42,14 +42,15 @@ class data_container:
 def validate_email(email):
     # DOCUMENTATION ISSUE: No docstring for public function
     # STYLE ISSUE: Could use regex
-    if email==None:return False  # STYLE: comparison, formatting
-    return '@' in email and '.' in email
+    if email == None:
+        return False  # STYLE: comparison, formatting
+    return "@" in email and "." in email
 
 
 def read_config(filename):
     # SECURITY ISSUE: No path validation
     # DOCUMENTATION ISSUE: Missing docstring
-    with open(filename, 'r') as f:
+    with open(filename, "r") as f:
         return f.read()
 
 
@@ -83,11 +84,13 @@ def CheckPassword(pwd):
 def broken_parser(data):
     # DOCUMENTATION ISSUE: TODO comment
     try:
-        return data.split(',')
+        return data.split(",")
     except:  # STYLE: Bare except
         return []
 
 
-def format_long_text(text, author, date, category, tags, status, priority):
+def format_long_text(
+    text, author, date, category, tags, status, priority
+):
     # STYLE ISSUE: Too many parameters, line too long
     return f"{text} by {author} on {date} in {category} with tags {tags} having status {status} and priority {priority}"

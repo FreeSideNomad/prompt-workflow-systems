@@ -12,15 +12,10 @@ from typing import Dict, Tuple
 from dotenv import load_dotenv
 
 # Add parent directory to path for imports
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../..")
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
 
 # Load environment variables
-load_dotenv(
-    os.path.join(os.path.dirname(__file__), "../..", ".env")
-)
+load_dotenv(os.path.join(os.path.dirname(__file__), "../..", ".env"))
 
 from common import create_client
 
@@ -32,7 +27,7 @@ class ClarifierLoop:
         self,
         quality_criteria: Dict[str, str],
         approval_threshold: float = 8.0,
-        max_iterations: int = 3
+        max_iterations: int = 3,
     ):
         """
         Initialize Clarifier-Loop.
@@ -58,8 +53,10 @@ class ClarifierLoop:
         Returns:
             dict with final output and metadata
         """
-        print(f"Starting Clarifier-Loop "
-              f"(max {self.max_iterations} iterations)")
+        print(
+            f"Starting Clarifier-Loop "
+            f"(max {self.max_iterations} iterations)"
+        )
         print("=" * 70)
 
         drafts = []
@@ -73,21 +70,21 @@ class ClarifierLoop:
             else:
                 content = self._revise(
                     task,
-                    drafts[-1]['content'],
-                    drafts[-1]['feedback']
+                    drafts[-1]["content"],
+                    drafts[-1]["feedback"],
                 )
 
             # Evaluate
-            approved, score, feedback = (
-                self._evaluate(content, task)
-            )
+            approved, score, feedback = self._evaluate(content, task)
 
-            drafts.append({
-                'content': content,
-                'score': score,
-                'feedback': feedback,
-                'approved': approved
-            })
+            drafts.append(
+                {
+                    "content": content,
+                    "score": score,
+                    "feedback": feedback,
+                    "approved": approved,
+                }
+            )
 
             print(f"\nScore: {score:.1f}/10")
             print(f"Approved: {approved}")
@@ -96,30 +93,29 @@ class ClarifierLoop:
 
             if approved:
                 return {
-                    'final_output': content,
-                    'iterations': iteration,
-                    'drafts': drafts,
-                    'approved': True,
-                    'final_score': score
+                    "final_output": content,
+                    "iterations": iteration,
+                    "drafts": drafts,
+                    "approved": True,
+                    "final_score": score,
                 }
 
         # Max iterations reached
         return {
-            'final_output': drafts[-1]['content'],
-            'iterations': self.max_iterations,
-            'drafts': drafts,
-            'approved': False,
-            'final_score': drafts[-1]['score']
+            "final_output": drafts[-1]["content"],
+            "iterations": self.max_iterations,
+            "drafts": drafts,
+            "approved": False,
+            "final_score": drafts[-1]["score"],
         }
 
     def _generate_initial(self, task: str) -> str:
         """Generate initial draft."""
         print("Generating initial draft...")
 
-        criteria_text = "\n".join([
-            f"- {k}: {v}"
-            for k, v in self.criteria.items()
-        ])
+        criteria_text = "\n".join(
+            [f"- {k}: {v}" for k, v in self.criteria.items()]
+        )
 
         prompt = f"""Task: {task}
 
@@ -130,18 +126,13 @@ Generate output that meets these criteria:
 """
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.5,
-            max_tokens=1024
+            prompt=prompt, temperature=0.5, max_tokens=1024
         )
 
         return response
 
     def _revise(
-        self,
-        task: str,
-        previous_draft: str,
-        feedback: str
+        self, task: str, previous_draft: str, feedback: str
     ) -> str:
         """Revise draft based on feedback."""
         print("Revising based on feedback...")
@@ -159,9 +150,7 @@ Improve where needed but keep what works well:
 """
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.5,
-            max_tokens=1024
+            prompt=prompt, temperature=0.5, max_tokens=1024
         )
 
         return response
@@ -172,10 +161,9 @@ Improve where needed but keep what works well:
         """Evaluate content quality."""
         print("Evaluating draft...")
 
-        criteria_text = "\n".join([
-            f"- {k}: {v}"
-            for k, v in self.criteria.items()
-        ])
+        criteria_text = "\n".join(
+            [f"- {k}: {v}" for k, v in self.criteria.items()]
+        )
 
         prompt = f"""Evaluate this output for: {task}
 
@@ -203,9 +191,7 @@ FEEDBACK: [specific improvements or approval]
 """
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.0,
-            max_tokens=512
+            prompt=prompt, temperature=0.0, max_tokens=512
         )
 
         # Parse evaluation
@@ -213,22 +199,18 @@ FEEDBACK: [specific improvements or approval]
         approved = False
         feedback = ""
 
-        for line in response.split('\n'):
+        for line in response.split("\n"):
             line = line.strip()
 
             if line.startswith("SCORE:"):
                 try:
-                    score_part = line.split(':')[1].strip()
-                    score = float(
-                        score_part.split()[0]
-                    )
+                    score_part = line.split(":")[1].strip()
+                    score = float(score_part.split()[0])
                 except:
                     score = 0.0
 
             elif line.startswith("FEEDBACK:"):
-                feedback = line.replace(
-                    "FEEDBACK:", ""
-                ).strip()
+                feedback = line.replace("FEEDBACK:", "").strip()
 
         # Auto-approve if score meets threshold
         if score >= self.threshold:
@@ -244,7 +226,7 @@ def main():
         "Clarity": "Clear and easy to understand",
         "Completeness": "Covers all key points",
         "Structure": "Well-organized with sections",
-        "Conciseness": "No unnecessary verbosity"
+        "Conciseness": "No unnecessary verbosity",
     }
 
     task = """Write a brief explanation of what
@@ -259,7 +241,7 @@ beginners."""
     loop = ClarifierLoop(
         quality_criteria=criteria,
         approval_threshold=8.0,
-        max_iterations=3
+        max_iterations=3,
     )
 
     result = loop.generate_and_refine(task)
@@ -274,14 +256,14 @@ beginners."""
     print("\n" + "=" * 70)
     print("FINAL OUTPUT")
     print("=" * 70)
-    print(result['final_output'])
+    print(result["final_output"])
 
     print("\n" + "=" * 70)
     print("IMPROVEMENT PROGRESSION")
     print("=" * 70)
-    for i, draft in enumerate(result['drafts'], 1):
+    for i, draft in enumerate(result["drafts"], 1):
         print(f"\nDraft {i}: Score {draft['score']:.1f}/10")
-        if not draft['approved']:
+        if not draft["approved"]:
             print(f"Feedback: {draft['feedback']}")
 
 

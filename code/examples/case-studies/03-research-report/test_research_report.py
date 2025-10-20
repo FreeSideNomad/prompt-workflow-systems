@@ -8,12 +8,11 @@ Tests individual components and full integration.
 import sys
 import os
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 # Add parent directory to path for imports
 sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../../..")
+    0, os.path.join(os.path.dirname(__file__), "../../..")
 )
 
 from research_tools import (
@@ -85,9 +84,7 @@ class TestResearchTools(unittest.TestCase):
 
     def test_summarize_long_text(self):
         """Test summarizing long text."""
-        text = (
-            "This is a very long text. " * 50
-        )  # Long text
+        text = "This is a very long text. " * 50  # Long text
         result = summarize_tool(text)
         self.assertLess(len(result), len(text))
         self.assertIn("Summary", result)
@@ -101,9 +98,7 @@ class TestResearchTools(unittest.TestCase):
 
     def test_fact_check_uncertain(self):
         """Test fact checking uncertain claim."""
-        result = fact_check_tool(
-            "AI safety is completely solved"
-        )
+        result = fact_check_tool("AI safety is completely solved")
         self.assertIn("UNCERTAIN", result)
 
     def test_get_sources(self):
@@ -122,14 +117,14 @@ class TestResearchTools(unittest.TestCase):
 class TestReActResearcher(unittest.TestCase):
     """Test ReAct researcher component."""
 
-    @patch('research_report_generator.create_client')
+    @patch("research_report_generator.create_client")
     def test_research_initialization(self, mock_create):
         """Test researcher initialization."""
         researcher = ReActResearcher()
         self.assertIsNotNone(researcher.tools)
         self.assertIn("search", researcher.tools)
 
-    @patch('research_report_generator.create_client')
+    @patch("research_report_generator.create_client")
     def test_parse_action_valid(self, mock_create):
         """Test parsing valid action."""
         researcher = ReActResearcher()
@@ -137,7 +132,7 @@ class TestReActResearcher(unittest.TestCase):
         result = researcher._parse_action(text)
         self.assertEqual(result, ("search", "AI safety"))
 
-    @patch('research_report_generator.create_client')
+    @patch("research_report_generator.create_client")
     def test_parse_action_invalid(self, mock_create):
         """Test parsing invalid action."""
         researcher = ReActResearcher()
@@ -149,12 +144,11 @@ class TestReActResearcher(unittest.TestCase):
 class TestReflexionReporter(unittest.TestCase):
     """Test Reflexion reporter component."""
 
-    @patch('research_report_generator.create_client')
+    @patch("research_report_generator.create_client")
     def test_reporter_initialization(self, mock_create):
         """Test reporter initialization."""
         reporter = ReflexionReporter(
-            quality_threshold=7.0,
-            max_attempts=3
+            quality_threshold=7.0, max_attempts=3
         )
         self.assertEqual(reporter.quality_threshold, 7.0)
         self.assertEqual(reporter.max_attempts, 3)
@@ -163,17 +157,11 @@ class TestReflexionReporter(unittest.TestCase):
 class TestSectionWorker(unittest.TestCase):
     """Test section worker component."""
 
-    @patch('research_report_generator.create_client')
+    @patch("research_report_generator.create_client")
     def test_worker_initialization(self, mock_create):
         """Test worker initialization."""
-        worker = SectionWorker(
-            "Executive Summary",
-            "summary"
-        )
-        self.assertEqual(
-            worker.section_name,
-            "Executive Summary"
-        )
+        worker = SectionWorker("Executive Summary", "summary")
+        self.assertEqual(worker.section_name, "Executive Summary")
         self.assertEqual(worker.section_type, "summary")
         self.assertIsNotNone(worker.researcher)
         self.assertIsNotNone(worker.reporter)
@@ -182,38 +170,26 @@ class TestSectionWorker(unittest.TestCase):
 class TestSubOrchestrator(unittest.TestCase):
     """Test sub-orchestrator component."""
 
-    @patch('research_report_generator.create_client')
-    def test_suborchestrator_initialization(
-        self,
-        mock_create
-    ):
+    @patch("research_report_generator.create_client")
+    def test_suborchestrator_initialization(self, mock_create):
         """Test sub-orchestrator initialization."""
-        sub_orch = SubOrchestrator(
-            "Introduction",
-            "introduction"
-        )
+        sub_orch = SubOrchestrator("Introduction", "introduction")
         self.assertEqual(sub_orch.name, "Introduction")
         self.assertEqual(sub_orch.part_type, "introduction")
         self.assertEqual(len(sub_orch.workers), 0)
 
-    @patch('research_report_generator.create_client')
+    @patch("research_report_generator.create_client")
     def test_add_worker(self, mock_create):
         """Test adding workers."""
-        sub_orch = SubOrchestrator(
-            "Introduction",
-            "introduction"
-        )
+        sub_orch = SubOrchestrator("Introduction", "introduction")
         worker = SectionWorker("Summary", "summary")
         sub_orch.add_worker(worker)
         self.assertEqual(len(sub_orch.workers), 1)
 
-    @patch('research_report_generator.create_client')
+    @patch("research_report_generator.create_client")
     def test_parse_instructions(self, mock_create):
         """Test parsing instructions."""
-        sub_orch = SubOrchestrator(
-            "Introduction",
-            "introduction"
-        )
+        sub_orch = SubOrchestrator("Introduction", "introduction")
         text = """- Section1: Do this
 - Section2: Do that
 * Section3: Do other thing"""
@@ -225,20 +201,17 @@ class TestSubOrchestrator(unittest.TestCase):
 class TestRootOrchestrator(unittest.TestCase):
     """Test root orchestrator component."""
 
-    @patch('research_report_generator.create_client')
+    @patch("research_report_generator.create_client")
     def test_root_initialization(self, mock_create):
         """Test root orchestrator initialization."""
         root = RootOrchestrator()
         self.assertEqual(len(root.sub_orchestrators), 0)
 
-    @patch('research_report_generator.create_client')
+    @patch("research_report_generator.create_client")
     def test_add_sub_orchestrator(self, mock_create):
         """Test adding sub-orchestrators."""
         root = RootOrchestrator()
-        sub_orch = SubOrchestrator(
-            "Introduction",
-            "introduction"
-        )
+        sub_orch = SubOrchestrator("Introduction", "introduction")
         root.add_sub_orchestrator(sub_orch)
         self.assertEqual(len(root.sub_orchestrators), 1)
 
@@ -257,9 +230,7 @@ class TestReportTemplates(unittest.TestCase):
         """Test section formatting."""
         template = ReportTemplate("Test")
         section = template.format_section(
-            "Introduction",
-            "This is content",
-            level=1
+            "Introduction", "This is content", level=1
         )
         self.assertIn("INTRODUCTION", section)
         self.assertIn("This is content", section)
@@ -311,9 +282,7 @@ class TestTableFormatter(unittest.TestCase):
         headers = ["Col1", "Col2"]
         rows = [["A", "B"]]
         result = TableFormatter.format_table(
-            headers,
-            rows,
-            title="Test Table"
+            headers, rows, title="Test Table"
         )
         self.assertIn("Test Table", result)
 
@@ -323,10 +292,7 @@ class TestMarkdownFormatter(unittest.TestCase):
 
     def test_format_header(self):
         """Test Markdown header formatting."""
-        result = MarkdownFormatter.format_header(
-            "Title",
-            level=1
-        )
+        result = MarkdownFormatter.format_header("Title", level=1)
         self.assertEqual(result, "# Title\n")
 
     def test_format_bold(self):
@@ -342,8 +308,7 @@ class TestMarkdownFormatter(unittest.TestCase):
     def test_format_code(self):
         """Test code block formatting."""
         result = MarkdownFormatter.format_code(
-            "print('hello')",
-            "python"
+            "print('hello')", "python"
         )
         self.assertIn("```python", result)
         self.assertIn("print('hello')", result)
@@ -351,19 +316,15 @@ class TestMarkdownFormatter(unittest.TestCase):
     def test_format_link(self):
         """Test link formatting."""
         result = MarkdownFormatter.format_link(
-            "Google",
-            "https://google.com"
+            "Google", "https://google.com"
         )
-        self.assertEqual(
-            result,
-            "[Google](https://google.com)"
-        )
+        self.assertEqual(result, "[Google](https://google.com)")
 
 
 class TestIntegration(unittest.TestCase):
     """Integration tests for full system."""
 
-    @patch('research_report_generator.create_client')
+    @patch("research_report_generator.create_client")
     def test_create_standard_generator(self, mock_create):
         """Test creating standard report generator."""
         generator = create_standard_report_generator()

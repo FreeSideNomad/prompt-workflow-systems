@@ -13,15 +13,10 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 # Add parent directory to path for imports
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../..")
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
 
 # Load environment variables
-load_dotenv(
-    os.path.join(os.path.dirname(__file__), "../..", ".env")
-)
+load_dotenv(os.path.join(os.path.dirname(__file__), "../..", ".env"))
 
 from common import create_client
 
@@ -29,9 +24,7 @@ from common import create_client
 class Skill:
     """Represents a loaded skill."""
 
-    def __init__(
-        self, name: str, description: str, content: str
-    ):
+    def __init__(self, name: str, description: str, content: str):
         """
         Initialize skill.
 
@@ -45,29 +38,25 @@ class Skill:
         self.content = content
 
     @classmethod
-    def from_file(cls, skill_path: Path) -> 'Skill':
+    def from_file(cls, skill_path: Path) -> "Skill":
         """Load skill from SKILL.md file."""
         skill_md = skill_path / "SKILL.md"
 
         if not skill_md.exists():
-            raise FileNotFoundError(
-                f"No SKILL.md in {skill_path}"
-            )
+            raise FileNotFoundError(f"No SKILL.md in {skill_path}")
 
-        with open(skill_md, 'r') as f:
+        with open(skill_md, "r") as f:
             content = f.read()
 
         # Parse frontmatter
-        if content.startswith('---'):
-            parts = content.split('---', 2)
+        if content.startswith("---"):
+            parts = content.split("---", 2)
             # Simple YAML parsing for demo
             frontmatter = {}
-            for line in parts[1].strip().split('\n'):
-                if ':' in line:
-                    key, val = line.split(':', 1)
-                    frontmatter[key.strip()] = (
-                        val.strip()
-                    )
+            for line in parts[1].strip().split("\n"):
+                if ":" in line:
+                    key, val = line.split(":", 1)
+                    frontmatter[key.strip()] = val.strip()
 
             markdown_body = parts[2].strip()
         else:
@@ -76,11 +65,9 @@ class Skill:
             )
 
         return cls(
-            name=frontmatter.get('name', 'unknown'),
-            description=frontmatter.get(
-                'description', ''
-            ),
-            content=markdown_body
+            name=frontmatter.get("name", "unknown"),
+            description=frontmatter.get("description", ""),
+            content=markdown_body,
         )
 
     def get_summary(self) -> str:
@@ -109,8 +96,10 @@ class SkillsRegistry:
     def _load_all_skills(self):
         """Load all skills from directory."""
         if not self.skills_dir.exists():
-            print(f"Warning: Skills directory "
-                  f"{self.skills_dir} not found")
+            print(
+                f"Warning: Skills directory "
+                f"{self.skills_dir} not found"
+            )
             return
 
         for skill_path in self.skills_dir.iterdir():
@@ -118,9 +107,7 @@ class SkillsRegistry:
                 skill_md = skill_path / "SKILL.md"
                 if skill_md.exists():
                     try:
-                        skill = Skill.from_file(
-                            skill_path
-                        )
+                        skill = Skill.from_file(skill_path)
                         self.skills[skill.name] = skill
                     except Exception as e:
                         print(
@@ -146,15 +133,12 @@ class SkillsRegistry:
         for skill in self.skills.values():
             # Simple keyword matching
             if any(
-                word in task_lower
-                for word in skill.name.split('-')
+                word in task_lower for word in skill.name.split("-")
             ):
                 relevant.append(skill)
             elif any(
                 word in task_lower
-                for word in (
-                    skill.description.lower().split()
-                )
+                for word in (skill.description.lower().split())
             ):
                 relevant.append(skill)
 
@@ -175,9 +159,7 @@ class SkillsAgent:
         self.registry = SkillsRegistry(skills_dir)
 
     def execute_with_skills(
-        self,
-        task: str,
-        skill_names: List[str] = None
+        self, task: str, skill_names: List[str] = None
     ) -> str:
         """
         Execute task with specified skills.
@@ -191,9 +173,7 @@ class SkillsAgent:
         """
         # Auto-detect skills if not specified
         if skill_names is None:
-            relevant = self.registry.find_relevant_skills(
-                task
-            )
+            relevant = self.registry.find_relevant_skills(task)
             print(
                 f"Auto-detected skills: "
                 f"{[s.name for s in relevant]}"
@@ -210,23 +190,18 @@ class SkillsAgent:
 
         # Execute
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.5,
-            max_tokens=1024
+            prompt=prompt, temperature=0.5, max_tokens=1024
         )
 
         return response
 
-    def _build_prompt(
-        self, task: str, skills: List[Skill]
-    ) -> str:
+    def _build_prompt(self, task: str, skills: List[Skill]) -> str:
         """Build prompt with loaded skills."""
         parts = []
 
         if skills:
             parts.append(
-                "You have access to these specialized "
-                "skills:\n"
+                "You have access to these specialized " "skills:\n"
             )
             for skill in skills:
                 parts.append("\n" + "=" * 70)
@@ -298,11 +273,9 @@ Friday."""
 simple terms."""
 
     print(f"\nTask: {task3}\n")
-    print("Using both math-helper and "
-          "writing-assistant skills...")
+    print("Using both math-helper and " "writing-assistant skills...")
     result3 = agent.execute_with_skills(
-        task3,
-        skill_names=['math-helper', 'writing-assistant']
+        task3, skill_names=["math-helper", "writing-assistant"]
     )
     print("\nResponse:")
     print(result3)

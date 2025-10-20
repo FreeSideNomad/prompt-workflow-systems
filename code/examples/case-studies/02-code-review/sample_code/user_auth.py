@@ -2,10 +2,8 @@
 User authentication module with intentional security issues.
 """
 
-import os
 import hashlib
 import pickle
-from typing import Optional
 
 
 class UserAuthenticator:
@@ -17,17 +15,15 @@ class UserAuthenticator:
 
     def authenticate(self, username, password):
         # SECURITY ISSUE: Weak hash algorithm
-        password_hash = hashlib.md5(
-            password.encode()
-        ).hexdigest()
+        password_hash = hashlib.md5(password.encode()).hexdigest()
 
         # SECURITY ISSUE: SQL injection vulnerability
         query = (
-            "SELECT * FROM users WHERE username='" +
-            username +
-            "' AND password='" +
-            password_hash +
-            "'"
+            "SELECT * FROM users WHERE username='"
+            + username
+            + "' AND password='"
+            + password_hash
+            + "'"
         )
 
         # Simulated database call
@@ -48,7 +44,7 @@ class UserAuthenticator:
             "username": username,
             "password": password,
             "role": role,
-            "created_at": "2024-01-01"
+            "created_at": "2024-01-01",
         }
 
         self.users[username] = user
@@ -61,5 +57,6 @@ class UserAuthenticator:
 
     # DOCUMENTATION ISSUE: Missing docstring
     def check_permissions(self, user, resource):
-        if user["role"] == "admin": return True  # STYLE: Multiple statements
+        if user["role"] == "admin":
+            return True  # STYLE: Multiple statements
         return False

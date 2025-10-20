@@ -8,10 +8,7 @@ Validates core operators and workflow execution.
 import sys
 import os
 
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "..")
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from framework import (
     sequence,
@@ -19,18 +16,14 @@ from framework import (
     nest,
     WorkflowBuilder,
     Step,
-    StepType
+    StepType,
 )
 
 
 def test_sequence_basic():
     """Test basic sequential composition."""
     # Create simple arithmetic sequence
-    seq = sequence(
-        lambda x: x + 1,
-        lambda x: x * 2,
-        lambda x: x - 3
-    )
+    seq = sequence(lambda x: x + 1, lambda x: x * 2, lambda x: x - 3)
 
     result = seq.execute(5)
     # (5 + 1) * 2 - 3 = 9
@@ -43,7 +36,7 @@ def test_sequence_string_processing():
     seq = sequence(
         lambda x: x.strip(),
         lambda x: x.lower(),
-        lambda x: x.replace(" ", "_")
+        lambda x: x.replace(" ", "_"),
     )
 
     result = seq.execute("  Hello World  ")
@@ -53,16 +46,12 @@ def test_sequence_string_processing():
 
 def test_parallel_basic():
     """Test basic parallel composition."""
-    par = parallel(
-        lambda x: x + 1,
-        lambda x: x * 2,
-        lambda x: x ** 2
-    )
+    par = parallel(lambda x: x + 1, lambda x: x * 2, lambda x: x**2)
 
     results = par.execute(5)
 
     assert len(results) == 3
-    assert results[0] == 6   # 5 + 1
+    assert results[0] == 6  # 5 + 1
     assert results[1] == 10  # 5 * 2
     assert results[2] == 25  # 5 ** 2
     print("✓ test_parallel_basic passed")
@@ -74,7 +63,7 @@ def test_parallel_string_operations():
         lambda x: x.upper(),
         lambda x: x.lower(),
         lambda x: len(x),
-        lambda x: x.split()
+        lambda x: x.split(),
     )
 
     results = par.execute("Hello World")
@@ -89,9 +78,7 @@ def test_parallel_string_operations():
 def test_nest_basic():
     """Test nested workflow composition."""
     preprocessing = nest(
-        "preprocessing",
-        lambda x: x.strip(),
-        lambda x: x.lower()
+        "preprocessing", lambda x: x.strip(), lambda x: x.lower()
     )
 
     result = preprocessing.execute("  HELLO  ")
@@ -102,15 +89,11 @@ def test_nest_basic():
 def test_nest_in_sequence():
     """Test nested workflows within sequences."""
     preprocessing = nest(
-        "preprocessing",
-        lambda x: x.strip(),
-        lambda x: x.lower()
+        "preprocessing", lambda x: x.strip(), lambda x: x.lower()
     )
 
     pipeline = sequence(
-        preprocessing,
-        lambda x: x.split(),
-        lambda x: len(x)
+        preprocessing, lambda x: x.split(), lambda x: len(x)
     )
 
     result = pipeline.execute("  Hello World  ")
@@ -122,22 +105,18 @@ def test_complex_composition():
     """Test complex nested composition."""
     # Build a complex workflow
     stage1 = nest(
-        "normalization",
-        lambda x: x.strip(),
-        lambda x: x.lower()
+        "normalization", lambda x: x.strip(), lambda x: x.lower()
     )
 
     stage2 = parallel(
-        lambda x: len(x),
-        lambda x: x.count(" "),
-        lambda x: x.split()
+        lambda x: len(x), lambda x: x.count(" "), lambda x: x.split()
     )
 
     stage3 = sequence(
         lambda results: {
             "length": results[0],
             "spaces": results[1],
-            "words": results[2]
+            "words": results[2],
         }
     )
 
@@ -172,9 +151,7 @@ def test_workflow_builder_parallel():
     builder = WorkflowBuilder("parallel_test")
 
     builder.add_parallel(
-        lambda x: x + 1,
-        lambda x: x * 2,
-        lambda x: x ** 2
+        lambda x: x + 1, lambda x: x * 2, lambda x: x**2
     )
 
     workflow = builder.build()
@@ -192,9 +169,7 @@ def test_workflow_builder_nested():
     builder = WorkflowBuilder("nested_test")
 
     builder.add_nested(
-        "preprocessing",
-        lambda x: x.strip(),
-        lambda x: x.lower()
+        "preprocessing", lambda x: x.strip(), lambda x: x.lower()
     )
 
     builder.add_step("split", lambda x: x.split())
@@ -208,16 +183,10 @@ def test_workflow_builder_nested():
 
 def test_workflow_visualization():
     """Test workflow visualization."""
-    builder = WorkflowBuilder(
-        "viz_test",
-        "Test visualization"
-    )
+    builder = WorkflowBuilder("viz_test", "Test visualization")
 
     builder.add_step("step1", lambda x: x)
-    builder.add_parallel(
-        lambda x: x + 1,
-        lambda x: x * 2
-    )
+    builder.add_parallel(lambda x: x + 1, lambda x: x * 2)
 
     workflow = builder.build()
     viz = workflow.visualize()
@@ -230,9 +199,7 @@ def test_workflow_visualization():
 def test_step_types():
     """Test Step type creation."""
     atomic = Step(
-        name="atomic",
-        step_type=StepType.ATOMIC,
-        fn=lambda x: x + 1
+        name="atomic", step_type=StepType.ATOMIC, fn=lambda x: x + 1
     )
 
     result = atomic.execute(5)
@@ -244,10 +211,7 @@ def test_error_handling():
     """Test error handling in workflows."""
     # Test atomic step without function
     try:
-        step = Step(
-            name="bad",
-            step_type=StepType.ATOMIC
-        )
+        step = Step(name="bad", step_type=StepType.ATOMIC)
         step.execute(5)
         assert False, "Should have raised ValueError"
     except ValueError as e:
@@ -260,10 +224,7 @@ def test_metadata():
     builder = WorkflowBuilder("metadata_test")
 
     builder.add_step(
-        "tagged",
-        lambda x: x,
-        version="1.0",
-        author="test"
+        "tagged", lambda x: x, version="1.0", author="test"
     )
 
     workflow = builder.build()

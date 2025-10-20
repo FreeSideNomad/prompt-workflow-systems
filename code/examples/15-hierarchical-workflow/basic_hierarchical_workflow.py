@@ -13,15 +13,10 @@ from typing import List, Dict, Any
 from dotenv import load_dotenv
 
 # Add parent directory to path for imports
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../..")
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
 
 # Load environment variables
-load_dotenv(
-    os.path.join(os.path.dirname(__file__), "../..", ".env")
-)
+load_dotenv(os.path.join(os.path.dirname(__file__), "../..", ".env"))
 
 from common import create_client
 
@@ -37,8 +32,7 @@ class Worker:
     def execute(self, task: str) -> str:
         """Execute assigned task."""
         print(
-            f"  [Worker: {self.name}] Executing: "
-            f"{task[:50]}..."
+            f"  [Worker: {self.name}] Executing: " f"{task[:50]}..."
         )
 
         prompt = f"""You are a {self.specialty}.
@@ -49,15 +43,12 @@ Task: {task}
 Provide a brief response describing what you did:"""
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.7,
-            max_tokens=300
+            prompt=prompt, temperature=0.7, max_tokens=300
         )
 
         result = response.strip()
         print(
-            f"  [Worker: {self.name}] Completed: "
-            f"{result[:60]}..."
+            f"  [Worker: {self.name}] Completed: " f"{result[:60]}..."
         )
 
         return result
@@ -85,9 +76,7 @@ class SubOrchestrator:
         print(f"  Task: {task[:60]}...")
 
         # Decompose into subtasks
-        worker_list = ", ".join(
-            [w.specialty for w in self.workers]
-        )
+        worker_list = ", ".join([w.specialty for w in self.workers])
 
         prompt = f"""Break down this {self.domain} task
 into specific subtasks for these roles: {worker_list}
@@ -99,9 +88,7 @@ Format:
 - [role]: subtask description"""
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.7,
-            max_tokens=400
+            prompt=prompt, temperature=0.7, max_tokens=400
         )
 
         print(
@@ -116,10 +103,7 @@ Format:
         results = {}
         for worker in self.workers:
             # Try to find matching subtask
-            subtask = self._find_subtask_for_worker(
-                worker,
-                subtasks
-            )
+            subtask = self._find_subtask_for_worker(worker, subtasks)
 
             if subtask:
                 result = worker.execute(subtask)
@@ -137,23 +121,21 @@ Format:
     def _parse_subtasks(self, text: str) -> List[str]:
         """Parse subtask assignments."""
         # Simple parsing - split by lines starting with -
-        lines = text.strip().split('\n')
+        lines = text.strip().split("\n")
         subtasks = []
         for line in lines:
             line = line.strip()
-            if line.startswith('-') or line.startswith('*'):
+            if line.startswith("-") or line.startswith("*"):
                 # Remove bullet point and role prefix
-                task = line.lstrip('-*').strip()
-                if ':' in task:
-                    task = task.split(':', 1)[1].strip()
+                task = line.lstrip("-*").strip()
+                if ":" in task:
+                    task = task.split(":", 1)[1].strip()
                 if task:
                     subtasks.append(task)
         return subtasks
 
     def _find_subtask_for_worker(
-        self,
-        worker: Worker,
-        subtasks: List[str]
+        self, worker: Worker, subtasks: List[str]
     ) -> str:
         """Find best matching subtask for worker."""
         # Simple approach: return subtasks in order
@@ -169,10 +151,7 @@ class RootOrchestrator:
         self.client = create_client()
         self.sub_orchestrators: List[SubOrchestrator] = []
 
-    def add_sub_orchestrator(
-        self,
-        orchestrator: SubOrchestrator
-    ):
+    def add_sub_orchestrator(self, orchestrator: SubOrchestrator):
         """Add sub-orchestrator."""
         self.sub_orchestrators.append(orchestrator)
 
@@ -200,23 +179,19 @@ Format:
         print("\n[Root] Decomposing into department tasks")
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.7,
-            max_tokens=400
+            prompt=prompt, temperature=0.7, max_tokens=400
         )
 
         tasks = self._parse_tasks(response)
 
-        print(f"[Root] Created {len(tasks)} "
-              f"department tasks")
+        print(f"[Root] Created {len(tasks)} " f"department tasks")
 
         # Delegate to sub-orchestrators
         all_results = {}
         for sub_orch in self.sub_orchestrators:
             # Find matching task
             task = self._find_task_for_suborchestrator(
-                sub_orch,
-                tasks
+                sub_orch, tasks
             )
 
             if task:
@@ -236,22 +211,20 @@ Format:
 
     def _parse_tasks(self, text: str) -> List[str]:
         """Parse department tasks."""
-        lines = text.strip().split('\n')
+        lines = text.strip().split("\n")
         tasks = []
         for line in lines:
             line = line.strip()
-            if line.startswith('-') or line.startswith('*'):
-                task = line.lstrip('-*').strip()
-                if ':' in task:
-                    task = task.split(':', 1)[1].strip()
+            if line.startswith("-") or line.startswith("*"):
+                task = line.lstrip("-*").strip()
+                if ":" in task:
+                    task = task.split(":", 1)[1].strip()
                 if task:
                     tasks.append(task)
         return tasks
 
     def _find_task_for_suborchestrator(
-        self,
-        sub_orch: SubOrchestrator,
-        tasks: List[str]
+        self, sub_orch: SubOrchestrator, tasks: List[str]
     ) -> str:
         """Find best matching task for sub-orch."""
         if tasks:
@@ -259,9 +232,7 @@ Format:
         return ""
 
     def _aggregate(
-        self,
-        results: Dict[str, Any],
-        goal: str
+        self, results: Dict[str, Any], goal: str
     ) -> Dict[str, Any]:
         """Aggregate results from all levels."""
         print("\n" + "=" * 70)
@@ -271,7 +242,7 @@ Format:
         return {
             "goal": goal,
             "status": "completed",
-            "department_results": results
+            "department_results": results,
         }
 
 
@@ -289,13 +260,8 @@ def main():
 
     # Engineering sub-orchestrator
     print("\n[Setup] Creating Engineering team...")
-    engineering = SubOrchestrator(
-        "Engineering",
-        "engineering"
-    )
-    engineering.add_worker(
-        Worker("Backend Dev", "backend developer")
-    )
+    engineering = SubOrchestrator("Engineering", "engineering")
+    engineering.add_worker(Worker("Backend Dev", "backend developer"))
     engineering.add_worker(
         Worker("Frontend Dev", "frontend developer")
     )
@@ -303,12 +269,8 @@ def main():
     # Design sub-orchestrator
     print("[Setup] Creating Design team...")
     design = SubOrchestrator("Design", "design")
-    design.add_worker(
-        Worker("UX Designer", "UX designer")
-    )
-    design.add_worker(
-        Worker("UI Designer", "UI/visual designer")
-    )
+    design.add_worker(Worker("UX Designer", "UX designer"))
+    design.add_worker(Worker("UI Designer", "UI/visual designer"))
 
     # Add sub-orchestrators to root
     root.add_sub_orchestrator(engineering)
@@ -316,8 +278,7 @@ def main():
 
     # Execute hierarchical workflow
     result = root.execute(
-        "Build a modern todo app with clean UI and "
-        "real-time sync"
+        "Build a modern todo app with clean UI and " "real-time sync"
     )
 
     # Display final results
@@ -328,9 +289,7 @@ def main():
     print(f"Status: {result['status']}")
     print("\nDepartment Results:")
 
-    for dept, workers in (
-        result['department_results'].items()
-    ):
+    for dept, workers in result["department_results"].items():
         print(f"\n{dept}:")
         for worker, output in workers.items():
             print(f"  - {worker}: {output[:60]}...")

@@ -12,10 +12,7 @@ import os
 import json
 from typing import Dict, Any
 
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../..")
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
 
 from common import create_client
 
@@ -62,7 +59,7 @@ Create a detailed plan to achieve this goal:
             prompt=prompt,
             system=system_prompt,
             temperature=0.3,
-            max_tokens=1024
+            max_tokens=1024,
         )
 
         return plan
@@ -98,7 +95,7 @@ Now execute this plan and provide the final output:
             prompt=prompt,
             system=system_prompt,
             temperature=0.5,
-            max_tokens=2048
+            max_tokens=2048,
         )
 
         return output
@@ -140,7 +137,7 @@ Provide your evaluation in JSON format:
             prompt=prompt,
             system=system_prompt,
             temperature=0.0,
-            max_tokens=1024
+            max_tokens=1024,
         )
 
         # Try to parse JSON from response
@@ -153,22 +150,20 @@ Provide your evaluation in JSON format:
                 critique_data = json.loads(json_str)
                 return critique_data
         except Exception as e:
-            print(f"Warning: Could not parse critique as "
-                  f"JSON: {e}")
+            print(
+                f"Warning: Could not parse critique as " f"JSON: {e}"
+            )
 
         # Fallback
         return {
             "score": 5,
             "strengths": [],
             "weaknesses": [],
-            "suggestions": [critique_text]
+            "suggestions": [critique_text],
         }
 
     def refine(
-        self,
-        goal: str,
-        output: str,
-        critique: Dict[str, Any]
+        self, goal: str, output: str, critique: Dict[str, Any]
     ) -> str:
         """
         Refine the output based on critique.
@@ -207,7 +202,7 @@ Provide an improved version addressing the feedback:
             prompt=prompt,
             system=system_prompt,
             temperature=0.5,
-            max_tokens=2048
+            max_tokens=2048,
         )
 
         return refined
@@ -216,7 +211,7 @@ Provide an improved version addressing the feedback:
         self,
         goal: str,
         max_iterations: int = 3,
-        target_score: int = 8
+        target_score: int = 8,
     ) -> str:
         """
         Run the full PEC workflow.
@@ -301,9 +296,7 @@ Length: ~150 words.
 """
 
     final_output = pec.run(
-        goal=goal,
-        max_iterations=2,
-        target_score=8
+        goal=goal, max_iterations=2, target_score=8
     )
 
     print(f"\n\n{'='*60}")

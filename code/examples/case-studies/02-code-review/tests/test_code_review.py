@@ -2,7 +2,6 @@
 Tests for code review assistant components.
 """
 
-import os
 import sys
 from pathlib import Path
 from dotenv import load_dotenv
@@ -19,8 +18,7 @@ else:
 
 # Add parent directory to path
 sys.path.insert(
-    0,
-    str(Path(__file__).parent.parent.parent.parent.parent)
+    0, str(Path(__file__).parent.parent.parent.parent.parent)
 )
 
 from common import create_client
@@ -29,17 +27,14 @@ from common import create_client
 def test_security_reviewer():
     """Test security review skill."""
     # Import here to ensure path is set
-    sys.path.insert(
-        0,
-        str(Path(__file__).parent.parent)
-    )
+    sys.path.insert(0, str(Path(__file__).parent.parent))
     from skills.security_review import SecurityReviewer
 
     client = create_client()
     reviewer = SecurityReviewer(client)
 
     # Test code with security issues
-    test_code = '''
+    test_code = """
 import os
 
 def authenticate(username, password):
@@ -48,14 +43,17 @@ def authenticate(username, password):
     return execute(query)
 
 api_key = "sk-1234567890abcdef"
-'''
+"""
 
     findings = reviewer.review(test_code, "test.py")
 
     # Should detect SQL injection and hardcoded secret
     assert len(findings) > 0
-    assert any('injection' in f.issue.lower() for f in findings)
-    assert any('secret' in f.issue.lower() or 'key' in f.issue.lower() for f in findings)
+    assert any("injection" in f.issue.lower() for f in findings)
+    assert any(
+        "secret" in f.issue.lower() or "key" in f.issue.lower()
+        for f in findings
+    )
 
     print(f"Security review found {len(findings)} issues")
     for finding in findings:
@@ -67,17 +65,14 @@ api_key = "sk-1234567890abcdef"
 
 def test_performance_reviewer():
     """Test performance review skill."""
-    sys.path.insert(
-        0,
-        str(Path(__file__).parent.parent)
-    )
+    sys.path.insert(0, str(Path(__file__).parent.parent))
     from skills.performance_review import PerformanceReviewer
 
     client = create_client()
     reviewer = PerformanceReviewer(client)
 
     # Test code with performance issues
-    test_code = '''
+    test_code = """
 def find_duplicates(items):
     duplicates = []
     for i in range(len(items)):
@@ -89,7 +84,7 @@ def find_duplicates(items):
 def process_records(db, user_ids):
     for user_id in user_ids:
         db.execute(f"SELECT * FROM users WHERE id={user_id}")
-'''
+"""
 
     findings = reviewer.review(test_code, "test.py")
 
@@ -105,17 +100,14 @@ def process_records(db, user_ids):
 
 def test_style_reviewer():
     """Test style review skill."""
-    sys.path.insert(
-        0,
-        str(Path(__file__).parent.parent)
-    )
+    sys.path.insert(0, str(Path(__file__).parent.parent))
     from skills.style_review import StyleReviewer
 
     client = create_client()
     reviewer = StyleReviewer(client)
 
     # Test code with style issues
-    test_code = '''
+    test_code = """
 class my_class:
     pass
 
@@ -123,7 +115,7 @@ def MyFunction():
     x=1;y=2
     if value==True:
         pass
-'''
+"""
 
     findings = reviewer.review(test_code, "test.py")
 
@@ -139,19 +131,14 @@ def MyFunction():
 
 def test_documentation_reviewer():
     """Test documentation review skill."""
-    sys.path.insert(
-        0,
-        str(Path(__file__).parent.parent)
-    )
-    from skills.documentation_review import (
-        DocumentationReviewer
-    )
+    sys.path.insert(0, str(Path(__file__).parent.parent))
+    from skills.documentation_review import DocumentationReviewer
 
     client = create_client()
     reviewer = DocumentationReviewer(client)
 
     # Test code with documentation issues
-    test_code = '''
+    test_code = """
 class Calculator:
     def add(self, a, b):
         return a + b
@@ -159,7 +146,7 @@ class Calculator:
     def complex_calculation(self, x, y, z):
         result = (x * y) / (z + 1)
         return result
-'''
+"""
 
     findings = reviewer.review(test_code, "test.py")
 
@@ -175,10 +162,7 @@ class Calculator:
 
 def test_full_review():
     """Test complete review process."""
-    sys.path.insert(
-        0,
-        str(Path(__file__).parent.parent)
-    )
+    sys.path.insert(0, str(Path(__file__).parent.parent))
     from code_review_assistant import CodeReviewAssistant
 
     # Create sample file to review
@@ -189,16 +173,14 @@ def test_full_review():
     # Review sample files
     result = assistant.review(str(sample_dir), verbose=False)
 
-    assert 'results' in result
-    assert 'evaluation' in result
-    assert len(result['results']) > 0
+    assert "results" in result
+    assert "evaluation" in result
+    assert len(result["results"]) > 0
 
-    print(f"\nFull review completed:")
+    print("\nFull review completed:")
     print(f"  Files reviewed: {len(result['results'])}")
 
-    total_findings = sum(
-        len(r.findings) for r in result['results']
-    )
+    total_findings = sum(len(r.findings) for r in result["results"])
     print(f"  Total findings: {total_findings}")
     print(
         f"  Quality score: "

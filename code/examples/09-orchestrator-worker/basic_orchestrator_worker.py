@@ -8,19 +8,14 @@ to specialized workers.
 
 import sys
 import os
-from typing import Dict, List
+from typing import Dict
 from dotenv import load_dotenv
 
 # Add parent directory to path for imports
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../..")
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
 
 # Load environment variables
-load_dotenv(
-    os.path.join(os.path.dirname(__file__), "../..", ".env")
-)
+load_dotenv(os.path.join(os.path.dirname(__file__), "../..", ".env"))
 
 from common import create_client
 
@@ -42,9 +37,7 @@ Task: {subtask}
 Provide your expert analysis/output:"""
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.7,
-            max_tokens=500
+            prompt=prompt, temperature=0.7, max_tokens=500
         )
 
         return response
@@ -57,22 +50,17 @@ class Orchestrator:
         self.client = create_client()
         self.workers: Dict[str, Worker] = {}
 
-    def register_worker(
-        self,
-        name: str,
-        expertise: str
-    ):
+    def register_worker(self, name: str, expertise: str):
         """Register a specialized worker."""
         self.workers[name] = Worker(name, expertise)
         return self
 
     def delegate_task(self, task: str) -> Dict:
         """Orchestrate task completion."""
-        print(f"Orchestrator: Decomposing task...")
+        print("Orchestrator: Decomposing task...")
         subtasks = self._decompose_task(task)
 
-        print(f"Orchestrator: Found {len(subtasks)} "
-              f"subtasks\n")
+        print(f"Orchestrator: Found {len(subtasks)} " f"subtasks\n")
 
         # Assign to workers
         results = {}
@@ -82,19 +70,16 @@ class Orchestrator:
             print(f"  {subtask_desc}")
             result = worker.execute(subtask_desc)
             results[subtask_name] = result
-            print(f"  [Complete]\n")
+            print("  [Complete]\n")
 
         # Synthesize
         print("Orchestrator: Synthesizing results...")
-        final_output = self._synthesize_results(
-            task,
-            results
-        )
+        final_output = self._synthesize_results(task, results)
 
         return {
-            'output': final_output,
-            'subtasks': subtasks,
-            'worker_outputs': results
+            "output": final_output,
+            "subtasks": subtasks,
+            "worker_outputs": results,
         }
 
     def _decompose_task(self, task: str) -> Dict[str, str]:
@@ -110,16 +95,14 @@ SUBTASK_2: [description]
 ..."""
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.3,
-            max_tokens=300
+            prompt=prompt, temperature=0.3, max_tokens=300
         )
 
         # Parse subtasks
         subtasks = {}
-        for line in response.strip().split('\n'):
-            if line.startswith('SUBTASK_'):
-                parts = line.split(':', 1)
+        for line in response.strip().split("\n"):
+            if line.startswith("SUBTASK_"):
+                parts = line.split(":", 1)
                 if len(parts) == 2:
                     key = parts[0].strip()
                     value = parts[1].strip()
@@ -127,10 +110,7 @@ SUBTASK_2: [description]
 
         return subtasks
 
-    def _select_worker(
-        self,
-        subtask: str
-    ) -> Worker:
+    def _select_worker(self, subtask: str) -> Worker:
         """Select best worker for subtask."""
         # Simple keyword matching
         for worker in self.workers.values():
@@ -144,15 +124,12 @@ SUBTASK_2: [description]
         return list(self.workers.values())[0]
 
     def _synthesize_results(
-        self,
-        original_task: str,
-        results: Dict
+        self, original_task: str, results: Dict
     ) -> str:
         """Combine worker outputs into final result."""
-        results_text = "\n\n".join([
-            f"{key}:\n{value}"
-            for key, value in results.items()
-        ])
+        results_text = "\n\n".join(
+            [f"{key}:\n{value}" for key, value in results.items()]
+        )
 
         prompt = f"""Original task: {original_task}
 
@@ -162,9 +139,7 @@ Worker results:
 Synthesize into coherent final output:"""
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.5,
-            max_tokens=1000
+            prompt=prompt, temperature=0.5, max_tokens=1000
         )
 
         return response
@@ -183,28 +158,26 @@ def main():
 
     # Register specialist workers
     orchestrator.register_worker(
-        "researcher",
-        "web search and research"
+        "researcher", "web search and research"
     )
     orchestrator.register_worker(
-        "analyst",
-        "data analysis and statistics"
+        "analyst", "data analysis and statistics"
     )
     orchestrator.register_worker(
-        "writer",
-        "technical writing and documentation"
+        "writer", "technical writing and documentation"
     )
 
-    print(f"Registered {len(orchestrator.workers)} "
-          f"workers:")
+    print(f"Registered {len(orchestrator.workers)} " f"workers:")
     for name, worker in orchestrator.workers.items():
         print(f"  - {name}: {worker.expertise}")
     print()
 
     # Complex task
-    task = ("Research the top 3 emerging AI trends in "
-            "2025, analyze their potential market impact, "
-            "and write a brief summary report")
+    task = (
+        "Research the top 3 emerging AI trends in "
+        "2025, analyze their potential market impact, "
+        "and write a brief summary report"
+    )
 
     print(f"Task: {task}\n")
     print("-" * 60)
@@ -216,7 +189,7 @@ def main():
     print("=" * 60)
     print("FINAL OUTPUT")
     print("=" * 60)
-    print(result['output'])
+    print(result["output"])
     print()
 
 

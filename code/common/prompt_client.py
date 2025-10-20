@@ -12,7 +12,7 @@ Usage:
 """
 
 import os
-from typing import Protocol, Optional, List
+from typing import Protocol, Optional
 from anthropic import Anthropic
 from openai import OpenAI
 from .types import CompletionResponse
@@ -66,12 +66,9 @@ class AnthropicClient:
         api_key: Optional[str] = None,
         model: Optional[str] = None,
     ):
-        self.api_key = api_key or os.getenv(
-            "PROMPT_API_KEY"
-        )
+        self.api_key = api_key or os.getenv("PROMPT_API_KEY")
         self.model = model or os.getenv(
-            "PROMPT_API_MODEL",
-            "claude-sonnet-4-20250514"
+            "PROMPT_API_MODEL", "claude-sonnet-4-20250514"
         )
 
         if not self.api_key:
@@ -126,12 +123,12 @@ class AnthropicClient:
             content=response.content[0].text,
             model=response.model,
             tokens_used=response.usage.input_tokens
-                        + response.usage.output_tokens,
+            + response.usage.output_tokens,
             metadata={
                 "input_tokens": response.usage.input_tokens,
                 "output_tokens": response.usage.output_tokens,
                 "stop_reason": response.stop_reason,
-            }
+            },
         )
 
 
@@ -143,13 +140,8 @@ class OpenAIClient:
         api_key: Optional[str] = None,
         model: Optional[str] = None,
     ):
-        self.api_key = api_key or os.getenv(
-            "PROMPT_API_KEY"
-        )
-        self.model = model or os.getenv(
-            "PROMPT_API_MODEL",
-            "gpt-4o"
-        )
+        self.api_key = api_key or os.getenv("PROMPT_API_KEY")
+        self.model = model or os.getenv("PROMPT_API_MODEL", "gpt-4o")
 
         if not self.api_key:
             raise ValueError(
@@ -169,10 +161,7 @@ class OpenAIClient:
         messages = []
 
         if system:
-            messages.append({
-                "role": "system",
-                "content": system
-            })
+            messages.append({"role": "system", "content": system})
 
         messages.append({"role": "user", "content": prompt})
 
@@ -183,8 +172,7 @@ class OpenAIClient:
             "messages": messages,
         }
 
-        is_o_series = ("o1" in self.model or
-                       "o4" in self.model)
+        is_o_series = "o1" in self.model or "o4" in self.model
 
         if is_o_series:
             kwargs["max_completion_tokens"] = max_tokens
@@ -208,10 +196,7 @@ class OpenAIClient:
         messages = []
 
         if system:
-            messages.append({
-                "role": "system",
-                "content": system
-            })
+            messages.append({"role": "system", "content": system})
 
         messages.append({"role": "user", "content": prompt})
 
@@ -222,8 +207,7 @@ class OpenAIClient:
             "messages": messages,
         }
 
-        is_o_series = ("o1" in self.model or
-                       "o4" in self.model)
+        is_o_series = "o1" in self.model or "o4" in self.model
 
         if is_o_series:
             kwargs["max_completion_tokens"] = max_tokens
@@ -240,13 +224,9 @@ class OpenAIClient:
             tokens_used=response.usage.total_tokens,
             metadata={
                 "input_tokens": response.usage.prompt_tokens,
-                "output_tokens": (
-                    response.usage.completion_tokens
-                ),
-                "finish_reason": (
-                    response.choices[0].finish_reason
-                ),
-            }
+                "output_tokens": (response.usage.completion_tokens),
+                "finish_reason": (response.choices[0].finish_reason),
+            },
         )
 
 

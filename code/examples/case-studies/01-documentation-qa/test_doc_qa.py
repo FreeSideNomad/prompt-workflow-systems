@@ -15,8 +15,7 @@ import os
 from pathlib import Path
 
 sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../../..")
+    0, os.path.join(os.path.dirname(__file__), "../../..")
 )
 
 from doc_qa_system import (
@@ -33,6 +32,7 @@ from doc_qa_system import (
 # ============================================================
 # TOKENIZATION AND SIMILARITY TESTS
 # ============================================================
+
 
 def test_simple_tokenize():
     """Test basic tokenization."""
@@ -70,6 +70,7 @@ def test_compute_similarity_no_overlap():
 # VECTOR STORE TESTS
 # ============================================================
 
+
 def test_vector_store_add_document():
     """Test adding documents to vector store."""
     store = SimpleVectorStore()
@@ -79,7 +80,7 @@ def test_vector_store_add_document():
         title="Test Document",
         content="This is a test document about asyncio",
         filepath="/test/path",
-        section="test"
+        section="test",
     )
 
     store.add_document(doc)
@@ -98,23 +99,23 @@ def test_vector_store_search():
             id="doc1",
             title="Asyncio Introduction",
             content="Asyncio is a Python library for "
-                   "asynchronous programming",
+            "asynchronous programming",
             filepath="/test/doc1",
-            section="introduction"
+            section="introduction",
         ),
         Document(
             id="doc2",
             title="Event Loop",
             content="The event loop is the core of asyncio",
             filepath="/test/doc2",
-            section="event loop"
+            section="event loop",
         ),
         Document(
             id="doc3",
             title="Unrelated Topic",
             content="This document is about something else",
             filepath="/test/doc3",
-            section="other"
+            section="other",
         ),
     ]
 
@@ -143,14 +144,14 @@ def test_vector_store_section_filter():
             title="Introduction",
             content="Asyncio introduction with event loop",
             filepath="/intro",
-            section="introduction"
+            section="introduction",
         ),
         Document(
             id="loop",
             title="Event Loop",
             content="Event loop detailed documentation",
             filepath="/loop",
-            section="event loop"
+            section="event loop",
         ),
     ]
 
@@ -159,22 +160,20 @@ def test_vector_store_section_filter():
 
     # Search with section filter
     results = store.search(
-        "event loop",
-        top_k=5,
-        section_filter="event loop"
+        "event loop", top_k=5, section_filter="event loop"
     )
 
     # Should only return docs from "event loop" section
     assert len(results) > 0
     assert all(
-        "event loop" in doc.section.lower()
-        for doc, score in results
+        "event loop" in doc.section.lower() for doc, score in results
     )
 
 
 # ============================================================
 # MEMORY TESTS
 # ============================================================
+
 
 def test_conversation_memory_add_turn():
     """Test adding conversation turns."""
@@ -183,7 +182,7 @@ def test_conversation_memory_add_turn():
     memory.add_turn(
         question="What is asyncio?",
         answer="Asyncio is a Python library...",
-        context_used=["doc1"]
+        context_used=["doc1"],
     )
 
     assert len(memory.turns) == 1
@@ -199,7 +198,7 @@ def test_conversation_memory_max_turns():
         memory.add_turn(
             question=f"Question {i}",
             answer=f"Answer {i}",
-            context_used=[]
+            context_used=[],
         )
 
     # Should only keep last 3
@@ -215,7 +214,7 @@ def test_conversation_memory_get_context():
     memory.add_turn(
         question="What is asyncio?",
         answer="Asyncio is a library for async code.",
-        context_used=[]
+        context_used=[],
     )
 
     context = memory.get_context()
@@ -230,9 +229,7 @@ def test_conversation_memory_clear():
     memory = ConversationMemory()
 
     memory.add_turn(
-        question="Test",
-        answer="Test answer",
-        context_used=[]
+        question="Test", answer="Test answer", context_used=[]
     )
 
     assert len(memory.turns) > 0
@@ -246,6 +243,7 @@ def test_conversation_memory_clear():
 # ROUTER TESTS
 # ============================================================
 
+
 def test_query_router_basic():
     """Test basic query routing."""
     from unittest.mock import Mock
@@ -254,9 +252,7 @@ def test_query_router_basic():
     router = QueryRouter(mock_client)
 
     # Test routing to coroutines section
-    section = router.route(
-        "How do I define an async function?"
-    )
+    section = router.route("How do I define an async function?")
 
     assert section == "coroutines"
 
@@ -268,9 +264,7 @@ def test_query_router_tasks():
     mock_client = Mock()
     router = QueryRouter(mock_client)
 
-    section = router.route(
-        "How do I run tasks concurrently?"
-    )
+    section = router.route("How do I run tasks concurrently?")
 
     assert section == "tasks"
 
@@ -291,6 +285,7 @@ def test_query_router_no_match():
 # ============================================================
 # INTEGRATION TESTS
 # ============================================================
+
 
 def test_system_initialization():
     """Test system initializes correctly."""
@@ -339,8 +334,7 @@ def test_system_components_integration():
         docs_dir.mkdir(exist_ok=True)
         test_doc = docs_dir / "test.md"
         test_doc.write_text(
-            "# Test\n\nThis is a test document about "
-            "asyncio."
+            "# Test\n\nThis is a test document about " "asyncio."
         )
 
     try:
@@ -386,6 +380,7 @@ def test_system_components_integration():
 # RUN TESTS
 # ============================================================
 
+
 def run_tests():
     """Run all tests."""
     import traceback
@@ -393,25 +388,25 @@ def run_tests():
     tests = [
         ("Tokenization", test_simple_tokenize),
         ("Similarity", test_compute_similarity),
-        ("Similarity (no overlap)",
-         test_compute_similarity_no_overlap),
+        (
+            "Similarity (no overlap)",
+            test_compute_similarity_no_overlap,
+        ),
         ("Vector Store - Add", test_vector_store_add_document),
         ("Vector Store - Search", test_vector_store_search),
-        ("Vector Store - Filter",
-         test_vector_store_section_filter),
-        ("Memory - Add Turn",
-         test_conversation_memory_add_turn),
-        ("Memory - Max Turns",
-         test_conversation_memory_max_turns),
-        ("Memory - Get Context",
-         test_conversation_memory_get_context),
+        ("Vector Store - Filter", test_vector_store_section_filter),
+        ("Memory - Add Turn", test_conversation_memory_add_turn),
+        ("Memory - Max Turns", test_conversation_memory_max_turns),
+        (
+            "Memory - Get Context",
+            test_conversation_memory_get_context,
+        ),
         ("Memory - Clear", test_conversation_memory_clear),
         ("Router - Basic", test_query_router_basic),
         ("Router - Tasks", test_query_router_tasks),
         ("Router - No Match", test_query_router_no_match),
         ("System - Init", test_system_initialization),
-        ("System - Integration",
-         test_system_components_integration),
+        ("System - Integration", test_system_components_integration),
     ]
 
     print("=" * 60)

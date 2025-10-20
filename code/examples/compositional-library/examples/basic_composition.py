@@ -11,10 +11,7 @@ Demonstrates the three core composition operators:
 import sys
 import os
 
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "..")
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from framework import sequence, parallel, nest
 
@@ -30,7 +27,7 @@ def example_sequence():
         lambda x: x.strip(),
         lambda x: x.lower(),
         lambda x: x.replace(" ", "_"),
-        lambda x: f"processed_{x}"
+        lambda x: f"processed_{x}",
     )
 
     input_text = "  Hello World  "
@@ -52,7 +49,7 @@ def example_parallel():
         lambda x: len(x),
         lambda x: x.upper(),
         lambda x: x.split(),
-        lambda x: x.count(" ")
+        lambda x: x.count(" "),
     )
 
     input_text = "hello world from composition"
@@ -75,22 +72,18 @@ def example_nested():
 
     # Create reusable sub-workflows
     preprocessing = nest(
-        "preprocessing",
-        lambda x: x.strip(),
-        lambda x: x.lower()
+        "preprocessing", lambda x: x.strip(), lambda x: x.lower()
     )
 
     tokenization = nest(
         "tokenization",
         lambda x: x.split(),
-        lambda x: [w for w in x if len(w) > 2]
+        lambda x: [w for w in x if len(w) > 2],
     )
 
     # Compose them into a main workflow
     text_pipeline = sequence(
-        preprocessing,
-        tokenization,
-        lambda x: sorted(set(x))
+        preprocessing, tokenization, lambda x: sorted(set(x))
     )
 
     input_text = "  The Quick BROWN Fox  "
@@ -111,17 +104,12 @@ def example_complex():
     stats_collectors = parallel(
         lambda words: len(words),
         lambda words: sum(len(w) for w in words),
-        lambda words: max(len(w) for w in words)
-            if words else 0
+        lambda words: max(len(w) for w in words) if words else 0,
     )
 
     text_analysis = sequence(
         # Step 1: Preprocess
-        nest(
-            "clean",
-            lambda x: x.strip(),
-            lambda x: x.lower()
-        ),
+        nest("clean", lambda x: x.strip(), lambda x: x.lower()),
         # Step 2: Tokenize
         lambda x: x.split(),
         # Step 3: Collect stats in parallel
@@ -130,8 +118,8 @@ def example_complex():
         lambda stats: {
             "word_count": stats[0],
             "total_chars": stats[1],
-            "longest_word": stats[2]
-        }
+            "longest_word": stats[2],
+        },
     )
 
     input_text = (

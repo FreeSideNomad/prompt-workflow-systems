@@ -29,10 +29,7 @@ if env_path.exists():
     load_dotenv(env_path)
 
 # Add parent directories to path for imports
-sys.path.insert(
-    0,
-    str(Path(__file__).parent.parent.parent.parent)
-)
+sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 
 from common import create_client
 
@@ -40,6 +37,7 @@ from common import create_client
 @dataclass
 class ReviewFinding:
     """Represents a single code review finding."""
+
     severity: str  # critical, high, medium, low, info
     category: str  # security, performance, style, docs
     line_number: Optional[int]
@@ -51,6 +49,7 @@ class ReviewFinding:
 @dataclass
 class ReviewResult:
     """Result from a code review."""
+
     file_path: str
     findings: List[ReviewFinding] = field(default_factory=list)
     summary: str = ""
@@ -60,6 +59,7 @@ class ReviewResult:
 @dataclass
 class ReviewPlan:
     """Plan for reviewing code files."""
+
     files: List[str]
     review_aspects: List[str]
     priority_order: List[str]
@@ -75,10 +75,7 @@ class CodeReviewPlanner:
     def __init__(self, client):
         self.client = client
 
-    def create_review_plan(
-        self,
-        files: List[str]
-    ) -> ReviewPlan:
+    def create_review_plan(self, files: List[str]) -> ReviewPlan:
         """Create a plan for reviewing the given files."""
         system_prompt = """You are a code review planning expert.
 Given a list of files, create a strategic review plan.
@@ -107,7 +104,7 @@ Be concise but thorough."""
             prompt=user_prompt,
             system=system_prompt,
             temperature=0.7,
-            max_tokens=1500
+            max_tokens=1500,
         )
 
         # Parse response into structured plan
@@ -118,18 +115,18 @@ Be concise but thorough."""
             files=priority,
             review_aspects=aspects,
             priority_order=priority,
-            rationale=response
+            rationale=response,
         )
 
     def _extract_aspects(self, response: str) -> List[str]:
         """Extract review aspects from response."""
         aspects = []
         keywords = {
-            'security': 'security',
-            'performance': 'performance',
-            'style': 'style',
-            'documentation': 'documentation',
-            'docs': 'documentation'
+            "security": "security",
+            "performance": "performance",
+            "style": "style",
+            "documentation": "documentation",
+            "docs": "documentation",
         }
 
         response_lower = response.lower()
@@ -141,18 +138,16 @@ Be concise but thorough."""
         # Default if none found
         if not aspects:
             aspects = [
-                'security',
-                'performance',
-                'style',
-                'documentation'
+                "security",
+                "performance",
+                "style",
+                "documentation",
             ]
 
         return aspects
 
     def _extract_priority(
-        self,
-        response: str,
-        files: List[str]
+        self, response: str, files: List[str]
     ) -> List[str]:
         """Extract priority order from response."""
         # Simple heuristic: prioritize based on file type
@@ -188,31 +183,25 @@ class CodeReviewOrchestrator:
     def _load_workers(self):
         """Load specialized review workers."""
         from skills.security_review import SecurityReviewer
-        from skills.performance_review import (
-            PerformanceReviewer
-        )
+        from skills.performance_review import PerformanceReviewer
         from skills.style_review import StyleReviewer
-        from skills.documentation_review import (
-            DocumentationReviewer
-        )
+        from skills.documentation_review import DocumentationReviewer
 
         self.workers = {
-            'security': SecurityReviewer(self.client),
-            'performance': PerformanceReviewer(self.client),
-            'style': StyleReviewer(self.client),
-            'documentation': DocumentationReviewer(self.client)
+            "security": SecurityReviewer(self.client),
+            "performance": PerformanceReviewer(self.client),
+            "style": StyleReviewer(self.client),
+            "documentation": DocumentationReviewer(self.client),
         }
 
     def review_file(
-        self,
-        file_path: str,
-        aspects: List[str]
+        self, file_path: str, aspects: List[str]
     ) -> ReviewResult:
         """
         Orchestrate review of a file across multiple aspects.
         """
         # Read file content
-        with open(file_path, 'r', encoding='utf-8') as f:
+        with open(file_path, "r", encoding="utf-8") as f:
             code = f.read()
 
         result = ReviewResult(file_path=file_path)
@@ -230,8 +219,7 @@ class CodeReviewOrchestrator:
         return result
 
     def _calculate_score(
-        self,
-        findings: List[ReviewFinding]
+        self, findings: List[ReviewFinding]
     ) -> float:
         """Calculate quality score based on findings."""
         if not findings:
@@ -239,11 +227,11 @@ class CodeReviewOrchestrator:
 
         # Deduct points based on severity
         deductions = {
-            'critical': 20,
-            'high': 10,
-            'medium': 5,
-            'low': 2,
-            'info': 0
+            "critical": 20,
+            "high": 10,
+            "medium": 5,
+            "low": 2,
+            "info": 0,
         }
 
         total_deduction = sum(
@@ -263,8 +251,7 @@ class CodeReviewCritic:
         self.client = client
 
     def evaluate_review(
-        self,
-        results: List[ReviewResult]
+        self, results: List[ReviewResult]
     ) -> Dict[str, any]:
         """Evaluate quality of code review results."""
         system_prompt = """You are a code review quality critic.
@@ -297,28 +284,20 @@ Be specific and constructive."""
             prompt=user_prompt,
             system=system_prompt,
             temperature=0.5,
-            max_tokens=2000
+            max_tokens=2000,
         )
 
         return {
-            'evaluation': response,
-            'quality_score': self._extract_score(response),
-            'summary': summary
+            "evaluation": response,
+            "quality_score": self._extract_score(response),
+            "summary": summary,
         }
 
-    def _summarize_results(
-        self,
-        results: List[ReviewResult]
-    ) -> str:
+    def _summarize_results(self, results: List[ReviewResult]) -> str:
         """Create summary of review results."""
-        lines = [
-            f"Files reviewed: {len(results)}",
-            ""
-        ]
+        lines = [f"Files reviewed: {len(results)}", ""]
 
-        total_findings = sum(
-            len(r.findings) for r in results
-        )
+        total_findings = sum(len(r.findings) for r in results)
         lines.append(f"Total findings: {total_findings}")
 
         # Count by severity
@@ -361,9 +340,9 @@ Be specific and constructive."""
         import re
 
         patterns = [
-            r'(\d+)/100',
-            r'score[:\s]+(\d+)',
-            r'quality[:\s]+(\d+)'
+            r"(\d+)/100",
+            r"score[:\s]+(\d+)",
+            r"quality[:\s]+(\d+)",
         ]
 
         for pattern in patterns:
@@ -391,15 +370,12 @@ class CodeReviewAssistant:
         # Initialize components
         self.planner = CodeReviewPlanner(self.client)
         self.orchestrator = CodeReviewOrchestrator(
-            self.client,
-            str(skills_dir)
+            self.client, str(skills_dir)
         )
         self.critic = CodeReviewCritic(self.client)
 
     def review(
-        self,
-        target: str,
-        verbose: bool = True
+        self, target: str, verbose: bool = True
     ) -> Dict[str, any]:
         """
         Perform comprehensive code review.
@@ -440,8 +416,7 @@ class CodeReviewAssistant:
                 print(f"  [{i}/{len(files)}] {filename}")
 
             result = self.orchestrator.review_file(
-                file_path,
-                plan.review_aspects
+                file_path, plan.review_aspects
             )
             results.append(result)
 
@@ -462,10 +437,10 @@ class CodeReviewAssistant:
             print()
 
         return {
-            'plan': plan,
-            'results': results,
-            'evaluation': evaluation,
-            'summary': self._create_summary(results)
+            "plan": plan,
+            "results": results,
+            "evaluation": evaluation,
+            "summary": self._create_summary(results),
         }
 
     def _collect_files(self, target: str) -> List[str]:
@@ -483,20 +458,16 @@ class CodeReviewAssistant:
 
         return sorted(files)
 
-    def _create_summary(
-        self,
-        results: List[ReviewResult]
-    ) -> str:
+    def _create_summary(self, results: List[ReviewResult]) -> str:
         """Create human-readable summary."""
         lines = ["Code Review Summary", "=" * 70, ""]
 
         # Overall statistics
-        total_findings = sum(
-            len(r.findings) for r in results
-        )
+        total_findings = sum(len(r.findings) for r in results)
         avg_score = (
             sum(r.score for r in results) / len(results)
-            if results else 0
+            if results
+            else 0
         )
 
         lines.append(f"Files reviewed: {len(results)}")
@@ -524,11 +495,11 @@ class CodeReviewAssistant:
 
                 # Display findings
                 for severity in [
-                    'critical',
-                    'high',
-                    'medium',
-                    'low',
-                    'info'
+                    "critical",
+                    "high",
+                    "medium",
+                    "low",
+                    "info",
                 ]:
                     if severity in by_severity:
                         findings = by_severity[severity]
@@ -555,8 +526,10 @@ class CodeReviewAssistant:
 def main():
     """Main entry point."""
     if len(sys.argv) < 2:
-        print("Usage: python code_review_assistant.py "
-              "<file_or_directory>")
+        print(
+            "Usage: python code_review_assistant.py "
+            "<file_or_directory>"
+        )
         sys.exit(1)
 
     target = sys.argv[1]
@@ -573,11 +546,11 @@ def main():
     result = assistant.review(target, verbose=True)
 
     print()
-    print(result['summary'])
+    print(result["summary"])
     print()
     print("Evaluation:")
     print("-" * 70)
-    print(result['evaluation']['evaluation'])
+    print(result["evaluation"]["evaluation"])
 
 
 if __name__ == "__main__":

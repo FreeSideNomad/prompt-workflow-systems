@@ -10,65 +10,59 @@ import sys
 import os
 import json
 
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "..")
-)
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../../..")
+    0, os.path.join(os.path.dirname(__file__), "../../..")
 )
 
 from common import create_client
-from framework import (
-    sequence,
-    parallel,
-    nest,
-    WorkflowBuilder
-)
+from framework import sequence, parallel, WorkflowBuilder
 
 
 def create_summarizer(client):
     """Create a text summarization function."""
+
     def summarize(text: str) -> str:
         prompt = f"""Summarize the following text in 1-2
 sentences:
 
 {text}"""
         return client.complete(
-            prompt=prompt,
-            temperature=0.3,
-            max_tokens=150
+            prompt=prompt, temperature=0.3, max_tokens=150
         )
+
     return summarize
 
 
 def create_sentiment_analyzer(client):
     """Create a sentiment analysis function."""
+
     def analyze_sentiment(text: str) -> str:
         prompt = f"""Analyze the sentiment of this text.
 Respond with only: positive, negative, or neutral.
 
 Text: {text}"""
-        return client.complete(
-            prompt=prompt,
-            temperature=0.0,
-            max_tokens=10
-        ).strip().lower()
+        return (
+            client.complete(
+                prompt=prompt, temperature=0.0, max_tokens=10
+            )
+            .strip()
+            .lower()
+        )
+
     return analyze_sentiment
 
 
 def create_key_extractor(client):
     """Create a key phrase extraction function."""
+
     def extract_keys(text: str) -> list:
         prompt = f"""Extract 3-5 key phrases from this text.
 Return as a JSON array of strings.
 
 Text: {text}"""
         response = client.complete(
-            prompt=prompt,
-            temperature=0.3,
-            max_tokens=100
+            prompt=prompt, temperature=0.3, max_tokens=100
         )
         # Extract JSON from response
         try:
@@ -77,10 +71,12 @@ Text: {text}"""
         except:
             # Try to extract JSON array from text
             import re
-            match = re.search(r'\[.*?\]', response, re.DOTALL)
+
+            match = re.search(r"\[.*?\]", response, re.DOTALL)
             if match:
                 return json.loads(match.group())
             return []
+
     return extract_keys
 
 
@@ -104,9 +100,7 @@ def example_parallel_analysis():
 
     # Compose parallel workflow
     analysis_pipeline = parallel(
-        summarize,
-        analyze_sentiment,
-        extract_keys
+        summarize, analyze_sentiment, extract_keys
     )
 
     text = """
@@ -149,9 +143,7 @@ def example_sequential_refinement():
         prompt = f"""Write a brief 2-sentence
 introduction about: {topic}"""
         return client.complete(
-            prompt=prompt,
-            temperature=0.7,
-            max_tokens=100
+            prompt=prompt, temperature=0.7, max_tokens=100
         )
 
     # Step 2: Add technical details
@@ -161,9 +153,7 @@ about technical implementation:
 
 {draft}"""
         return client.complete(
-            prompt=prompt,
-            temperature=0.5,
-            max_tokens=150
+            prompt=prompt, temperature=0.5, max_tokens=150
         )
 
     # Step 3: Polish
@@ -173,16 +163,12 @@ professional:
 
 {text}"""
         return client.complete(
-            prompt=prompt,
-            temperature=0.3,
-            max_tokens=150
+            prompt=prompt, temperature=0.3, max_tokens=150
         )
 
     # Compose sequential workflow
     refinement_pipeline = sequence(
-        generate_draft,
-        add_details,
-        polish
+        generate_draft, add_details, polish
     )
 
     topic = "compositional workflow patterns"
@@ -211,25 +197,21 @@ def example_builder_api():
     # Build workflow using fluent API
     builder = WorkflowBuilder(
         name="content_pipeline",
-        description="Process and analyze content"
+        description="Process and analyze content",
     )
 
-    builder.add_step(
-        "preprocess",
-        lambda x: x.strip()
-    )
+    builder.add_step("preprocess", lambda x: x.strip())
 
     builder.add_parallel(
-        lambda x: len(x.split()),
-        create_sentiment_analyzer(client)
+        lambda x: len(x.split()), create_sentiment_analyzer(client)
     )
 
     builder.add_step(
         "format",
         lambda results: {
             "word_count": results[0],
-            "sentiment": results[1]
-        }
+            "sentiment": results[1],
+        },
     )
 
     workflow = builder.build()

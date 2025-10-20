@@ -15,9 +15,9 @@ class DatabaseManager:
     def search_users(self, search_term):
         # SECURITY ISSUE: SQL injection via concatenation
         query = (
-            "SELECT * FROM users WHERE name LIKE '%" +
-            search_term +
-            "%'"
+            "SELECT * FROM users WHERE name LIKE '%"
+            + search_term
+            + "%'"
         )
         return self.execute(query)
 
@@ -37,7 +37,9 @@ class DatabaseManager:
 
     def update_user_status(self, user_id, status):
         # SECURITY ISSUE: No parameterization
-        query = f"UPDATE users SET status='{status}' WHERE id={user_id}"
+        query = (
+            f"UPDATE users SET status='{status}' WHERE id={user_id}"
+        )
         self.execute(query)
 
     def bulk_insert(self, records):

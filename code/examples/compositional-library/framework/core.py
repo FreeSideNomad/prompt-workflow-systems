@@ -7,14 +7,7 @@ Provides primitives for building composable AI workflows:
 - nest(): Embed workflows within workflows
 """
 
-from typing import (
-    Callable,
-    Any,
-    List,
-    Dict,
-    Optional,
-    Union
-)
+from typing import Callable, Any, List, Dict, Optional, Union
 from dataclasses import dataclass, field
 from concurrent.futures import ThreadPoolExecutor
 from enum import Enum
@@ -22,6 +15,7 @@ from enum import Enum
 
 class StepType(Enum):
     """Type of workflow step."""
+
     ATOMIC = "atomic"
     SEQUENCE = "sequence"
     PARALLEL = "parallel"
@@ -35,6 +29,7 @@ class Step:
 
     Can be atomic (function) or composite (nested).
     """
+
     name: str
     step_type: StepType
     fn: Optional[Callable[[Any], Any]] = None
@@ -83,6 +78,7 @@ class Workflow:
     Can contain atomic steps, sequences, parallel
     branches, or nested sub-workflows.
     """
+
     name: str
     root_step: Step
     description: str = ""
@@ -98,21 +94,13 @@ class Workflow:
 
         lines.append(f"{prefix}Workflow: {self.name}")
         if self.description:
-            lines.append(
-                f"{prefix}  Description: {self.description}"
-            )
+            lines.append(f"{prefix}  Description: {self.description}")
 
-        lines.append(self._visualize_step(
-            self.root_step, indent + 1
-        ))
+        lines.append(self._visualize_step(self.root_step, indent + 1))
 
         return "\n".join(lines)
 
-    def _visualize_step(
-        self,
-        step: Step,
-        indent: int
-    ) -> str:
+    def _visualize_step(self, step: Step, indent: int) -> str:
         """Recursively visualize a step."""
         lines = []
         prefix = "  " * indent
@@ -122,24 +110,18 @@ class Workflow:
 
         elif step.step_type == StepType.SEQUENCE:
             lines.append(f"{prefix}Sequence:")
-            for s in (step.steps or []):
-                lines.append(
-                    self._visualize_step(s, indent + 1)
-                )
+            for s in step.steps or []:
+                lines.append(self._visualize_step(s, indent + 1))
 
         elif step.step_type == StepType.PARALLEL:
             lines.append(f"{prefix}Parallel:")
-            for s in (step.steps or []):
-                lines.append(
-                    self._visualize_step(s, indent + 1)
-                )
+            for s in step.steps or []:
+                lines.append(self._visualize_step(s, indent + 1))
 
         elif step.step_type == StepType.NESTED:
             lines.append(f"{prefix}Nested '{step.name}':")
-            for s in (step.steps or []):
-                lines.append(
-                    self._visualize_step(s, indent + 1)
-                )
+            for s in step.steps or []:
+                lines.append(self._visualize_step(s, indent + 1))
 
         return "\n".join(lines)
 
@@ -172,20 +154,18 @@ def sequence(*steps: Union[Step, Callable]) -> Step:
         if isinstance(s, Step):
             step_list.append(s)
         elif callable(s):
-            step_list.append(Step(
-                name=f"step_{i}",
-                step_type=StepType.ATOMIC,
-                fn=s
-            ))
+            step_list.append(
+                Step(
+                    name=f"step_{i}", step_type=StepType.ATOMIC, fn=s
+                )
+            )
         else:
             raise TypeError(
                 f"Expected Step or callable, got {type(s)}"
             )
 
     return Step(
-        name="sequence",
-        step_type=StepType.SEQUENCE,
-        steps=step_list
+        name="sequence", step_type=StepType.SEQUENCE, steps=step_list
     )
 
 
@@ -217,20 +197,20 @@ def parallel(*steps: Union[Step, Callable]) -> Step:
         if isinstance(s, Step):
             step_list.append(s)
         elif callable(s):
-            step_list.append(Step(
-                name=f"parallel_{i}",
-                step_type=StepType.ATOMIC,
-                fn=s
-            ))
+            step_list.append(
+                Step(
+                    name=f"parallel_{i}",
+                    step_type=StepType.ATOMIC,
+                    fn=s,
+                )
+            )
         else:
             raise TypeError(
                 f"Expected Step or callable, got {type(s)}"
             )
 
     return Step(
-        name="parallel",
-        step_type=StepType.PARALLEL,
-        steps=step_list
+        name="parallel", step_type=StepType.PARALLEL, steps=step_list
     )
 
 
@@ -267,22 +247,20 @@ def nest(name: str, *steps: Union[Step, Callable]) -> Step:
         if isinstance(s, Step):
             step_list.append(s)
         elif callable(s):
-            step_list.append(Step(
-                name=f"{name}_{i}",
-                step_type=StepType.ATOMIC,
-                fn=s
-            ))
+            step_list.append(
+                Step(
+                    name=f"{name}_{i}",
+                    step_type=StepType.ATOMIC,
+                    fn=s,
+                )
+            )
         else:
             raise TypeError(
                 f"Expected Step or callable, got {type(s)}"
             )
 
     # Nest as a sequence by default
-    return Step(
-        name=name,
-        step_type=StepType.NESTED,
-        steps=step_list
-    )
+    return Step(name=name, step_type=StepType.NESTED, steps=step_list)
 
 
 class WorkflowBuilder:
@@ -305,40 +283,35 @@ class WorkflowBuilder:
         self._steps: List[Step] = []
 
     def add_step(
-        self,
-        name: str,
-        fn: Callable[[Any], Any],
-        **metadata
+        self, name: str, fn: Callable[[Any], Any], **metadata
     ) -> "WorkflowBuilder":
         """Add an atomic step to the workflow."""
-        self._steps.append(Step(
-            name=name,
-            step_type=StepType.ATOMIC,
-            fn=fn,
-            metadata=metadata
-        ))
+        self._steps.append(
+            Step(
+                name=name,
+                step_type=StepType.ATOMIC,
+                fn=fn,
+                metadata=metadata,
+            )
+        )
         return self
 
     def add_sequence(
-        self,
-        *steps: Union[Step, Callable]
+        self, *steps: Union[Step, Callable]
     ) -> "WorkflowBuilder":
         """Add a sequence of steps."""
         self._steps.append(sequence(*steps))
         return self
 
     def add_parallel(
-        self,
-        *steps: Union[Step, Callable]
+        self, *steps: Union[Step, Callable]
     ) -> "WorkflowBuilder":
         """Add parallel steps."""
         self._steps.append(parallel(*steps))
         return self
 
     def add_nested(
-        self,
-        name: str,
-        *steps: Union[Step, Callable]
+        self, name: str, *steps: Union[Step, Callable]
     ) -> "WorkflowBuilder":
         """Add a nested sub-workflow."""
         self._steps.append(nest(name, *steps))
@@ -347,9 +320,7 @@ class WorkflowBuilder:
     def build(self) -> Workflow:
         """Build the final workflow."""
         if not self._steps:
-            raise ValueError(
-                "Cannot build workflow with no steps"
-            )
+            raise ValueError("Cannot build workflow with no steps")
 
         # Wrap all steps in a sequence if multiple
         if len(self._steps) == 1:
@@ -358,11 +329,11 @@ class WorkflowBuilder:
             root = Step(
                 name=f"{self.name}_root",
                 step_type=StepType.SEQUENCE,
-                steps=self._steps
+                steps=self._steps,
             )
 
         return Workflow(
             name=self.name,
             root_step=root,
-            description=self.description
+            description=self.description,
         )

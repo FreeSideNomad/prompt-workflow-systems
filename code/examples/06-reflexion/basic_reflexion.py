@@ -12,15 +12,10 @@ from typing import Callable, Tuple
 from dotenv import load_dotenv
 
 # Add parent directory to path for imports
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../..")
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
 
 # Load environment variables
-load_dotenv(
-    os.path.join(os.path.dirname(__file__), "../..", ".env")
-)
+load_dotenv(os.path.join(os.path.dirname(__file__), "../..", ".env"))
 
 from common import create_client
 
@@ -31,7 +26,7 @@ class ReflexionAgent:
     def __init__(
         self,
         evaluator: Callable[[str], Tuple[bool, str]],
-        max_attempts: int = 3
+        max_attempts: int = 3,
     ):
         """
         Initialize Reflexion agent.
@@ -56,8 +51,10 @@ class ReflexionAgent:
         Returns:
             dict with success, output, attempts
         """
-        print(f"Starting Reflexion (max {self.max_attempts} "
-              "attempts)")
+        print(
+            f"Starting Reflexion (max {self.max_attempts} "
+            "attempts)"
+        )
         print("=" * 70)
 
         attempts = []
@@ -66,18 +63,18 @@ class ReflexionAgent:
             print(f"\n--- Attempt {attempt_num} ---")
 
             # Execute attempt
-            output = self._execute_attempt(
-                task, attempt_num
-            )
+            output = self._execute_attempt(task, attempt_num)
 
             # Evaluate
             success, feedback = self.evaluator(output)
 
-            attempts.append({
-                'output': output,
-                'success': success,
-                'feedback': feedback
-            })
+            attempts.append(
+                {
+                    "output": output,
+                    "success": success,
+                    "feedback": feedback,
+                }
+            )
 
             status = "✓ Success" if success else "✗ Failure"
             print(f"\nEvaluation: {status}")
@@ -85,32 +82,28 @@ class ReflexionAgent:
 
             if success:
                 return {
-                    'success': True,
-                    'output': output,
-                    'attempts': attempt_num,
-                    'reflections': self.reflections
+                    "success": True,
+                    "output": output,
+                    "attempts": attempt_num,
+                    "reflections": self.reflections,
                 }
 
             # Reflect on failure
             if attempt_num < self.max_attempts:
                 print("\n--- Reflecting on Failure ---")
-                reflection = self._reflect(
-                    task, output, feedback
-                )
+                reflection = self._reflect(task, output, feedback)
                 self.reflections.append(reflection)
                 print(f"Reflection: {reflection}")
 
         # Max attempts reached
         return {
-            'success': False,
-            'output': attempts[-1]['output'],
-            'attempts': self.max_attempts,
-            'reflections': self.reflections
+            "success": False,
+            "output": attempts[-1]["output"],
+            "attempts": self.max_attempts,
+            "reflections": self.reflections,
         }
 
-    def _execute_attempt(
-        self, task: str, attempt_num: int
-    ) -> str:
+    def _execute_attempt(self, task: str, attempt_num: int) -> str:
         """Execute one task attempt."""
         # Build prompt with past reflections
         prompt_parts = [f"Task: {task}\n"]
@@ -119,9 +112,7 @@ class ReflexionAgent:
             prompt_parts.append(
                 "Previous attempts and reflections:\n"
             )
-            for i, refl in enumerate(
-                self.reflections, 1
-            ):
+            for i, refl in enumerate(self.reflections, 1):
                 prompt_parts.append(
                     f"\nAttempt {i} Reflection: {refl}\n"
                 )
@@ -131,9 +122,7 @@ class ReflexionAgent:
                 "applying these insights."
             )
         else:
-            prompt_parts.append(
-                "This is your first attempt."
-            )
+            prompt_parts.append("This is your first attempt.")
 
         prompt_parts.append(
             "\nSolve the task step by step. "
@@ -143,16 +132,12 @@ class ReflexionAgent:
         prompt = "\n".join(prompt_parts)
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.3,
-            max_tokens=1024
+            prompt=prompt, temperature=0.3, max_tokens=1024
         )
 
         return response
 
-    def _reflect(
-        self, task: str, output: str, feedback: str
-    ) -> str:
+    def _reflect(self, task: str, output: str, feedback: str) -> str:
         """Generate reflection on failure."""
         prompt = f"""Task: {task}
 
@@ -170,9 +155,7 @@ Provide a brief reflection (2-3 sentences):
 """
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.5,
-            max_tokens=512
+            prompt=prompt, temperature=0.5, max_tokens=512
         )
 
         return response.strip()
@@ -189,8 +172,7 @@ def simple_evaluator(output: str) -> Tuple[bool, str]:
         return True, "Correct answer found!"
     else:
         return False, (
-            "Answer incorrect or missing. "
-            "Hint: Think about sound."
+            "Answer incorrect or missing. " "Hint: Think about sound."
         )
 
 
@@ -206,10 +188,7 @@ with wind. What am I?"""
     print("=" * 70)
     print(f"\nTask: {task}\n")
 
-    agent = ReflexionAgent(
-        evaluator=simple_evaluator,
-        max_attempts=3
-    )
+    agent = ReflexionAgent(evaluator=simple_evaluator, max_attempts=3)
 
     result = agent.solve(task)
 
@@ -223,20 +202,17 @@ with wind. What am I?"""
     print("LEARNING PROGRESSION")
     print("=" * 70)
 
-    if result['reflections']:
+    if result["reflections"]:
         print("\nReflections accumulated:")
-        for i, refl in enumerate(
-            result['reflections'], 1
-        ):
+        for i, refl in enumerate(result["reflections"], 1):
             print(f"\n{i}. {refl}")
     else:
-        print("\nNo reflections needed - "
-              "solved on first attempt!")
+        print("\nNo reflections needed - " "solved on first attempt!")
 
     print("\n" + "=" * 70)
     print("FINAL OUTPUT")
     print("=" * 70)
-    print(result['output'])
+    print(result["output"])
 
 
 if __name__ == "__main__":

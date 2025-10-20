@@ -11,10 +11,7 @@ import os
 from dotenv import load_dotenv
 
 # Add parent directory to path for imports
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../..")
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
 
 # Load environment variables
 load_dotenv(os.path.join(os.path.dirname(__file__), "../..", ".env"))
@@ -46,7 +43,7 @@ Let's think through this step-by-step:
     response = client.complete(
         prompt=prompt,
         temperature=0.0,  # Deterministic for math
-        max_tokens=1024
+        max_tokens=1024,
     )
 
     return response

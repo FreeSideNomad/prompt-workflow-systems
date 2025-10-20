@@ -12,15 +12,10 @@ from typing import List, Callable
 from dotenv import load_dotenv
 
 # Add parent directory to path for imports
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../..")
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
 
 # Load environment variables
-load_dotenv(
-    os.path.join(os.path.dirname(__file__), "../..", ".env")
-)
+load_dotenv(os.path.join(os.path.dirname(__file__), "../..", ".env"))
 
 from common import create_client
 
@@ -29,10 +24,7 @@ class Route:
     """Single route definition."""
 
     def __init__(
-        self,
-        name: str,
-        keywords: List[str],
-        handler: Callable
+        self, name: str, keywords: List[str], handler: Callable
     ):
         self.name = name
         self.keywords = keywords
@@ -48,10 +40,7 @@ class SemanticRouter:
         self.default_handler = None
 
     def add_route(
-        self,
-        name: str,
-        keywords: List[str],
-        handler: Callable
+        self, name: str, keywords: List[str], handler: Callable
     ):
         """Register a route."""
         route = Route(name, keywords, handler)
@@ -65,10 +54,12 @@ class SemanticRouter:
 
     def classify(self, user_input: str) -> str:
         """Classify user intent using LLM."""
-        routes_desc = "\n".join([
-            f"- {r.name}: {', '.join(r.keywords)}"
-            for r in self.routes
-        ])
+        routes_desc = "\n".join(
+            [
+                f"- {r.name}: {', '.join(r.keywords)}"
+                for r in self.routes
+            ]
+        )
 
         prompt = f"""Classify this user request into ONE
 category:
@@ -82,9 +73,7 @@ Respond with ONLY the category name (e.g., "code" or
 "writing")."""
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.0,
-            max_tokens=50
+            prompt=prompt, temperature=0.0, max_tokens=50
         )
 
         return response.strip()
@@ -92,7 +81,7 @@ Respond with ONLY the category name (e.g., "code" or
     def route(self, user_input: str) -> str:
         """Classify and route to handler."""
         # Classify intent
-        print(f"Router: Classifying request...")
+        print("Router: Classifying request...")
         intent = self.classify(user_input)
         print(f"Router: Detected intent = '{intent}'")
         print()
@@ -100,14 +89,13 @@ Respond with ONLY the category name (e.g., "code" or
         # Find matching route
         for route in self.routes:
             if route.name.lower() == intent.lower():
-                print(f"Router: Routing to {route.name} "
-                      f"handler")
+                print(f"Router: Routing to {route.name} " f"handler")
                 print("-" * 60)
                 return route.handler(user_input)
 
         # Fallback to default
         if self.default_handler:
-            print(f"Router: Using default handler")
+            print("Router: Using default handler")
             print("-" * 60)
             return self.default_handler(user_input)
 
@@ -127,9 +115,7 @@ programming request:
 Provide practical coding assistance:"""
 
     response = client.complete(
-        prompt=prompt,
-        temperature=0.5,
-        max_tokens=500
+        prompt=prompt, temperature=0.5, max_tokens=500
     )
 
     return response
@@ -147,9 +133,7 @@ Help with this writing request:
 Provide creative writing assistance:"""
 
     response = client.complete(
-        prompt=prompt,
-        temperature=0.8,
-        max_tokens=500
+        prompt=prompt, temperature=0.8, max_tokens=500
     )
 
     return response
@@ -167,9 +151,7 @@ this analysis request:
 Provide analytical insights:"""
 
     response = client.complete(
-        prompt=prompt,
-        temperature=0.3,
-        max_tokens=500
+        prompt=prompt, temperature=0.3, max_tokens=500
     )
 
     return response
@@ -187,9 +169,7 @@ Help with this question:
 Provide clear, helpful guidance:"""
 
     response = client.complete(
-        prompt=prompt,
-        temperature=0.5,
-        max_tokens=500
+        prompt=prompt, temperature=0.5, max_tokens=500
     )
 
     return response
@@ -209,38 +189,38 @@ def main():
     # Register routes
     router.add_route(
         "code",
-        ["programming", "debug", "implement", "function",
-         "code"],
-        code_handler
+        ["programming", "debug", "implement", "function", "code"],
+        code_handler,
     ).add_route(
         "writing",
         ["write", "creative", "story", "essay", "article"],
-        writing_handler
+        writing_handler,
     ).add_route(
         "analysis",
-        ["analyze", "data", "statistics", "trends",
-         "metrics"],
-        analysis_handler
+        ["analyze", "data", "statistics", "trends", "metrics"],
+        analysis_handler,
     ).add_route(
         "support",
-        ["help", "how to", "question", "explain",
-         "guidance"],
+        ["help", "how to", "question", "explain", "guidance"],
+        support_handler,
+    ).set_default(
         support_handler
-    ).set_default(support_handler)
+    )
 
     print(f"Registered {len(router.routes)} routes:")
     for route in router.routes:
-        print(f"  - {route.name}: "
-              f"{', '.join(route.keywords[:3])}...")
+        print(
+            f"  - {route.name}: "
+            f"{', '.join(route.keywords[:3])}..."
+        )
     print()
 
     # Test routing
     test_requests = [
-        "Debug this Python function that's throwing an "
-        "error",
+        "Debug this Python function that's throwing an " "error",
         "Write a short story about AI agents",
         "Analyze the trends in these sales numbers",
-        "How do I reset my password?"
+        "How do I reset my password?",
     ]
 
     for i, req in enumerate(test_requests, 1):
@@ -255,8 +235,7 @@ def main():
         print()
         print("Response:")
         print("-" * 60)
-        print(result[:200] + "..." if len(result) > 200
-              else result)
+        print(result[:200] + "..." if len(result) > 200 else result)
         print()
 
 

@@ -14,7 +14,7 @@ class api_handler:
 
     def parse_config(self, config_file):
         # SECURITY ISSUE: Unsafe YAML loading
-        with open(config_file, 'r') as f:
+        with open(config_file, "r") as f:
             return yaml.load(f)
 
     def get_user_data(self, user_id):
@@ -36,14 +36,18 @@ class api_handler:
         return results
 
     def process_item(self, item):
-        if item==None: return None  # STYLE: comparison to None
+        if item == None:
+            return None  # STYLE: comparison to None
         return item.upper()
 
     def validate_input(self, data):
         # STYLE ISSUE: Multiple issues in one function
         try:
-            if data['type']=='user':x=data['id'];return x>0
-            else:return False
+            if data["type"] == "user":
+                x = data["id"]
+                return x > 0
+            else:
+                return False
         except:  # STYLE: Bare except
             return False
 

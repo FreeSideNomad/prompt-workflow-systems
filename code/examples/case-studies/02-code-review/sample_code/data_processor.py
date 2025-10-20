@@ -37,7 +37,7 @@ class DataProcessor:
         # PERFORMANCE ISSUE: Loading all files into memory
         all_data = []
         for filename in filenames:
-            with open(filename, 'r') as f:
+            with open(filename, "r") as f:
                 all_data += f.readlines()
 
         # PERFORMANCE ISSUE: Processing entire dataset
@@ -45,7 +45,7 @@ class DataProcessor:
 
     def process_line(self, line):
         # DOCUMENTATION ISSUE: Complex logic without comments
-        parts = line.strip().split(',')
+        parts = line.strip().split(",")
         if len(parts) > 5:
             x = float(parts[3])
             y = float(parts[4])
@@ -55,14 +55,11 @@ class DataProcessor:
 
     def execute_command(self, user_input):
         # SECURITY ISSUE: Command injection risk
-        subprocess.run(
-            f"process_data {user_input}",
-            shell=True
-        )
+        subprocess.run(f"process_data {user_input}", shell=True)
 
     def FilterByStatus(self, records, status):
         # STYLE ISSUE: Function name should be snake_case
-        return [r for r in records if r.get('status') == status]
+        return [r for r in records if r.get("status") == status]
 
     def batch_update(self, db, updates):
         # PERFORMANCE ISSUE: Database queries in loop

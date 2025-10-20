@@ -12,15 +12,10 @@ from typing import List, Dict
 from dotenv import load_dotenv
 
 # Add parent directory to path for imports
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../..")
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
 
 # Load environment variables
-load_dotenv(
-    os.path.join(os.path.dirname(__file__), "../..", ".env")
-)
+load_dotenv(os.path.join(os.path.dirname(__file__), "../..", ".env"))
 
 from common import create_client
 
@@ -33,18 +28,14 @@ class SimpleVectorStore:
         self.embeddings: List[List[float]] = []
 
     def add_documents(
-        self,
-        docs: List[str],
-        embeddings: List[List[float]]
+        self, docs: List[str], embeddings: List[List[float]]
     ):
         """Add documents with their embeddings."""
         self.documents.extend(docs)
         self.embeddings.extend(embeddings)
 
     def similarity_search(
-        self,
-        query_embedding: List[float],
-        k: int = 3
+        self, query_embedding: List[float], k: int = 3
     ) -> List[str]:
         """Find k most similar documents using cosine."""
         if not self.embeddings:
@@ -55,8 +46,7 @@ class SimpleVectorStore:
         for doc_emb in self.embeddings:
             # Cosine similarity
             dot_product = sum(
-                q * d for q, d in
-                zip(query_embedding, doc_emb)
+                q * d for q, d in zip(query_embedding, doc_emb)
             )
             q_norm = sum(q * q for q in query_embedding) ** 0.5
             d_norm = sum(d * d for d in doc_emb) ** 0.5
@@ -94,14 +84,36 @@ class SimpleRAGSystem:
         # Simple word frequency-based embedding
         # Create a vocabulary from common words
         vocab = [
-            "python", "programming", "language", "code",
-            "created", "designed", "developed", "van",
-            "rossum", "guido", "syntax", "simple",
-            "readable", "paradigm", "foundation",
-            "released", "version", "year", "1991",
-            "2008", "open", "source", "community",
-            "web", "data", "science", "learning",
-            "machine", "framework", "library",
+            "python",
+            "programming",
+            "language",
+            "code",
+            "created",
+            "designed",
+            "developed",
+            "van",
+            "rossum",
+            "guido",
+            "syntax",
+            "simple",
+            "readable",
+            "paradigm",
+            "foundation",
+            "released",
+            "version",
+            "year",
+            "1991",
+            "2008",
+            "open",
+            "source",
+            "community",
+            "web",
+            "data",
+            "science",
+            "learning",
+            "machine",
+            "framework",
+            "library",
         ]
 
         # Convert text to lowercase words
@@ -111,10 +123,7 @@ class SimpleRAGSystem:
         embedding = []
         for vocab_word in vocab:
             # Count occurrences
-            count = sum(
-                1 for word in words
-                if vocab_word in word
-            )
+            count = sum(1 for word in words if vocab_word in word)
             embedding.append(float(count))
 
         # Normalize
@@ -126,49 +135,35 @@ class SimpleRAGSystem:
 
     def index_documents(self, documents: List[str]):
         """Index documents into vector store."""
-        print(f"\n[RAG]: Indexing {len(documents)} "
-              f"documents...")
+        print(f"\n[RAG]: Indexing {len(documents)} " f"documents...")
 
-        embeddings = [
-            self.get_embedding(doc) for doc in documents
-        ]
-        self.vector_store.add_documents(
-            documents,
-            embeddings
-        )
+        embeddings = [self.get_embedding(doc) for doc in documents]
+        self.vector_store.add_documents(documents, embeddings)
 
-        print(f"[RAG]: Indexing complete!")
+        print("[RAG]: Indexing complete!")
 
-    def retrieve(
-        self,
-        query: str,
-        k: int = 3
-    ) -> List[str]:
+    def retrieve(self, query: str, k: int = 3) -> List[str]:
         """Retrieve relevant documents."""
-        print(f"\n[RAG]: Retrieving top {k} documents "
-              f"for query...")
+        print(
+            f"\n[RAG]: Retrieving top {k} documents " f"for query..."
+        )
 
         query_embedding = self.get_embedding(query)
-        docs = self.vector_store.similarity_search(
-            query_embedding,
-            k
-        )
+        docs = self.vector_store.similarity_search(query_embedding, k)
 
         print(f"[RAG]: Retrieved {len(docs)} documents")
         return docs
 
-    def generate(
-        self,
-        query: str,
-        context_docs: List[str]
-    ) -> str:
+    def generate(self, query: str, context_docs: List[str]) -> str:
         """Generate answer using retrieved context."""
-        print(f"[RAG]: Generating answer...")
+        print("[RAG]: Generating answer...")
 
-        context = "\n\n".join([
-            f"Document {i+1}:\n{doc}"
-            for i, doc in enumerate(context_docs)
-        ])
+        context = "\n\n".join(
+            [
+                f"Document {i+1}:\n{doc}"
+                for i, doc in enumerate(context_docs)
+            ]
+        )
 
         prompt = f"""Answer the question using ONLY
 information from the provided documents. If the answer
@@ -182,9 +177,7 @@ Question: {query}
 Answer:"""
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.3,
-            max_tokens=512
+            prompt=prompt, temperature=0.3, max_tokens=512
         )
 
         return response.strip()
@@ -204,7 +197,7 @@ Answer:"""
         return {
             "question": question,
             "answer": answer,
-            "sources": retrieved_docs
+            "sources": retrieved_docs,
         }
 
 
@@ -223,27 +216,21 @@ def main():
         "Python was created by Guido van Rossum and "
         "first released in 1991. It emphasized code "
         "readability and simplicity.",
-
         "Python is known for its simple and readable "
         "syntax, which makes it an excellent language "
         "for beginners and experts alike.",
-
         "Python supports multiple programming paradigms "
         "including procedural, object-oriented, and "
         "functional programming.",
-
         "The Python Software Foundation is a non-profit "
         "organization that manages and promotes the "
         "development of Python.",
-
         "Python 3.0 was released in December 2008 with "
         "breaking changes from Python 2. Python 2 "
         "reached end of life in 2020.",
-
         "Python is widely used in web development, data "
         "science, machine learning, automation, and "
         "scientific computing.",
-
         "Popular Python frameworks include Django and "
         "Flask for web development, and NumPy and "
         "Pandas for data science.",
@@ -283,9 +270,7 @@ def main():
         print(f"{i}. {source[:60]}...")
 
     # Query 3: Out of scope question
-    result3 = rag.query(
-        "What is the capital of France?"
-    )
+    result3 = rag.query("What is the capital of France?")
 
     print("\n" + "-" * 70)
     print("ANSWER:")

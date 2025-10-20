@@ -12,15 +12,10 @@ from typing import List, Tuple
 from dotenv import load_dotenv
 
 # Add parent directory to path for imports
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../..")
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
 
 # Load environment variables
-load_dotenv(
-    os.path.join(os.path.dirname(__file__), "../..", ".env")
-)
+load_dotenv(os.path.join(os.path.dirname(__file__), "../..", ".env"))
 
 from common import create_client
 
@@ -32,7 +27,7 @@ class TreeOfThoughts:
         self,
         branching_factor: int = 3,
         beam_width: int = 2,
-        max_depth: int = 3
+        max_depth: int = 3,
     ):
         """
         Initialize ToT solver.
@@ -57,8 +52,10 @@ class TreeOfThoughts:
         Returns:
             dict with solution and metadata
         """
-        print(f"Starting ToT with k={self.k}, "
-              f"b={self.b}, depth={self.max_depth}")
+        print(
+            f"Starting ToT with k={self.k}, "
+            f"b={self.b}, depth={self.max_depth}"
+        )
         print("=" * 70)
 
         # Initialize with problem as root
@@ -71,15 +68,11 @@ class TreeOfThoughts:
 
             for state, score, path in current_beam:
                 # Generate k candidate next steps
-                candidates = self._generate_thoughts(
-                    state, depth
-                )
+                candidates = self._generate_thoughts(state, depth)
                 nodes_explored += len(candidates)
 
                 # Evaluate each candidate
-                evaluated = self._evaluate_thoughts(
-                    candidates
-                )
+                evaluated = self._evaluate_thoughts(candidates)
 
                 # Add to next beam
                 for thought, thought_score in evaluated:
@@ -90,27 +83,23 @@ class TreeOfThoughts:
 
             # Keep top b thoughts (beam search)
             next_beam.sort(key=lambda x: x[1], reverse=True)
-            current_beam = next_beam[:self.b]
+            current_beam = next_beam[: self.b]
 
             # Show current beam
-            for i, (state, sc, _) in enumerate(
-                current_beam, 1
-            ):
+            for i, (state, sc, _) in enumerate(current_beam, 1):
                 print(f"\nBeam {i} (score: {sc:.1f}):")
                 print(f"  {state[:60]}...")
 
         # Return best path
         best_state, best_score, best_path = current_beam[0]
         return {
-            'solution': best_state,
-            'score': best_score,
-            'path': best_path,
-            'nodes_explored': nodes_explored
+            "solution": best_state,
+            "score": best_score,
+            "path": best_path,
+            "nodes_explored": nodes_explored,
         }
 
-    def _generate_thoughts(
-        self, state: str, depth: int
-    ) -> List[str]:
+    def _generate_thoughts(self, state: str, depth: int) -> List[str]:
         """Generate k candidate thoughts."""
         prompt = f"""Current state:
 {state}
@@ -122,22 +111,20 @@ Provide exactly {self.k} options, numbered 1-{self.k}:
 """
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.8,
-            max_tokens=512
+            prompt=prompt, temperature=0.8, max_tokens=512
         )
 
         # Parse numbered options
         thoughts = []
-        for line in response.split('\n'):
+        for line in response.split("\n"):
             line = line.strip()
             if line and line[0].isdigit():
                 # Remove number prefix
-                thought = line.split('.', 1)[-1].strip()
+                thought = line.split(".", 1)[-1].strip()
                 if thought:
                     thoughts.append(thought)
 
-        return thoughts[:self.k]
+        return thoughts[: self.k]
 
     def _evaluate_thoughts(
         self, thoughts: List[str]
@@ -146,7 +133,7 @@ Provide exactly {self.k} options, numbered 1-{self.k}:
         if not thoughts:
             return []
 
-        prompt = f"""Rate these story continuations on
+        prompt = """Rate these story continuations on
 coherence, interest, and flow (1-10 scale).
 
 Continuations:
@@ -162,21 +149,17 @@ etc.
 """
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.0,
-            max_tokens=256
+            prompt=prompt, temperature=0.0, max_tokens=256
         )
 
         # Parse scores
         scores = []
-        for line in response.split('\n'):
-            if ':' in line:
+        for line in response.split("\n"):
+            if ":" in line:
                 try:
-                    parts = line.split(':')
+                    parts = line.split(":")
                     score_part = parts[-1].strip()
-                    score = float(
-                        score_part.split()[0]
-                    )
+                    score = float(score_part.split()[0])
                     scores.append(score)
                 except:
                     scores.append(5.0)
@@ -185,7 +168,7 @@ etc.
         while len(scores) < len(thoughts):
             scores.append(5.0)
 
-        return list(zip(thoughts, scores[:len(thoughts)]))
+        return list(zip(thoughts, scores[: len(thoughts)]))
 
 
 def main():
@@ -201,9 +184,7 @@ up the brush for the first time.'"""
     print(f"\nTask: {problem}\n")
 
     tot = TreeOfThoughts(
-        branching_factor=3,
-        beam_width=2,
-        max_depth=3
+        branching_factor=3, beam_width=2, max_depth=3
     )
 
     result = tot.solve(problem)
@@ -213,14 +194,14 @@ up the brush for the first time.'"""
     print("=" * 70)
     print(f"\nBest Solution (score: {result['score']:.1f}):")
     print("-" * 70)
-    print(result['solution'])
+    print(result["solution"])
     print("\n" + "-" * 70)
     print(f"Nodes explored: {result['nodes_explored']}")
 
     print("\n" + "=" * 70)
     print("COMPLETE PATH")
     print("=" * 70)
-    for i, step in enumerate(result['path']):
+    for i, step in enumerate(result["path"]):
         print(f"\nStep {i}:")
         print(step)
 

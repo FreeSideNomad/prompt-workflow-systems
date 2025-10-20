@@ -13,23 +13,19 @@ Generates comprehensive research reports on complex topics.
 import sys
 import os
 import re
-from typing import List, Dict, Any, Tuple, Callable, Optional
+from typing import List, Dict, Any, Tuple, Optional
 
 # Add parent directory to path for imports
 sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../../..")
+    0, os.path.join(os.path.dirname(__file__), "../../..")
 )
 
 # Load environment variables (optional)
 try:
     from dotenv import load_dotenv
+
     load_dotenv(
-        os.path.join(
-            os.path.dirname(__file__),
-            "../../..",
-            ".env"
-        )
+        os.path.join(os.path.dirname(__file__), "../../..", ".env")
     )
 except ImportError:
     pass  # dotenv not installed, use system env vars
@@ -97,7 +93,7 @@ Sources: [list of sources used]
                 prompt=conversation,
                 system=system_prompt,
                 temperature=0.3,
-                max_tokens=800
+                max_tokens=800,
             )
 
             conversation += response + "\n\n"
@@ -107,12 +103,12 @@ Sources: [list of sources used]
                 answer_match = re.search(
                     r"Answer:\s*(.+?)(?=Sources:|$)",
                     response,
-                    re.IGNORECASE | re.DOTALL
+                    re.IGNORECASE | re.DOTALL,
                 )
                 sources_match = re.search(
                     r"Sources:\s*(.+)",
                     response,
-                    re.IGNORECASE | re.DOTALL
+                    re.IGNORECASE | re.DOTALL,
                 )
 
                 answer = (
@@ -151,23 +147,17 @@ Sources: [list of sources used]
         # Max steps reached
         return {
             "findings": (
-                "Research incomplete - "
-                "max steps reached"
+                "Research incomplete - " "max steps reached"
             ),
             "sources": "",
             "steps": max_steps,
             "conversation": conversation,
         }
 
-    def _parse_action(
-        self,
-        text: str
-    ) -> Optional[Tuple[str, str]]:
+    def _parse_action(self, text: str) -> Optional[Tuple[str, str]]:
         """Parse action from LLM response."""
         match = re.search(
-            r"Action:\s*(\w+)\[(.*?)\]",
-            text,
-            re.IGNORECASE
+            r"Action:\s*(\w+)\[(.*?)\]", text, re.IGNORECASE
         )
         if match:
             tool = match.group(1).lower()
@@ -184,19 +174,14 @@ class ReflexionReporter:
     """
 
     def __init__(
-        self,
-        quality_threshold: float = 7.0,
-        max_attempts: int = 3
+        self, quality_threshold: float = 7.0, max_attempts: int = 3
     ):
         self.client = create_client()
         self.quality_threshold = quality_threshold
         self.max_attempts = max_attempts
 
     def write_section(
-        self,
-        section_name: str,
-        content: str,
-        requirements: str
+        self, section_name: str, content: str, requirements: str
     ) -> Dict[str, Any]:
         """
         Write report section with iterative improvement.
@@ -218,13 +203,12 @@ class ReflexionReporter:
                 content,
                 requirements,
                 reflections,
-                attempt
+                attempt,
             )
 
             # Evaluate quality
             score, feedback = self._evaluate_section(
-                section_text,
-                requirements
+                section_text, requirements
             )
 
             if score >= self.quality_threshold:
@@ -239,10 +223,7 @@ class ReflexionReporter:
             # Reflect on how to improve
             if attempt < self.max_attempts:
                 reflection = self._reflect(
-                    section_name,
-                    section_text,
-                    feedback,
-                    requirements
+                    section_name, section_text, feedback, requirements
                 )
                 reflections.append(reflection)
 
@@ -261,7 +242,7 @@ class ReflexionReporter:
         content: str,
         requirements: str,
         reflections: List[str],
-        attempt_num: int
+        attempt_num: int,
     ) -> str:
         """Write one attempt at the section."""
         prompt_parts = [
@@ -290,17 +271,13 @@ class ReflexionReporter:
         prompt = "".join(prompt_parts)
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.7,
-            max_tokens=1500
+            prompt=prompt, temperature=0.7, max_tokens=1500
         )
 
         return response.strip()
 
     def _evaluate_section(
-        self,
-        section_text: str,
-        requirements: str
+        self, section_text: str, requirements: str
     ) -> Tuple[float, str]:
         """Evaluate section quality (1-10 scale)."""
         prompt = f"""Evaluate this report section quality.
@@ -319,28 +296,18 @@ Feedback: [specific feedback on strengths/weaknesses]
 """
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.3,
-            max_tokens=500
+            prompt=prompt, temperature=0.3, max_tokens=500
         )
 
         # Parse score
         score_match = re.search(
-            r"Score:\s*(\d+(?:\.\d+)?)",
-            response,
-            re.IGNORECASE
+            r"Score:\s*(\d+(?:\.\d+)?)", response, re.IGNORECASE
         )
-        score = (
-            float(score_match.group(1))
-            if score_match
-            else 5.0
-        )
+        score = float(score_match.group(1)) if score_match else 5.0
 
         # Parse feedback
         feedback_match = re.search(
-            r"Feedback:\s*(.+)",
-            response,
-            re.IGNORECASE | re.DOTALL
+            r"Feedback:\s*(.+)", response, re.IGNORECASE | re.DOTALL
         )
         feedback = (
             feedback_match.group(1).strip()
@@ -355,7 +322,7 @@ Feedback: [specific feedback on strengths/weaknesses]
         section_name: str,
         section_text: str,
         feedback: str,
-        requirements: str
+        requirements: str,
     ) -> str:
         """Generate reflection on how to improve."""
         prompt = f"""The {section_name} section needs improvement.
@@ -371,9 +338,7 @@ How should the next attempt be improved?
 Provide 2-3 specific improvements:"""
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.5,
-            max_tokens=400
+            prompt=prompt, temperature=0.5, max_tokens=400
         )
 
         return response.strip()
@@ -393,9 +358,7 @@ class SectionWorker:
         self.reporter = ReflexionReporter()
 
     def create_section(
-        self,
-        topic: str,
-        instructions: str
+        self, topic: str, instructions: str
     ) -> Dict[str, Any]:
         """Create one report section."""
         print(f"  [Worker: {self.section_name}] Starting...")
@@ -407,8 +370,7 @@ class SectionWorker:
         )
 
         research_result = self.researcher.research(
-            research_query,
-            max_steps=5
+            research_query, max_steps=5
         )
 
         print(
@@ -429,7 +391,7 @@ class SectionWorker:
         section_result = self.reporter.write_section(
             self.section_name,
             research_result["findings"],
-            requirements
+            requirements,
         )
 
         print(
@@ -466,9 +428,7 @@ class SubOrchestrator:
         self.workers.append(worker)
 
     def create_part(
-        self,
-        topic: str,
-        part_instructions: str
+        self, topic: str, part_instructions: str
     ) -> Dict[str, Any]:
         """Create one major part of report."""
         print(
@@ -494,9 +454,7 @@ Format:
 - [section_name]: instruction"""
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.7,
-            max_tokens=600
+            prompt=prompt, temperature=0.7, max_tokens=600
         )
 
         instructions = self._parse_instructions(response)
@@ -518,20 +476,16 @@ Format:
             "sections": section_results,
         }
 
-    def _parse_instructions(
-        self,
-        text: str
-    ) -> List[str]:
+    def _parse_instructions(self, text: str) -> List[str]:
         """Parse section instructions."""
-        lines = text.strip().split('\n')
+        lines = text.strip().split("\n")
         instructions = []
         for line in lines:
             line = line.strip()
-            if (line.startswith('-') or
-                    line.startswith('*')):
-                inst = line.lstrip('-*').strip()
-                if ':' in inst:
-                    inst = inst.split(':', 1)[1].strip()
+            if line.startswith("-") or line.startswith("*"):
+                inst = line.lstrip("-*").strip()
+                if ":" in inst:
+                    inst = inst.split(":", 1)[1].strip()
                 if inst:
                     instructions.append(inst)
         return instructions
@@ -548,17 +502,12 @@ class RootOrchestrator:
         self.client = create_client()
         self.sub_orchestrators: List[SubOrchestrator] = []
 
-    def add_sub_orchestrator(
-        self,
-        orchestrator: SubOrchestrator
-    ):
+    def add_sub_orchestrator(self, orchestrator: SubOrchestrator):
         """Add sub-orchestrator for a report part."""
         self.sub_orchestrators.append(orchestrator)
 
     def generate_report(
-        self,
-        topic: str,
-        report_type: str = "comprehensive"
+        self, topic: str, report_type: str = "comprehensive"
     ) -> Dict[str, Any]:
         """
         Generate complete research report.
@@ -593,63 +542,48 @@ Format:
         print("\n[Root] Planning report structure...")
 
         response = self.client.complete(
-            prompt=prompt,
-            temperature=0.7,
-            max_tokens=500
+            prompt=prompt, temperature=0.7, max_tokens=500
         )
 
         instructions = self._parse_instructions(response)
 
         print(
-            f"[Root] Structure planned: "
-            f"{len(instructions)} parts"
+            f"[Root] Structure planned: " f"{len(instructions)} parts"
         )
 
         # Delegate to sub-orchestrators
         all_parts = []
-        for i, sub_orch in enumerate(
-            self.sub_orchestrators
-        ):
+        for i, sub_orch in enumerate(self.sub_orchestrators):
             instruction = (
                 instructions[i]
                 if i < len(instructions)
                 else (
-                    f"Create {sub_orch.part_type} "
-                    f"for the report"
+                    f"Create {sub_orch.part_type} " f"for the report"
                 )
             )
 
-            part_result = sub_orch.create_part(
-                topic,
-                instruction
-            )
+            part_result = sub_orch.create_part(topic, instruction)
             all_parts.append(part_result)
 
         # Assemble final report
         return self._assemble_report(topic, all_parts)
 
-    def _parse_instructions(
-        self,
-        text: str
-    ) -> List[str]:
+    def _parse_instructions(self, text: str) -> List[str]:
         """Parse part instructions."""
-        lines = text.strip().split('\n')
+        lines = text.strip().split("\n")
         instructions = []
         for line in lines:
             line = line.strip()
-            if (line.startswith('-') or
-                    line.startswith('*')):
-                inst = line.lstrip('-*').strip()
-                if ':' in inst:
-                    inst = inst.split(':', 1)[1].strip()
+            if line.startswith("-") or line.startswith("*"):
+                inst = line.lstrip("-*").strip()
+                if ":" in inst:
+                    inst = inst.split(":", 1)[1].strip()
                 if inst:
                     instructions.append(inst)
         return instructions
 
     def _assemble_report(
-        self,
-        topic: str,
-        parts: List[Dict[str, Any]]
+        self, topic: str, parts: List[Dict[str, Any]]
     ) -> Dict[str, Any]:
         """Assemble final report from all parts."""
         print("\n" + "=" * 70)
@@ -664,15 +598,11 @@ Format:
         ]
 
         for part in parts:
-            report_lines.append(
-                f"\n{part['part_name'].upper()}"
-            )
+            report_lines.append(f"\n{part['part_name'].upper()}")
             report_lines.append("-" * 70)
 
             for section in part["sections"]:
-                report_lines.append(
-                    f"\n{section['section_name']}"
-                )
+                report_lines.append(f"\n{section['section_name']}")
                 report_lines.append("")
                 report_lines.append(section["text"])
                 report_lines.append("")
@@ -680,14 +610,17 @@ Format:
         full_report = "\n".join(report_lines)
 
         # Calculate statistics
-        total_sections = sum(
-            len(part["sections"]) for part in parts
+        total_sections = sum(len(part["sections"]) for part in parts)
+        avg_quality = (
+            sum(
+                section["quality_score"]
+                for part in parts
+                for section in part["sections"]
+            )
+            / total_sections
+            if total_sections > 0
+            else 0
         )
-        avg_quality = sum(
-            section["quality_score"]
-            for part in parts
-            for section in part["sections"]
-        ) / total_sections if total_sections > 0 else 0
 
         total_attempts = sum(
             section["attempts"]
@@ -719,33 +652,18 @@ def create_standard_report_generator() -> RootOrchestrator:
 
     # Introduction part
     intro = SubOrchestrator("Introduction", "introduction")
-    intro.add_worker(
-        SectionWorker("Executive Summary", "summary")
-    )
-    intro.add_worker(
-        SectionWorker("Background", "background")
-    )
+    intro.add_worker(SectionWorker("Executive Summary", "summary"))
+    intro.add_worker(SectionWorker("Background", "background"))
 
     # Main Content part
     content = SubOrchestrator("Main Content", "main_content")
-    content.add_worker(
-        SectionWorker("Key Findings", "findings")
-    )
-    content.add_worker(
-        SectionWorker("Analysis", "analysis")
-    )
-    content.add_worker(
-        SectionWorker("Case Studies", "examples")
-    )
+    content.add_worker(SectionWorker("Key Findings", "findings"))
+    content.add_worker(SectionWorker("Analysis", "analysis"))
+    content.add_worker(SectionWorker("Case Studies", "examples"))
 
     # Conclusion part
-    conclusion = SubOrchestrator(
-        "Conclusion",
-        "conclusion"
-    )
-    conclusion.add_worker(
-        SectionWorker("Summary", "summary")
-    )
+    conclusion = SubOrchestrator("Conclusion", "conclusion")
+    conclusion.add_worker(SectionWorker("Summary", "summary"))
     conclusion.add_worker(
         SectionWorker("Future Directions", "forward_looking")
     )
@@ -773,8 +691,7 @@ def main():
     topic = "AI Safety Research Overview 2024"
 
     result = generator.generate_report(
-        topic=topic,
-        report_type="comprehensive"
+        topic=topic, report_type="comprehensive"
     )
 
     # Display report

@@ -12,15 +12,10 @@ from typing import List, Dict
 from dotenv import load_dotenv
 
 # Add parent directory to path for imports
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../..")
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
 
 # Load environment variables
-load_dotenv(
-    os.path.join(os.path.dirname(__file__), "../..", ".env")
-)
+load_dotenv(os.path.join(os.path.dirname(__file__), "../..", ".env"))
 
 from common import create_client
 
@@ -34,10 +29,7 @@ class PromptChain:
 
     def add_prompt(self, name: str, template: str):
         """Add prompt to chain."""
-        self.chain.append({
-            "name": name,
-            "template": template
-        })
+        self.chain.append({"name": name, "template": template})
         return self
 
     def run(self, initial_input: str) -> Dict[str, str]:
@@ -45,8 +37,7 @@ class PromptChain:
         state = {"input": initial_input}
         current_output = initial_input
 
-        print(f"Starting chain with {len(self.chain)} "
-              f"prompts\n")
+        print(f"Starting chain with {len(self.chain)} " f"prompts\n")
 
         for i, prompt_spec in enumerate(self.chain, 1):
             name = prompt_spec["name"]
@@ -56,23 +47,17 @@ class PromptChain:
             print("-" * 60)
 
             # Inject previous output
-            prompt = template.replace(
-                "{input}",
-                current_output
-            )
+            prompt = template.replace("{input}", current_output)
 
             # Call LLM
             response = self.client.complete(
-                prompt=prompt,
-                temperature=0.5,
-                max_tokens=500
+                prompt=prompt, temperature=0.5, max_tokens=500
             )
 
             current_output = response
             state[name] = current_output
 
-            print(f"Output preview: "
-                  f"{current_output[:80]}...")
+            print(f"Output preview: " f"{current_output[:80]}...")
             print()
 
         state["final_output"] = current_output
@@ -96,25 +81,25 @@ def main():
 
 {input}
 
-List all issues you find:"""
+List all issues you find:""",
     ).add_prompt(
         "prioritize",
         """Issues found:
 {input}
 
-Prioritize these by severity (critical/high/medium/low):"""
+Prioritize these by severity (critical/high/medium/low):""",
     ).add_prompt(
         "explain",
         """Prioritized issues:
 {input}
 
-Explain the top 2-3 most critical issues in detail:"""
+Explain the top 2-3 most critical issues in detail:""",
     ).add_prompt(
         "suggest",
         """Critical issues:
 {input}
 
-Suggest specific fixes for each issue:"""
+Suggest specific fixes for each issue:""",
     )
 
     # Sample code with issues

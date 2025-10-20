@@ -11,10 +11,7 @@ import sys
 import os
 import re
 
-sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../..")
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../.."))
 
 from common import create_client
 
@@ -59,9 +56,7 @@ def parse_action(text: str) -> tuple[str, str] | None:
     Expected format: Action: tool_name[argument]
     """
     match = re.search(
-        r"Action:\s*(\w+)\[(.*?)\]",
-        text,
-        re.IGNORECASE
+        r"Action:\s*(\w+)\[(.*?)\]", text, re.IGNORECASE
     )
     if match:
         tool = match.group(1).lower()
@@ -110,7 +105,7 @@ Answer: [your final answer]
             prompt=conversation,
             system=system_prompt,
             temperature=0.0,
-            max_tokens=512
+            max_tokens=512,
         )
 
         conversation += response + "\n\n"
@@ -118,9 +113,7 @@ Answer: [your final answer]
         # Check if we have a final answer
         if "Answer:" in response:
             match = re.search(
-                r"Answer:\s*(.+)",
-                response,
-                re.IGNORECASE
+                r"Answer:\s*(.+)", response, re.IGNORECASE
             )
             if match:
                 return match.group(1).strip()
@@ -136,8 +129,7 @@ Answer: [your final answer]
                 conversation += observation + "\n\n"
             else:
                 conversation += (
-                    f"Observation: Unknown tool '{tool_name}'"
-                    "\n\n"
+                    f"Observation: Unknown tool '{tool_name}'" "\n\n"
                 )
 
     return "Max steps reached without answer"

@@ -27,10 +27,7 @@ Generated: {self.created_at.strftime('%Y-%m-%d %H:%M')}
 """
 
     def format_section(
-        self,
-        section_name: str,
-        content: str,
-        level: int = 1
+        self, section_name: str, content: str, level: int = 1
     ) -> str:
         """
         Format a report section.
@@ -62,23 +59,17 @@ Generated: {self.created_at.strftime('%Y-%m-%d %H:%M')}
         return "\n".join(parts)
 
     def format_list(
-        self,
-        items: List[str],
-        numbered: bool = False
+        self, items: List[str], numbered: bool = False
     ) -> str:
         """Format a list of items."""
         if numbered:
             return "\n".join(
-                f"{i}. {item}"
-                for i, item in enumerate(items, 1)
+                f"{i}. {item}" for i, item in enumerate(items, 1)
             )
         else:
             return "\n".join(f"- {item}" for item in items)
 
-    def format_footer(
-        self,
-        statistics: Dict[str, Any] = None
-    ) -> str:
+    def format_footer(self, statistics: Dict[str, Any] = None) -> str:
         """Format report footer."""
         footer_parts = [
             "\n\n" + "=" * 70,
@@ -89,7 +80,7 @@ Generated: {self.created_at.strftime('%Y-%m-%d %H:%M')}
         if statistics:
             footer_parts.append("\nReport Statistics:")
             for key, value in statistics.items():
-                label = key.replace('_', ' ').title()
+                label = key.replace("_", " ").title()
                 footer_parts.append(f"  {label}: {value}")
             footer_parts.append("=" * 70)
 
@@ -102,23 +93,14 @@ class ResearchReportTemplate(ReportTemplate):
     def format_executive_summary(self, summary: str) -> str:
         """Format executive summary section."""
         return self.format_section(
-            "Executive Summary",
-            summary,
-            level=1
+            "Executive Summary", summary, level=1
         )
 
     def format_background(self, background: str) -> str:
         """Format background section."""
-        return self.format_section(
-            "Background",
-            background,
-            level=1
-        )
+        return self.format_section("Background", background, level=1)
 
-    def format_findings(
-        self,
-        findings: List[Dict[str, str]]
-    ) -> str:
+    def format_findings(self, findings: List[Dict[str, str]]) -> str:
         """
         Format key findings section.
 
@@ -141,23 +123,14 @@ class ResearchReportTemplate(ReportTemplate):
 
         content = "\n".join(content_parts)
 
-        return self.format_section(
-            "Key Findings",
-            content,
-            level=1
-        )
+        return self.format_section("Key Findings", content, level=1)
 
     def format_analysis(self, analysis: str) -> str:
         """Format analysis section."""
-        return self.format_section(
-            "Analysis",
-            analysis,
-            level=1
-        )
+        return self.format_section("Analysis", analysis, level=1)
 
     def format_case_studies(
-        self,
-        case_studies: List[Dict[str, str]]
+        self, case_studies: List[Dict[str, str]]
     ) -> str:
         """
         Format case studies section.
@@ -172,53 +145,32 @@ class ResearchReportTemplate(ReportTemplate):
 
         for i, case in enumerate(case_studies, 1):
             content_parts.append(
-                f"Case Study {i}: "
-                f"{case.get('title', 'Example')}"
+                f"Case Study {i}: " f"{case.get('title', 'Example')}"
             )
             content_parts.append("")
-            content_parts.append(
-                case.get('description', '')
-            )
+            content_parts.append(case.get("description", ""))
             content_parts.append("")
 
         content = "\n".join(content_parts)
 
-        return self.format_section(
-            "Case Studies",
-            content,
-            level=1
-        )
+        return self.format_section("Case Studies", content, level=1)
 
     def format_conclusions(self, conclusions: str) -> str:
         """Format conclusions section."""
         return self.format_section(
-            "Conclusions",
-            conclusions,
-            level=1
+            "Conclusions", conclusions, level=1
         )
 
-    def format_future_directions(
-        self,
-        directions: str
-    ) -> str:
+    def format_future_directions(self, directions: str) -> str:
         """Format future directions section."""
         return self.format_section(
-            "Future Directions",
-            directions,
-            level=1
+            "Future Directions", directions, level=1
         )
 
-    def format_references(
-        self,
-        references: List[str]
-    ) -> str:
+    def format_references(self, references: List[str]) -> str:
         """Format references section."""
         content = self.format_list(references, numbered=True)
-        return self.format_section(
-            "References",
-            content,
-            level=1
-        )
+        return self.format_section("References", content, level=1)
 
 
 class TechnicalReportTemplate(ReportTemplate):
@@ -226,35 +178,21 @@ class TechnicalReportTemplate(ReportTemplate):
 
     def format_abstract(self, abstract: str) -> str:
         """Format abstract section."""
-        return self.format_section(
-            "Abstract",
-            abstract,
-            level=1
-        )
+        return self.format_section("Abstract", abstract, level=1)
 
     def format_methodology(self, methodology: str) -> str:
         """Format methodology section."""
         return self.format_section(
-            "Methodology",
-            methodology,
-            level=1
+            "Methodology", methodology, level=1
         )
 
     def format_results(self, results: str) -> str:
         """Format results section."""
-        return self.format_section(
-            "Results",
-            results,
-            level=1
-        )
+        return self.format_section("Results", results, level=1)
 
     def format_discussion(self, discussion: str) -> str:
         """Format discussion section."""
-        return self.format_section(
-            "Discussion",
-            discussion,
-            level=1
-        )
+        return self.format_section("Discussion", discussion, level=1)
 
 
 class TableFormatter:
@@ -262,9 +200,7 @@ class TableFormatter:
 
     @staticmethod
     def format_table(
-        headers: List[str],
-        rows: List[List[str]],
-        title: str = None
+        headers: List[str], rows: List[List[str]], title: str = None
     ) -> str:
         """
         Format a simple text table.
@@ -283,10 +219,7 @@ class TableFormatter:
         for row in rows:
             for i, cell in enumerate(row):
                 if i < len(col_widths):
-                    col_widths[i] = max(
-                        col_widths[i],
-                        len(str(cell))
-                    )
+                    col_widths[i] = max(col_widths[i], len(str(cell)))
 
         # Build table
         parts = []
@@ -304,17 +237,18 @@ class TableFormatter:
 
         # Separator
         separator = "-+-".join(
-            "-" * col_widths[i]
-            for i in range(len(headers))
+            "-" * col_widths[i] for i in range(len(headers))
         )
         parts.append(separator)
 
         # Data rows
         for row in rows:
             data_row = " | ".join(
-                str(row[i]).ljust(col_widths[i])
-                if i < len(row)
-                else " " * col_widths[i]
+                (
+                    str(row[i]).ljust(col_widths[i])
+                    if i < len(row)
+                    else " " * col_widths[i]
+                )
                 for i in range(len(headers))
             )
             parts.append(data_row)
@@ -351,15 +285,11 @@ class MarkdownFormatter:
         return f"[{text}]({url})"
 
     @staticmethod
-    def format_list(
-        items: List[str],
-        ordered: bool = False
-    ) -> str:
+    def format_list(items: List[str], ordered: bool = False) -> str:
         """Format Markdown list."""
         if ordered:
             return "\n".join(
-                f"{i}. {item}"
-                for i, item in enumerate(items, 1)
+                f"{i}. {item}" for i, item in enumerate(items, 1)
             )
         else:
             return "\n".join(f"- {item}" for item in items)
@@ -378,7 +308,6 @@ def create_sample_report() -> str:
 
     parts = [
         template.format_header(),
-
         template.format_executive_summary(
             "This report provides an overview of AI safety "
             "research in 2024, covering key developments, "
@@ -386,41 +315,41 @@ def create_sample_report() -> str:
             "include improved alignment techniques and enhanced "
             "interpretability methods."
         ),
-
         template.format_background(
             "AI safety research focuses on ensuring artificial "
             "intelligence systems remain beneficial and aligned "
             "with human values. The field has grown significantly "
             "as AI capabilities have advanced."
         ),
-
-        template.format_findings([
-            {
-                "title": "Constitutional AI Progress",
-                "description": (
-                    "New methods for value alignment "
-                    "showing improved performance."
-                ),
-            },
-            {
-                "title": "Interpretability Advances",
-                "description": (
-                    "Better understanding of neural "
-                    "network internal representations."
-                ),
-            },
-        ]),
-
+        template.format_findings(
+            [
+                {
+                    "title": "Constitutional AI Progress",
+                    "description": (
+                        "New methods for value alignment "
+                        "showing improved performance."
+                    ),
+                },
+                {
+                    "title": "Interpretability Advances",
+                    "description": (
+                        "Better understanding of neural "
+                        "network internal representations."
+                    ),
+                },
+            ]
+        ),
         template.format_conclusions(
             "Significant progress has been made in AI safety "
             "research, though major challenges remain. Continued "
             "investment and collaboration are essential."
         ),
-
-        template.format_footer({
-            "total_sections": 5,
-            "word_count": "~500",
-        }),
+        template.format_footer(
+            {
+                "total_sections": 5,
+                "word_count": "~500",
+            }
+        ),
     ]
 
     return "\n".join(parts)

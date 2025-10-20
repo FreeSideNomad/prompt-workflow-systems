@@ -13,16 +13,14 @@ to solve real-world problems.
 
 import sys
 import os
-import json
 import re
 from pathlib import Path
-from typing import List, Dict, Optional, Tuple
+from typing import List, Optional, Tuple
 from dataclasses import dataclass, field
 from collections import Counter
 
 sys.path.insert(
-    0,
-    os.path.join(os.path.dirname(__file__), "../../..")
+    0, os.path.join(os.path.dirname(__file__), "../../..")
 )
 
 from common import create_client
@@ -32,9 +30,11 @@ from common import create_client
 # PATTERN 1: SIMPLE RAG (Retrieval-Augmented Generation)
 # ============================================================
 
+
 @dataclass
 class Document:
     """A documentation chunk with metadata."""
+
     id: str
     title: str
     content: str
@@ -49,12 +49,11 @@ class Document:
 
 def simple_tokenize(text: str) -> List[str]:
     """Simple word tokenization (lowercase, alphanumeric)."""
-    return re.findall(r'\b\w+\b', text.lower())
+    return re.findall(r"\b\w+\b", text.lower())
 
 
 def compute_similarity(
-    query_tokens: List[str],
-    doc_tokens: List[str]
+    query_tokens: List[str], doc_tokens: List[str]
 ) -> float:
     """Compute similarity using token overlap (TF-IDF-like)."""
     if not query_tokens or not doc_tokens:
@@ -98,7 +97,7 @@ class SimpleVectorStore:
         self,
         query: str,
         top_k: int = 3,
-        section_filter: Optional[str] = None
+        section_filter: Optional[str] = None,
     ) -> List[Tuple[Document, float]]:
         """
         Search for relevant documents.
@@ -117,17 +116,15 @@ class SimpleVectorStore:
         docs = self.documents
         if section_filter:
             docs = [
-                d for d in docs
+                d
+                for d in docs
                 if section_filter.lower() in d.section.lower()
             ]
 
         # Score all documents
         scored = []
         for doc in docs:
-            score = compute_similarity(
-                query_tokens,
-                doc.tokens
-            )
+            score = compute_similarity(query_tokens, doc.tokens)
             scored.append((doc, score))
 
         # Sort by score and return top_k
@@ -139,9 +136,11 @@ class SimpleVectorStore:
 # PATTERN 2: CONVERSATION MEMORY
 # ============================================================
 
+
 @dataclass
 class ConversationTurn:
     """A single Q&A turn in conversation."""
+
     question: str
     answer: str
     context_used: List[str]
@@ -162,22 +161,19 @@ class ConversationMemory:
         self.turns: List[ConversationTurn] = []
 
     def add_turn(
-        self,
-        question: str,
-        answer: str,
-        context_used: List[str]
+        self, question: str, answer: str, context_used: List[str]
     ):
         """Add a conversation turn."""
         turn = ConversationTurn(
             question=question,
             answer=answer,
-            context_used=context_used
+            context_used=context_used,
         )
         self.turns.append(turn)
 
         # Keep only recent turns
         if len(self.turns) > self.max_turns:
-            self.turns = self.turns[-self.max_turns:]
+            self.turns = self.turns[-self.max_turns :]
 
     def get_context(self, max_chars: int = 1000) -> str:
         """
@@ -198,8 +194,7 @@ class ConversationMemory:
         # Add turns from most recent backwards
         for turn in reversed(self.turns):
             turn_text = (
-                f"Q: {turn.question}\n"
-                f"A: {turn.answer}\n\n"
+                f"Q: {turn.question}\n" f"A: {turn.answer}\n\n"
             )
 
             if current_length + len(turn_text) > max_chars:
@@ -219,9 +214,11 @@ class ConversationMemory:
 # PATTERN 3: QUERY ROUTING
 # ============================================================
 
+
 @dataclass
 class Route:
     """A routing destination."""
+
     name: str
     keywords: List[str]
     description: str
@@ -250,9 +247,9 @@ class QueryRouter:
                     "introduction",
                     "getting started",
                     "basics",
-                    "beginner"
+                    "beginner",
                 ],
-                description="General intro and concepts"
+                description="General intro and concepts",
             ),
             Route(
                 name="coroutines",
@@ -260,19 +257,14 @@ class QueryRouter:
                     "coroutine",
                     "async def",
                     "await",
-                    "async function"
+                    "async function",
                 ],
-                description="Coroutines and async/await"
+                description="Coroutines and async/await",
             ),
             Route(
                 name="event loop",
-                keywords=[
-                    "event loop",
-                    "run",
-                    "asyncio.run",
-                    "loop"
-                ],
-                description="Event loop mechanics"
+                keywords=["event loop", "run", "asyncio.run", "loop"],
+                description="Event loop mechanics",
             ),
             Route(
                 name="tasks",
@@ -281,9 +273,9 @@ class QueryRouter:
                     "create_task",
                     "gather",
                     "concurrent",
-                    "parallel"
+                    "parallel",
                 ],
-                description="Task management and concurrency"
+                description="Task management and concurrency",
             ),
             Route(
                 name="streams",
@@ -292,9 +284,9 @@ class QueryRouter:
                     "tcp",
                     "server",
                     "network",
-                    "socket"
+                    "socket",
                 ],
-                description="Network streams and I/O"
+                description="Network streams and I/O",
             ),
             Route(
                 name="synchronization",
@@ -303,19 +295,14 @@ class QueryRouter:
                     "event",
                     "semaphore",
                     "condition",
-                    "sync"
+                    "sync",
                 ],
-                description="Synchronization primitives"
+                description="Synchronization primitives",
             ),
             Route(
                 name="queues",
-                keywords=[
-                    "queue",
-                    "producer",
-                    "consumer",
-                    "fifo"
-                ],
-                description="Queue-based communication"
+                keywords=["queue", "producer", "consumer", "fifo"],
+                description="Queue-based communication",
             ),
             Route(
                 name="error handling",
@@ -325,28 +312,19 @@ class QueryRouter:
                     "try",
                     "catch",
                     "timeout",
-                    "cancel"
+                    "cancel",
                 ],
-                description="Error and exception handling"
+                description="Error and exception handling",
             ),
             Route(
                 name="testing",
-                keywords=[
-                    "test",
-                    "pytest",
-                    "mock",
-                    "unittest"
-                ],
-                description="Testing async code"
+                keywords=["test", "pytest", "mock", "unittest"],
+                description="Testing async code",
             ),
             Route(
                 name="patterns",
-                keywords=[
-                    "pattern",
-                    "example",
-                    "best practice"
-                ],
-                description="Common patterns and idioms"
+                keywords=["pattern", "example", "best practice"],
+                description="Common patterns and idioms",
             ),
             Route(
                 name="performance",
@@ -355,9 +333,9 @@ class QueryRouter:
                     "optimize",
                     "speed",
                     "slow",
-                    "fast"
+                    "fast",
                 ],
-                description="Performance optimization"
+                description="Performance optimization",
             ),
         ]
 
@@ -377,7 +355,8 @@ class QueryRouter:
         scores = []
         for route in self.routes:
             score = sum(
-                1 for keyword in route.keywords
+                1
+                for keyword in route.keywords
                 if keyword in query_lower
             )
             scores.append((route.name, score))
@@ -395,14 +374,14 @@ class QueryRouter:
 # MAIN Q&A SYSTEM
 # ============================================================
 
+
 class DocumentationQASystem:
     """
-    Complete Q&A system combining RAG, Memory, and Routing.
+    Complete Q&A combining RAG, Memory, and Routing.
 
-    Architecture:
-        Query → Router → Vector Store → LLM → Answer
-                  ↓                        ↑
-              Memory ←────────────────────┘
+    Flow: Query→Router→VectorStore→LLM→Answer
+                   ↓                ↑
+               Memory←──────────────┘
     """
 
     def __init__(self, docs_dir: str):
@@ -419,26 +398,23 @@ class DocumentationQASystem:
         docs_path = Path(docs_dir)
 
         if not docs_path.exists():
-            raise ValueError(f"Docs directory not found: "
-                           f"{docs_dir}")
+            raise ValueError(
+                f"Docs directory not found: " f"{docs_dir}"
+            )
 
         for md_file in sorted(docs_path.glob("*.md")):
             content = md_file.read_text()
 
             # Extract title from first heading
             title_match = re.search(
-                r'^#\s+(.+)$',
-                content,
-                re.MULTILINE
+                r"^#\s+(.+)$", content, re.MULTILINE
             )
             title = (
-                title_match.group(1)
-                if title_match
-                else md_file.stem
+                title_match.group(1) if title_match else md_file.stem
             )
 
             # Determine section from filename
-            section = md_file.stem.replace('-', ' ')
+            section = md_file.stem.replace("-", " ")
 
             # Create document
             doc = Document(
@@ -446,19 +422,16 @@ class DocumentationQASystem:
                 title=title,
                 content=content,
                 filepath=str(md_file),
-                section=section
+                section=section,
             )
 
             self.vector_store.add_document(doc)
 
-        print(f"Loaded {len(self.vector_store.documents)} "
-              f"documents")
+        print(
+            f"Loaded {len(self.vector_store.documents)} " f"documents"
+        )
 
-    def ask(
-        self,
-        question: str,
-        include_memory: bool = True
-    ) -> str:
+    def ask(self, question: str, include_memory: bool = True) -> str:
         """
         Answer a question about the documentation.
 
@@ -481,9 +454,7 @@ class DocumentationQASystem:
 
         # Step 2: Retrieve relevant documents (RAG)
         results = self.vector_store.search(
-            question,
-            top_k=3,
-            section_filter=section
+            question, top_k=3, section_filter=section
         )
 
         print(f"[RAG] Found {len(results)} relevant docs:")
@@ -506,18 +477,13 @@ class DocumentationQASystem:
         # Step 4: Add conversation memory
         memory_context = ""
         if include_memory:
-            memory_context = self.memory.get_context(
-                max_chars=800
-            )
+            memory_context = self.memory.get_context(max_chars=800)
             if memory_context:
-                print("[Memory] Including conversation "
-                      "history")
+                print("[Memory] Including conversation " "history")
 
         # Step 5: Generate answer with LLM
         answer = self._generate_answer(
-            question,
-            context,
-            memory_context
+            question, context, memory_context
         )
 
         # Step 6: Update memory
@@ -526,10 +492,7 @@ class DocumentationQASystem:
         return answer
 
     def _generate_answer(
-        self,
-        question: str,
-        context: str,
-        memory_context: str
+        self, question: str, context: str, memory_context: str
     ) -> str:
         """Generate answer using LLM with retrieved context."""
         system_prompt = """You are a helpful documentation
@@ -558,7 +521,7 @@ Answer:"""
             prompt=user_prompt.strip(),
             system=system_prompt.strip(),
             temperature=0.3,
-            max_tokens=500
+            max_tokens=500,
         )
 
         return answer.strip()
@@ -569,8 +532,7 @@ Answer:"""
         print("Documentation Q&A System")
         print("Python Asyncio Documentation Assistant")
         print("=" * 60)
-        print("\nType 'quit' to exit, 'clear' to clear "
-              "memory\n")
+        print("\nType 'quit' to exit, 'clear' to clear " "memory\n")
 
         while True:
             try:
@@ -579,11 +541,11 @@ Answer:"""
                 if not question:
                     continue
 
-                if question.lower() in ['quit', 'exit', 'q']:
+                if question.lower() in ["quit", "exit", "q"]:
                     print("\nGoodbye!")
                     break
 
-                if question.lower() == 'clear':
+                if question.lower() == "clear":
                     self.memory.clear()
                     print("Memory cleared.")
                     continue
@@ -608,8 +570,7 @@ Answer:"""
         questions = [
             "What is asyncio and when should I use it?",
             "How do I create and run a coroutine?",
-            "What's the difference between tasks and "
-            "coroutines?",
+            "What's the difference between tasks and " "coroutines?",
             "How can I run multiple tasks concurrently?",
             "What are common asyncio performance pitfalls?",
         ]
@@ -617,7 +578,7 @@ Answer:"""
         for i, question in enumerate(questions, 1):
             print(f"\n{'=' * 60}")
             print(f"QUESTION {i}/{len(questions)}")
-            print('=' * 60)
+            print("=" * 60)
 
             answer = self.ask(question)
 
@@ -631,6 +592,7 @@ Answer:"""
 # MAIN
 # ============================================================
 
+
 def main():
     """Main entry point."""
     import argparse
@@ -639,14 +601,14 @@ def main():
         description="Documentation Q&A System"
     )
     parser.add_argument(
-        '--demo',
-        action='store_true',
-        help='Run demo with sample questions'
+        "--demo",
+        action="store_true",
+        help="Run demo with sample questions",
     )
     parser.add_argument(
-        '--docs',
-        default='docs',
-        help='Path to documentation directory'
+        "--docs",
+        default="docs",
+        help="Path to documentation directory",
     )
 
     args = parser.parse_args()
