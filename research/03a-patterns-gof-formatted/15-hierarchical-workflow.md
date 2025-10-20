@@ -85,31 +85,167 @@ Each level:
 ## Implementation
 
 ```python
-# Simplified for illustration
+# Complete working example demonstrating hierarchical workflow with multi-level orchestration
 # Full implementation: code/examples/15-hierarchical-workflow/basic_hierarchical_workflow.py
 
 from typing import List, Dict, Any
-import anthropic
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
+from common import create_client
+
+
 class Worker:
-    def __init__(self, name: str, specialty: str, client: anthropic.Anthropic):
+    """Leaf-level task executor."""
+
+    def __init__(self, name: str, specialty: str):
+        self.name = name
+        self.specialty = specialty
+        self.client = create_client()
+
     def execute(self, task: str) -> str:
-        prompt = f"As a {self.specialty}, complete this task:\n{task}"
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=1024,
-            messages=[{"role": "user", "content": prompt}]
-        return response.content[0].text.strip()
+        """Execute assigned task."""
+        print(f"  [Worker: {self.name}] Executing: {task[:50]}...")
+
+        prompt = f"""You are a {self.specialty}. Complete this specific task:
+
+Task: {task}
+
+Provide a brief response describing what you did:"""
+
+        response = self.client.complete(prompt=prompt, temperature=0.7, max_tokens=300)
+        result = response.strip()
+        print(f"  [Worker: {self.name}] Completed: {result[:60]}...")
+        return result
+
+
 class SubOrchestrator:
-    def __init__(self, name: str, domain: str, client: anthropic.Anthropic):
+    """Mid-level manager of workers."""
+
+    def __init__(self, name: str, domain: str):
+        self.name = name
+        self.domain = domain
+        self.client = create_client()
+        self.workers: List[Worker] = []
+
     def add_worker(self, worker: Worker):
+        """Add worker to team."""
+        self.workers.append(worker)
+
     def delegate(self, task: str) -> Dict[str, str]:
-    def _parse_subtasks(self, text: str) -> Dict[str, str]:
+        """Decompose task and delegate to workers."""
+        print(f"\n[Sub-Orchestrator: {self.name}] Delegating {self.domain} task...")
+        print(f"  Task: {task[:60]}...")
+
+        # Decompose into subtasks
+        worker_list = ", ".join([w.specialty for w in self.workers])
+
+        prompt = f"""Break down this {self.domain} task into specific subtasks for these roles: {worker_list}
+
+Task: {task}
+
+For each role, provide ONE specific subtask.
+Format:
+- [role]: subtask description"""
+
+        response = self.client.complete(prompt=prompt, temperature=0.7, max_tokens=400)
+        subtasks = self._parse_subtasks(response)
+
+        # Assign to workers
+        results = {}
+        for worker in self.workers:
+            subtask = subtasks.pop(0) if subtasks else f"Complete {self.domain} work for: {task[:40]}"
+            result = worker.execute(subtask)
+            results[worker.name] = result
+
+        return results
+
+    def _parse_subtasks(self, text: str) -> List[str]:
+        """Parse subtask assignments."""
+        lines = text.strip().split("\n")
+        subtasks = []
+        for line in lines:
+            line = line.strip()
+            if line.startswith("-") or line.startswith("*"):
+                task = line.lstrip("-*").strip()
+                if ":" in task:
+                    task = task.split(":", 1)[1].strip()
+                if task:
+                    subtasks.append(task)
+        return subtasks
+
+
 class RootOrchestrator:
-    def __init__(self, api_key: str):
+    """Top-level orchestrator managing sub-orchestrators."""
+
+    def __init__(self):
+        self.client = create_client()
+        self.sub_orchestrators: List[SubOrchestrator] = []
+
     def add_sub_orchestrator(self, orchestrator: SubOrchestrator):
+        """Add sub-orchestrator."""
+        self.sub_orchestrators.append(orchestrator)
+
     def execute(self, goal: str) -> Dict[str, Any]:
-    def _parse_tasks(self, text: str) -> Dict[str, str]:
-    def _aggregate(self, results: Dict[str, Any]) -> Dict[str, Any]:
+        """Execute hierarchical workflow."""
+        print("ROOT ORCHESTRATOR: Starting workflow")
+        print(f"Goal: {goal}")
+
+        # Top-level decomposition
+        domains = ", ".join([so.domain for so in self.sub_orchestrators])
+
+        prompt = f"""Break down this goal into high-level tasks for these departments: {domains}
+
+Goal: {goal}
+
+For each department, provide ONE main task.
+Format:
+- [department]: task description"""
+
+        response = self.client.complete(prompt=prompt, temperature=0.7, max_tokens=400)
+        tasks = self._parse_tasks(response)
+
+        # Delegate to sub-orchestrators
+        all_results = {}
+        for sub_orch in self.sub_orchestrators:
+            task = tasks.pop(0) if tasks else f"Handle {sub_orch.domain} aspects of: {goal[:40]}"
+            results = sub_orch.delegate(task)
+            all_results[sub_orch.name] = results
+
+        return {"goal": goal, "status": "completed", "department_results": all_results}
+
+    def _parse_tasks(self, text: str) -> List[str]:
+        """Parse department tasks."""
+        lines = text.strip().split("\n")
+        tasks = []
+        for line in lines:
+            if line.startswith("-") or line.startswith("*"):
+                task = line.lstrip("-*").strip()
+                if ":" in task:
+                    task = task.split(":", 1)[1].strip()
+                if task:
+                    tasks.append(task)
+        return tasks
+
+
+# Example usage
+if __name__ == "__main__":
+    root = RootOrchestrator()
+
+    engineering = SubOrchestrator("Engineering", "engineering")
+    engineering.add_worker(Worker("Backend Dev", "backend developer"))
+    engineering.add_worker(Worker("Frontend Dev", "frontend developer"))
+
+    design = SubOrchestrator("Design", "design")
+    design.add_worker(Worker("UX Designer", "UX designer"))
+    design.add_worker(Worker("UI Designer", "UI/visual designer"))
+
+    root.add_sub_orchestrator(engineering)
+    root.add_sub_orchestrator(design)
+
+    result = root.execute("Build a modern todo app with clean UI and real-time sync")
+    print("\nFinal Results:", result["status"])
 ```
 
 ---

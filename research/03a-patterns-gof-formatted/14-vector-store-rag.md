@@ -73,25 +73,120 @@ User Query → Embedding → Vector Search → Retrieve Docs →
 ## Implementation
 
 ```python
-# Simplified for illustration
+# Complete working example demonstrating RAG with vector search
 # Full implementation: code/examples/14-vector-store-rag/basic_vector_store_rag.py
 
 from typing import List, Dict
-import numpy as np
-import anthropic
-class VectorStore:
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
+from common import create_client
+
+
+class SimpleVectorStore:
+    """In-memory vector store using simple embeddings."""
+
     def __init__(self):
-    def add_documents(self, docs: List[str], embeddings: List[np.ndarray]):
-    def similarity_search(self, query_embedding: np.ndarray, k: int = 3) -> List[str]:
-class RAGSystem:
-    def __init__(self, api_key: str):
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.vector_store = VectorStore()
-    def get_embedding(self, text: str) -> np.ndarray:
+        self.documents: List[str] = []
+        self.embeddings: List[List[float]] = []
+
+    def add_documents(self, docs: List[str], embeddings: List[List[float]]):
+        """Add documents with their embeddings."""
+        self.documents.extend(docs)
+        self.embeddings.extend(embeddings)
+
+    def similarity_search(self, query_embedding: List[float], k: int = 3) -> List[str]:
+        """Find k most similar documents using cosine similarity."""
+        if not self.embeddings:
+            return []
+
+        scores = []
+        for doc_emb in self.embeddings:
+            # Cosine similarity
+            dot_product = sum(q * d for q, d in zip(query_embedding, doc_emb))
+            q_norm = sum(q * q for q in query_embedding) ** 0.5
+            d_norm = sum(d * d for d in doc_emb) ** 0.5
+
+            score = dot_product / (q_norm * d_norm) if q_norm > 0 and d_norm > 0 else 0.0
+            scores.append(score)
+
+        # Get top-k indices
+        indexed_scores = list(enumerate(scores))
+        indexed_scores.sort(key=lambda x: x[1], reverse=True)
+        top_k_indices = [i for i, _ in indexed_scores[:k]]
+
+        return [self.documents[i] for i in top_k_indices]
+
+
+class SimpleRAGSystem:
+    """Retrieval-Augmented Generation system."""
+
+    def __init__(self):
+        self.client = create_client()
+        self.vector_store = SimpleVectorStore()
+
+    def get_embedding(self, text: str) -> List[float]:
+        """Get simple word-frequency embedding."""
+        vocab = ["python", "programming", "code", "created", "van", "rossum",
+                 "syntax", "simple", "readable", "version", "year"]
+        words = text.lower().split()
+
+        embedding = [float(sum(1 for word in words if v in word)) for v in vocab]
+        norm = sum(e * e for e in embedding) ** 0.5
+        return [e / norm for e in embedding] if norm > 0 else embedding
+
     def index_documents(self, documents: List[str]):
+        """Index documents into vector store."""
+        print(f"\n[RAG]: Indexing {len(documents)} documents...")
+        embeddings = [self.get_embedding(doc) for doc in documents]
+        self.vector_store.add_documents(documents, embeddings)
+        print("[RAG]: Indexing complete!")
+
     def retrieve(self, query: str, k: int = 3) -> List[str]:
+        """Retrieve relevant documents."""
+        print(f"\n[RAG]: Retrieving top {k} documents...")
+        query_embedding = self.get_embedding(query)
+        docs = self.vector_store.similarity_search(query_embedding, k)
+        print(f"[RAG]: Retrieved {len(docs)} documents")
+        return docs
+
     def generate(self, query: str, context_docs: List[str]) -> str:
+        """Generate answer using retrieved context."""
+        context = "\n\n".join([f"Document {i+1}:\n{doc}"
+                               for i, doc in enumerate(context_docs)])
+
+        prompt = f"""Answer the question using ONLY information from the provided documents.
+
+Documents:
+{context}
+
+Question: {query}
+
+Answer:"""
+
+        return self.client.complete(prompt=prompt, temperature=0.3, max_tokens=512).strip()
+
     def query(self, question: str) -> Dict[str, any]:
+        """End-to-end RAG query."""
+        retrieved_docs = self.retrieve(question, k=3)
+        answer = self.generate(question, retrieved_docs)
+        return {"question": question, "answer": answer, "sources": retrieved_docs}
+
+
+# Example usage
+if __name__ == "__main__":
+    rag = SimpleRAGSystem()
+
+    knowledge_base = [
+        "Python was created by Guido van Rossum and first released in 1991.",
+        "Python is known for its simple and readable syntax.",
+        "Python supports multiple programming paradigms including OOP.",
+    ]
+
+    rag.index_documents(knowledge_base)
+    result = rag.query("Who created Python and when?")
+    print("\nAnswer:", result["answer"])
 ```
 
 ---

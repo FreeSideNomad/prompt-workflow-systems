@@ -78,20 +78,97 @@ Each prompt focuses on one task, making the workflow:
 ## Implementation
 
 ```python
-# Simplified for illustration
+# Complete working example demonstrating prompt chaining for code review
 # Full implementation: code/examples/11-prompt-chaining/basic_prompt_chaining.py
 
-from typing import List, Dict, Any
-import anthropic
+from typing import List, Dict
+from dotenv import load_dotenv
+import os
+
+# Load environment variables
+load_dotenv()
+
+from common import create_client
+
+
 class PromptChain:
-    def __init__(self, api_key: str):
+    """Sequential chain of specialized prompts."""
+
+    def __init__(self):
+        self.client = create_client()
+        self.chain: List[Dict[str, str]] = []
+
     def add_prompt(self, name: str, template: str):
+        """Add prompt to chain."""
+        self.chain.append({"name": name, "template": template})
         return self
+
     def run(self, initial_input: str) -> Dict[str, str]:
-def process_data(data):
-    result = []
-    for item in data:
-    return result
+        """Execute chain sequentially."""
+        state = {"input": initial_input}
+        current_output = initial_input
+
+        print(f"Starting chain with {len(self.chain)} prompts\n")
+
+        for i, prompt_spec in enumerate(self.chain, 1):
+            name = prompt_spec["name"]
+            template = prompt_spec["template"]
+
+            print(f"Prompt {i}/{len(self.chain)}: {name}")
+            print("-" * 60)
+
+            # Inject previous output into template
+            prompt = template.replace("{input}", current_output)
+
+            # Call LLM
+            response = self.client.complete(
+                prompt=prompt, temperature=0.5, max_tokens=500
+            )
+
+            current_output = response
+            state[name] = current_output
+
+            print(f"Output preview: {current_output[:80]}...")
+            print()
+
+        state["final_output"] = current_output
+        return state
+
+
+# Example usage
+if __name__ == "__main__":
+    # Create chain for code review workflow
+    chain = PromptChain()
+
+    chain.add_prompt(
+        "analyze",
+        "Analyze this code for potential issues:\n\n{input}\n\nList all issues:"
+    ).add_prompt(
+        "prioritize",
+        "Issues found:\n{input}\n\nPrioritize by severity (critical/high/medium/low):"
+    ).add_prompt(
+        "explain",
+        "Prioritized issues:\n{input}\n\nExplain the top 2-3 most critical issues:"
+    ).add_prompt(
+        "suggest",
+        "Critical issues:\n{input}\n\nSuggest specific fixes for each issue:"
+    )
+
+    # Sample code with issues
+    code = """
+def calculate_average(numbers):
+    total = 0
+    for num in numbers:
+        total += num
+    return total / len(numbers)
+
+empty_list = []
+avg = calculate_average(empty_list)  # Division by zero!
+"""
+
+    # Run the chain
+    result = chain.run(code)
+    print("Final suggestions:", result["suggest"])
 ```
 
 ---

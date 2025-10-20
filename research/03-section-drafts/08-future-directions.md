@@ -131,26 +131,142 @@ Early results are promising but reveal challenges. Optimization can overfit to t
 The ultimate vision is agents that continuously improve through deployment. Each task execution generates data: actions taken, outcomes achieved, user feedback. This data trains updated policies, which improve future performance, creating a virtuous cycle.
 
 ```python
-# Speculative: Continuously learning workflow agent
-class SelfImprovingAgent:
+# Speculative: Continuously learning workflow agent (Future Direction)
+from typing import List, Tuple, Dict, Any, Optional
+from dataclasses import dataclass
+import numpy as np
+
+
+@dataclass
+class ExecutionTrace:
+    """Trace of workflow execution for learning."""
+    workflow_id: str
+    steps: List[str]
+    latency_ms: float
+    success: bool
+    user_feedback: Optional[float] = None
+
+
+class MetaLearner:
+    """Meta-learning model for workflow selection."""
+
     def __init__(self):
-        self.workflow_library = [SequentialWorkflow(), PECWorkflow(), HierarchicalWorkflow()]
+        # Task embeddings -> workflow performance mapping
+        self.task_embeddings: Dict[str, np.ndarray] = {}
+        self.workflow_scores: Dict[str, List[float]] = {}
+
+    def select(self, task: str, workflows: List[Any]) -> Any:
+        """Select best workflow for task based on experience."""
+        task_emb = self._embed_task(task)
+
+        # Find similar past tasks
+        similar_tasks = self._find_similar(task_emb)
+
+        # Predict workflow performance based on history
+        scores = {}
+        for workflow in workflows:
+            wf_id = workflow.__class__.__name__
+            if wf_id in self.workflow_scores:
+                scores[wf_id] = np.mean(self.workflow_scores[wf_id])
+            else:
+                scores[wf_id] = 0.5  # Default neutral score
+
+        # Select best workflow
+        best_workflow = max(workflows,
+                           key=lambda w: scores.get(w.__class__.__name__, 0.5))
+        return best_workflow
+
+    def update(self, experiences: List[Tuple[str, Any, ExecutionTrace, Any]]):
+        """Learn from accumulated experiences."""
+        for task, workflow, trace, result in experiences:
+            wf_id = workflow.__class__.__name__
+
+            # Update performance scores
+            score = 1.0 if trace.success else 0.0
+            if trace.user_feedback:
+                score = trace.user_feedback
+
+            if wf_id not in self.workflow_scores:
+                self.workflow_scores[wf_id] = []
+            self.workflow_scores[wf_id].append(score)
+
+            # Update task embeddings
+            task_emb = self._embed_task(task)
+            self.task_embeddings[task] = task_emb
+
+    def _embed_task(self, task: str) -> np.ndarray:
+        """Simple task embedding (placeholder for real embedding model)."""
+        return np.random.randn(128)
+
+    def _find_similar(self, task_emb: np.ndarray, k: int = 5) -> List[str]:
+        """Find k most similar past tasks."""
+        similarities = []
+        for task, emb in self.task_embeddings.items():
+            sim = np.dot(task_emb, emb)
+            similarities.append((task, sim))
+
+        similar = sorted(similarities, key=lambda x: x[1], reverse=True)[:k]
+        return [task for task, _ in similar]
+
+
+class SelfImprovingAgent:
+    """Agent that learns to select optimal workflows over time."""
+
+    def __init__(self):
+        self.workflow_library = [
+            # Mock workflows - replace with actual implementations
+            type('SequentialWorkflow', (), {'execute_with_trace': lambda s, t: (t, ExecutionTrace('seq', [], 100, True))})(),
+            type('PECWorkflow', (), {'execute_with_trace': lambda s, t: (t, ExecutionTrace('pec', [], 150, True))})(),
+            type('HierarchicalWorkflow', (), {'execute_with_trace': lambda s, t: (t, ExecutionTrace('hier', [], 200, True))})()
+        ]
         self.performance_model = MetaLearner()
         self.experience_buffer = []
+        self.total_tasks = 0
 
-    def execute(self, task: str):
+    def execute(self, task: str, collect_feedback: bool = False):
+        """Execute task with optimal workflow and learn from experience."""
         # Select workflow based on learned task-workflow mapping
         workflow = self.performance_model.select(task, self.workflow_library)
 
         # Execute and record experience
         result, trace = workflow.execute_with_trace(task)
         self.experience_buffer.append((task, workflow, trace, result))
+        self.total_tasks += 1
 
         # Periodic retraining
-        if len(self.experience_buffer) % 100 == 0:
+        if len(self.experience_buffer) >= 100:
+            print(f"Retraining after {self.total_tasks} tasks...")
             self.performance_model.update(self.experience_buffer)
+            self.experience_buffer = []  # Clear buffer after learning
 
         return result
+
+    def get_stats(self) -> Dict[str, Any]:
+        """Get learning statistics."""
+        return {
+            'total_tasks': self.total_tasks,
+            'buffer_size': len(self.experience_buffer),
+            'workflow_scores': self.performance_model.workflow_scores
+        }
+
+
+# Example conceptual usage
+if __name__ == "__main__":
+    agent = SelfImprovingAgent()
+
+    # Simulate tasks over time
+    tasks = [
+        "Summarize this document",
+        "Generate code from spec",
+        "Analyze data trends"
+    ]
+
+    for task in tasks * 50:  # Repeat to trigger learning
+        result = agent.execute(task)
+
+    stats = agent.get_stats()
+    print(f"Completed {stats['total_tasks']} tasks")
+    print(f"Workflow performance: {stats['workflow_scores']}")
 ```
 
 **Open Challenges and Future Directions:**
@@ -497,22 +613,165 @@ Workflows that modify their own structure based on experience.
 
 **Example:**
 ```python
+# Speculative: Self-evolving workflow architecture (Future Direction)
+from typing import Dict, List, Tuple, Any
+from dataclasses import dataclass
+from collections import defaultdict
+import time
+
+
+@dataclass
+class WorkflowNode:
+    """Node in workflow graph."""
+    node_id: str
+    operation: str
+    avg_latency: float = 0.0
+    success_rate: float = 1.0
+    execution_count: int = 0
+
+
+@dataclass
+class WorkflowEdge:
+    """Edge connecting workflow nodes."""
+    from_node: str
+    to_node: str
+    frequency: int = 0
+
+
 class EvolvingWorkflow:
+    """Workflow that optimizes its own structure based on execution traces."""
+
     def __init__(self):
-        self.workflow_graph = initial_graph()
+        self.workflow_graph: Dict[str, WorkflowNode] = self._initial_graph()
+        self.edges: List[WorkflowEdge] = []
+        self.execution_traces: List[Dict] = []
+        self.optimization_count = 0
+
+    def _initial_graph(self) -> Dict[str, WorkflowNode]:
+        """Initialize with basic workflow structure."""
+        return {
+            'input': WorkflowNode('input', 'parse_input'),
+            'process': WorkflowNode('process', 'main_processing'),
+            'output': WorkflowNode('output', 'format_output')
+        }
 
     def execute_and_evolve(self, task: str):
+        """Execute workflow and evolve structure based on performance."""
+        start_time = time.time()
+
         # Execute current workflow
-        result = self.execute(task)
+        result, trace = self._execute_with_trace(task)
 
-        # Analyze execution trace
-        bottlenecks = self.identify_bottlenecks()
+        # Record trace for analysis
+        trace['latency'] = time.time() - start_time
+        trace['success'] = result is not None
+        self.execution_traces.append(trace)
 
-        # Modify workflow structure
-        if bottlenecks:
-            self.workflow_graph = self.optimize_graph(bottlenecks)
+        # Analyze execution trace periodically
+        if len(self.execution_traces) >= 50:
+            bottlenecks = self._identify_bottlenecks()
+
+            # Modify workflow structure if bottlenecks found
+            if bottlenecks:
+                print(f"Optimization #{self.optimization_count + 1}")
+                self.workflow_graph = self._optimize_graph(bottlenecks)
+                self.optimization_count += 1
+                self.execution_traces = []  # Reset after optimization
 
         return result
+
+    def _execute_with_trace(self, task: str) -> Tuple[Any, Dict]:
+        """Execute workflow and collect trace."""
+        trace = {'nodes_visited': [], 'node_latencies': {}}
+
+        result = task  # Placeholder
+        for node_id, node in self.workflow_graph.items():
+            trace['nodes_visited'].append(node_id)
+
+            node_start = time.time()
+            # Simulate node execution
+            time.sleep(0.001)  # Mock processing
+            node_latency = time.time() - node_start
+
+            trace['node_latencies'][node_id] = node_latency
+
+            # Update node statistics
+            node.execution_count += 1
+            node.avg_latency = (
+                (node.avg_latency * (node.execution_count - 1) + node_latency)
+                / node.execution_count
+            )
+
+        return result, trace
+
+    def _identify_bottlenecks(self) -> List[str]:
+        """Analyze traces to identify performance bottlenecks."""
+        bottlenecks = []
+
+        # Find nodes with high latency
+        for node_id, node in self.workflow_graph.items():
+            if node.avg_latency > 0.1:  # Threshold
+                bottlenecks.append(node_id)
+
+        return bottlenecks
+
+    def _optimize_graph(self, bottlenecks: List[str]) -> Dict[str, WorkflowNode]:
+        """Optimize workflow structure to address bottlenecks."""
+        optimized_graph = self.workflow_graph.copy()
+
+        for bottleneck_id in bottlenecks:
+            # Strategy: Split slow nodes into parallel sub-nodes
+            if bottleneck_id in optimized_graph:
+                original_node = optimized_graph[bottleneck_id]
+
+                # Create two parallel processing nodes
+                sub_node_1 = WorkflowNode(
+                    f"{bottleneck_id}_parallel_1",
+                    f"{original_node.operation}_part1"
+                )
+                sub_node_2 = WorkflowNode(
+                    f"{bottleneck_id}_parallel_2",
+                    f"{original_node.operation}_part2"
+                )
+
+                # Add to graph
+                optimized_graph[sub_node_1.node_id] = sub_node_1
+                optimized_graph[sub_node_2.node_id] = sub_node_2
+
+                print(f"  Split bottleneck '{bottleneck_id}' into parallel nodes")
+
+        return optimized_graph
+
+    def get_metrics(self) -> Dict[str, Any]:
+        """Get workflow performance metrics."""
+        total_latency = sum(
+            node.avg_latency * node.execution_count
+            for node in self.workflow_graph.values()
+        )
+
+        return {
+            'nodes': len(self.workflow_graph),
+            'optimizations': self.optimization_count,
+            'total_executions': len(self.execution_traces),
+            'avg_workflow_latency': (
+                total_latency / len(self.execution_traces)
+                if self.execution_traces else 0
+            )
+        }
+
+
+# Example conceptual usage
+if __name__ == "__main__":
+    workflow = EvolvingWorkflow()
+
+    # Simulate many executions to trigger evolution
+    for i in range(200):
+        result = workflow.execute_and_evolve(f"task_{i}")
+
+    metrics = workflow.get_metrics()
+    print(f"\nFinal workflow has {metrics['nodes']} nodes")
+    print(f"Underwent {metrics['optimizations']} optimizations")
+    print(f"Average latency: {metrics['avg_workflow_latency']:.4f}s")
 ```
 
 **Potential:** Workflows improve automatically over time without manual engineering.

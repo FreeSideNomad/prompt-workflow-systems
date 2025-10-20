@@ -9,17 +9,17 @@
 │                                                                 │
 │  Responsibilities:                                              │
 │  - Overall report planning                                      │
-│  - Part-level task decomposition                               │
+│  - Part-level task decomposition                                │
 │  - Final report assembly                                        │
 │  - Statistics aggregation                                       │
-└────────────┬────────────────┬─────────────────┬─────────────────┘
-             │                │                 │
-      ┌──────▼──────┐  ┌─────▼─────┐  ┌───────▼────────┐
-      │Introduction │  │   Main    │  │  Conclusion    │
-      │    Sub-     │  │  Content  │  │     Sub-       │
-      │Orchestrator │  │   Sub-    │  │ Orchestrator   │
+└────────────┬───────────────┬─────────────────┬─────────────────┘
+             │               │                 │
+      ┌──────▼──────┐  ┌─────▼──────┐  ┌───────▼────────┐
+      │Introduction │  │   Main     │  │  Conclusion    │
+      │    Sub-     │  │  Content   │  │     Sub-       │
+      │Orchestrator │  │   Sub-     │  │ Orchestrator   │
       │             │  │Orchestrator│  │                │
-      └──────┬──────┘  └─────┬─────┘  └───────┬────────┘
+      └──────┬──────┘  └──────┬─────┘  └───────┬────────┘
              │                │                 │
     ┌────────┴─────┐   ┌──────┴────────┐  ┌────┴─────┐
     │              │   │      │   │    │  │          │

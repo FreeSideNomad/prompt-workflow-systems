@@ -77,24 +77,193 @@ Each step:
 ## Implementation
 
 ```python
-# Simplified for illustration
-# Full implementation: code/examples/10-sequential-workflow/basic_sequential_workflow.py
+#!/usr/bin/env python3
+"""
+Basic Sequential Workflow pattern example.
 
-from typing import List, Dict, Any, Callable
-import anthropic
+Demonstrates a linear pipeline of processing steps for
+creating a research report.
+"""
+
+import sys
+import os
+from typing import List, Dict, Any
+from dotenv import load_dotenv
+
+from common import create_client
+
+
 class WorkflowStep:
-    def __init__(self, name: str, prompt_template: str, client: anthropic.Anthropic):
+    """Single step in sequential workflow."""
+
+    def __init__(self, name: str, prompt_template: str):
+        self.name = name
+        self.prompt_template = prompt_template
+        self.client = create_client()
+
     def execute(self, context: Dict[str, Any]) -> str:
+        """Execute step with context from previous steps."""
         prompt = self.prompt_template.format(**context)
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=1024,
-            messages=[{"role": "user", "content": prompt}]
-        return response.content[0].text.strip()
+
+        response = self.client.complete(
+            prompt=prompt, temperature=0.7, max_tokens=500
+        )
+
+        return response
+
+
 class SequentialWorkflow:
-    def __init__(self, api_key: str):
+    """Linear pipeline of processing steps."""
+
+    def __init__(self):
+        self.steps: List[WorkflowStep] = []
+
     def add_step(self, name: str, prompt_template: str):
+        """Add step to pipeline."""
+        step = WorkflowStep(name, prompt_template)
+        self.steps.append(step)
+        return self
+
     def execute(self, initial_input: str) -> Dict[str, Any]:
+        """Run all steps sequentially."""
+        context = {"input": initial_input}
+
+        print(f"Starting workflow with {len(self.steps)} steps\n")
+
+        for i, step in enumerate(self.steps, 1):
+            print(f"Step {i}/{len(self.steps)}: {step.name}")
+            print("-" * 60)
+
+            result = step.execute(context)
+            context[step.name] = result
+            context["previous_output"] = result
+
+            print(
+                f"Output preview: "
+                f"{result[:100]}{'...' if len(result) > 100 else ''}"
+            )
+            print()
+
+        return context
+
+
+def main():
+    """Run sequential workflow example."""
+
+    print("=" * 60)
+    print("SEQUENTIAL WORKFLOW PATTERN")
+    print("=" * 60)
+    print()
+
+    # Create workflow
+    workflow = SequentialWorkflow()
+
+    # Build research report pipeline
+    workflow.add_step(
+        "gather",
+        """Research topic: {input}
+
+Gather 3-5 key facts about this topic:""",
+    ).add_step(
+        "analyze",
+        """Facts gathered:
+{gather}
+
+Analyze trends and patterns in these facts:""",
+    ).add_step(
+        "synthesize",
+        """Analysis:
+{analyze}
+
+Write a concise executive summary (2-3 paragraphs):""",
+    ).add_step(
+        "format",
+        """Summary:
+{synthesize}
+
+Format as a professional markdown report with title,
+sections, and bullet points:""",
+    )
+
+    # Execute workflow
+    topic = "Advances in AI agent architectures in 2025"
+
+    print(f"Topic: {topic}\n")
+    print("=" * 60)
+    print()
+
+    result = workflow.execute(topic)
+
+    # Display final output
+    print("=" * 60)
+    print("FINAL REPORT")
+    print("=" * 60)
+    print()
+    print(result["format"])
+    print()
+
+
+if __name__ == "__main__":
+    main()
+```
+
+**Expected Output:**
+```
+============================================================
+SEQUENTIAL WORKFLOW PATTERN
+============================================================
+
+Topic: Advances in AI agent architectures in 2025
+
+============================================================
+
+Starting workflow with 4 steps
+
+Step 1/4: gather
+------------------------------------------------------------
+Output preview: 1. Multi-agent systems with specialized roles have become
+mainstream...
+...
+
+Step 2/4: analyze
+------------------------------------------------------------
+Output preview: The gathered facts reveal three major trends: increased
+specialization...
+...
+
+Step 3/4: synthesize
+------------------------------------------------------------
+Output preview: AI agent architectures in 2025 have evolved significantly
+toward...
+...
+
+Step 4/4: format
+------------------------------------------------------------
+Output preview: # AI Agent Architecture Advances in 2025
+
+## Executive Summary
+...
+
+============================================================
+FINAL REPORT
+============================================================
+
+# AI Agent Architecture Advances in 2025
+
+## Executive Summary
+
+AI agent architectures in 2025 have evolved significantly toward
+specialized, collaborative systems...
+
+## Key Developments
+
+- Multi-agent orchestration frameworks
+- Advanced reasoning patterns
+- Tool-augmented capabilities
+
+## Market Impact
+
+These advances have enabled more reliable and scalable AI systems...
 ```
 
 ---

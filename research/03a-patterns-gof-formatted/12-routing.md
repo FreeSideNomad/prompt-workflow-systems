@@ -77,27 +77,119 @@ Router classifies intent and dispatches to appropriate specialist.
 ## Implementation
 
 ```python
-# Simplified for illustration
+# Complete working example demonstrating semantic routing to specialized handlers
 # Full implementation: code/examples/12-routing/basic_routing.py
 
-from typing import Dict, List, Callable
-import anthropic
+from typing import List, Callable
+from dotenv import load_dotenv
+import os
+
+# Load environment variables
+load_dotenv()
+
+from common import create_client
+
+
 class Route:
+    """Single route definition."""
+
     def __init__(self, name: str, keywords: List[str], handler: Callable):
+        self.name = name
+        self.keywords = keywords
+        self.handler = handler
+
+
 class SemanticRouter:
-    def __init__(self, api_key: str):
-        self.client = anthropic.Anthropic(api_key=api_key)
+    """Route requests to specialized handlers."""
+
+    def __init__(self):
+        self.client = create_client()
         self.routes: List[Route] = []
         self.default_handler = None
+
     def add_route(self, name: str, keywords: List[str], handler: Callable):
+        """Register a route."""
+        route = Route(name, keywords, handler)
+        self.routes.append(route)
+        return self
+
     def set_default(self, handler: Callable):
+        """Set default handler for unmatched requests."""
         self.default_handler = handler
+        return self
+
     def classify(self, user_input: str) -> str:
+        """Classify user intent using LLM."""
+        routes_desc = "\n".join([
+            f"- {r.name}: {', '.join(r.keywords)}" for r in self.routes
+        ])
+
+        prompt = f"""Classify this user request into ONE category:
+
+User request: {user_input}
+
+Available categories:
+{routes_desc}
+
+Respond with ONLY the category name (e.g., "code" or "writing")."""
+
+        response = self.client.complete(prompt=prompt, temperature=0.0, max_tokens=50)
+        return response.strip()
+
     def route(self, user_input: str) -> str:
+        """Classify and route to handler."""
+        print("Router: Classifying request...")
+        intent = self.classify(user_input)
+        print(f"Router: Detected intent = '{intent}'")
+
+        # Find matching route
+        for route in self.routes:
+            if route.name.lower() == intent.lower():
+                print(f"Router: Routing to {route.name} handler")
+                return route.handler(user_input)
+
+        # Fallback to default
+        if self.default_handler:
+            print("Router: Using default handler")
+            return self.default_handler(user_input)
+
+        return "Sorry, I couldn't handle that request."
+
+
+# Handler functions
 def code_handler(request: str) -> str:
+    """Handle coding requests."""
+    client = create_client()
+    prompt = f"""You are a coding expert. Help with this programming request:
+
+{request}
+
+Provide practical coding assistance:"""
+
+    return client.complete(prompt=prompt, temperature=0.5, max_tokens=500)
+
+
 def writing_handler(request: str) -> str:
-def analysis_handler(request: str) -> str:
-def support_handler(request: str) -> str:
+    """Handle creative writing."""
+    client = create_client()
+    prompt = f"""You are a creative writing specialist. Help with this writing request:
+
+{request}
+
+Provide creative writing assistance:"""
+
+    return client.complete(prompt=prompt, temperature=0.8, max_tokens=500)
+
+
+# Example usage
+if __name__ == "__main__":
+    router = SemanticRouter()
+
+    router.add_route("code", ["programming", "debug", "implement"], code_handler)
+    router.add_route("writing", ["write", "creative", "story"], writing_handler)
+
+    result = router.route("Debug this Python function that's throwing an error")
+    print("Response:", result[:200] + "...")
 ```
 
 ---

@@ -335,29 +335,98 @@ Repair Strategies:
 # Simplified for illustration
 # Full implementation: code/examples/04-planner-executor-critic/basic_pec.py
 
-from typing import List, Dict, Optional
-from dataclasses import dataclass
-import anthropic
-class Plan:
-class ExecutionResult:
-class CriticReview:
-class PlannerAgent:
-    def __init__(self, api_key: str, model: str = "claude-haiku-4"):
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.model = model  # Smaller/faster model
-    def create_plan(self, query: str) -> Plan:
-    def _parse_plan(self, response: str) -> Plan:
-class ExecutorAgent:
-    def __init__(self, api_key: str, tools: Dict, model: str = "claude-sonnet-4-5"):
-    def execute_plan(self, plan: Plan, query: str) -> ExecutionResult:
-    def _execute_step(self, step: str, original_query: str, prior_outputs: List[str]) -> str:
-class CriticAgent:
-    def __init__(self, api_key: str, model: str = "claude-sonnet-4-5"):
-    def review(self, query: str, plan: Plan, result: ExecutionResult) -> CriticReview:
-    def _parse_review(self, response: str) -> CriticReview:
-class PlannerExecutorCriticOrchestrator:
-    def __init__(self, api_key: str):
-    def run(self, query: str, max_revisions: int = 2) -> Dict:
+import json
+from typing import Dict, Any
+
+class PlannerExecutorCritic:
+    """Implementation of the PEC pattern with three specialized roles."""
+
+    def __init__(self):
+        self.client = create_client()
+
+    def plan(self, goal: str) -> str:
+        """Create a step-by-step plan to achieve the goal."""
+        system_prompt = """You are an expert planner. Given a goal,
+create a clear, step-by-step plan to achieve it.
+Format your plan as numbered steps. Be specific and actionable."""
+
+        prompt = f"Goal: {goal}\n\nCreate a detailed plan:"
+        plan = self.client.complete(prompt=prompt,
+                                    system=system_prompt,
+                                    temperature=0.3)
+        return plan
+
+    def execute(self, goal: str, plan: str) -> str:
+        """Execute the plan to produce the final output."""
+        system_prompt = """You are an expert executor. Given a goal
+and a plan, produce the final output following the plan carefully.
+Focus on quality and completeness."""
+
+        prompt = f"""Goal: {goal}
+
+Plan:
+{plan}
+
+Now execute this plan and provide the final output:"""
+
+        output = self.client.complete(prompt=prompt,
+                                      system=system_prompt,
+                                      temperature=0.5)
+        return output
+
+    def critique(self, goal: str, output: str) -> Dict[str, Any]:
+        """Evaluate the output and suggest improvements."""
+        system_prompt = """You are an expert critic. Evaluate outputs
+against goals and provide constructive feedback.
+
+Respond in JSON format:
+{
+  "score": <1-10>,
+  "strengths": ["strength1", "strength2"],
+  "weaknesses": ["weakness1", "weakness2"],
+  "suggestions": ["suggestion1", "suggestion2"]
+}"""
+
+        prompt = f"""Goal: {goal}
+
+Output to evaluate:
+{output}
+
+Provide your evaluation in JSON format:"""
+
+        critique_text = self.client.complete(prompt=prompt,
+                                             system=system_prompt,
+                                             temperature=0.0)
+        try:
+            # Parse JSON from response
+            start = critique_text.find("{")
+            end = critique_text.rfind("}") + 1
+            json_str = critique_text[start:end]
+            return json.loads(json_str)
+        except Exception:
+            return {"score": 5, "suggestions": [critique_text]}
+
+    def run(self, goal: str, max_iterations: int = 3,
+            target_score: int = 8) -> str:
+        """Run the full PEC workflow with refinement loop."""
+        # Planning phase
+        plan = self.plan(goal)
+
+        # Execution phase
+        output = self.execute(goal, plan)
+
+        # Critique and refine loop
+        for i in range(max_iterations):
+            critique = self.critique(goal, output)
+            score = critique.get("score", 0)
+
+            if score >= target_score:
+                break
+
+            # Refine based on feedback
+            output = self.refine(goal, output, critique)
+
+        return output
 ```
 
 ---

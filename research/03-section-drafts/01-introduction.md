@@ -10,20 +10,256 @@ Consider the difference:
 
 **Traditional approach:**
 ```python
-def analyze_code(code):
+import ast
+import re
+from typing import Dict, List, Any
+
+
+def syntax_check(code: str) -> List[Dict[str, Any]]:
+    """Check for syntax errors using AST parsing."""
+    errors = []
+    try:
+        ast.parse(code)
+    except SyntaxError as e:
+        errors.append({
+            'line': e.lineno,
+            'message': e.msg,
+            'type': 'syntax_error'
+        })
+    return errors
+
+
+def calculate_metrics(code: str) -> Dict[str, Any]:
+    """Calculate code complexity metrics."""
+    lines = code.split('\n')
+
+    # Count lines of code (excluding blanks and comments)
+    loc = len([line for line in lines
+               if line.strip() and not line.strip().startswith('#')])
+
+    # Count functions and classes
+    num_functions = len(re.findall(r'^\s*def\s+\w+', code, re.MULTILINE))
+    num_classes = len(re.findall(r'^\s*class\s+\w+', code, re.MULTILINE))
+
+    # Calculate cyclomatic complexity (simplified)
+    complexity = len(re.findall(
+        r'\b(if|for|while|and|or|elif|except)\b',
+        code
+    )) + 1
+
+    return {
+        'lines_of_code': loc,
+        'num_functions': num_functions,
+        'num_classes': num_classes,
+        'cyclomatic_complexity': complexity
+    }
+
+
+def format_report(errors: List[Dict[str, Any]],
+                  metrics: Dict[str, Any]) -> str:
+    """Format analysis results into a report."""
+    report_lines = ["Code Analysis Report", "=" * 50, ""]
+
+    # Error section
+    if errors:
+        report_lines.append(f"Errors Found: {len(errors)}")
+        for err in errors:
+            report_lines.append(
+                f"  Line {err['line']}: {err['message']}"
+            )
+    else:
+        report_lines.append("No syntax errors found.")
+
+    # Metrics section
+    report_lines.extend([
+        "",
+        "Code Metrics:",
+        f"  Lines of Code: {metrics['lines_of_code']}",
+        f"  Functions: {metrics['num_functions']}",
+        f"  Classes: {metrics['num_classes']}",
+        f"  Complexity: {metrics['cyclomatic_complexity']}"
+    ])
+
+    return "\n".join(report_lines)
+
+
+def analyze_code(code: str) -> str:
+    """Analyze code using deterministic algorithms."""
     errors = syntax_check(code)
     metrics = calculate_metrics(code)
     report = format_report(errors, metrics)
     return report
+
+
+# Example usage
+if __name__ == "__main__":
+    sample_code = """
+def calculate_total(items):
+    total = 0
+    for item in items:
+        if item['price'] > 0:
+            total += item['price']
+    return total
+"""
+
+    result = analyze_code(sample_code)
+    print(result)
+
+    # Expected output:
+    # Code Analysis Report
+    # ==================================================
+    # No syntax errors found.
+    #
+    # Code Metrics:
+    #   Lines of Code: 5
+    #   Functions: 1
+    #   Classes: 0
+    #   Complexity: 3
 ```
 
 **Prompt-driven approach:**
 ```python
-def analyze_code(code):
-    errors = llm("Identify syntax errors in this code:\n{code}")
-    analysis = llm("Given these errors: {errors}, analyze code quality")
-    report = llm("Create an executive summary: {analysis}")
-    return report
+import anthropic
+import os
+from typing import Dict, Any
+
+
+class CodeAnalysisAgent:
+    """Analyze code using LLM reasoning instead of rigid rules."""
+
+    def __init__(self):
+        self.client = anthropic.Anthropic(
+            api_key=os.environ.get("ANTHROPIC_API_KEY")
+        )
+        self.model = "claude-sonnet-4-5"
+
+    def _call_llm(self, prompt: str, system: str = None,
+                  temperature: float = 0.3) -> str:
+        """Make an LLM API call."""
+        messages = [{"role": "user", "content": prompt}]
+
+        kwargs = {
+            "model": self.model,
+            "max_tokens": 2048,
+            "temperature": temperature,
+            "messages": messages
+        }
+
+        if system:
+            kwargs["system"] = system
+
+        response = self.client.messages.create(**kwargs)
+        return response.content[0].text
+
+    def identify_errors(self, code: str) -> str:
+        """Step 1: Identify syntax and logical errors."""
+        prompt = f"""Identify syntax errors and potential bugs in this code:
+
+{code}
+
+Provide:
+1. Syntax errors (if any)
+2. Logical issues (off-by-one, null checks, etc.)
+3. Runtime risks (division by zero, type errors)
+
+Be specific about line numbers and issues."""
+
+        return self._call_llm(
+            prompt=prompt,
+            system="You are an expert code reviewer specializing in Python."
+        )
+
+    def analyze_quality(self, code: str, errors: str) -> str:
+        """Step 2: Analyze code quality given error analysis."""
+        prompt = f"""Given this code:
+
+{code}
+
+And these identified issues:
+{errors}
+
+Analyze code quality considering:
+1. Readability and style
+2. Complexity and maintainability
+3. Performance implications
+4. Best practice adherence
+
+Provide a quality score (1-10) with justification."""
+
+        return self._call_llm(
+            prompt=prompt,
+            system="You are a senior software architect."
+        )
+
+    def create_summary(self, code: str, errors: str,
+                      analysis: str) -> str:
+        """Step 3: Create executive summary."""
+        prompt = f"""Create an executive summary of this code analysis:
+
+Original Code:
+{code}
+
+Error Analysis:
+{errors}
+
+Quality Analysis:
+{analysis}
+
+Provide:
+1. Overall assessment (2-3 sentences)
+2. Critical issues requiring immediate attention
+3. Top 3 improvement recommendations
+4. Risk level: LOW/MEDIUM/HIGH
+
+Format as a concise executive report."""
+
+        return self._call_llm(
+            prompt=prompt,
+            system="You are a technical lead presenting to management.",
+            temperature=0.5  # Slightly higher for better writing
+        )
+
+    def analyze_code(self, code: str) -> Dict[str, str]:
+        """Run complete code analysis workflow."""
+        print("Step 1: Identifying errors...")
+        errors = self.identify_errors(code)
+
+        print("Step 2: Analyzing quality...")
+        analysis = self.analyze_quality(code, errors)
+
+        print("Step 3: Creating summary...")
+        report = self.create_summary(code, errors, analysis)
+
+        return {
+            'errors': errors,
+            'analysis': analysis,
+            'report': report
+        }
+
+
+# Example usage
+if __name__ == "__main__":
+    agent = CodeAnalysisAgent()
+
+    sample_code = """
+def calculate_total(items):
+    total = 0
+    for item in items:
+        if item['price'] > 0:
+            total += item['price']
+    return total
+"""
+
+    result = agent.analyze_code(sample_code)
+
+    print("\n" + "="*60)
+    print("EXECUTIVE SUMMARY")
+    print("="*60)
+    print(result['report'])
+
+    # The LLM can adapt its analysis to context,
+    # identify subtle issues like missing null checks,
+    # and provide insights beyond rigid rule-checking.
 ```
 
 The latter leverages LLM reasoning at each step, adapting to context and generating insights beyond rigid rules.

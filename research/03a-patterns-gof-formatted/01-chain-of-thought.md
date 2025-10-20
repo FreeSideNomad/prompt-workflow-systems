@@ -215,31 +215,56 @@ Prompter          LLM                Output
 ### Basic Implementation
 
 ```python
-# Simplified for illustration
 # Full implementation: code/examples/01-chain-of-thought/basic_cot.py
 
+from common import create_client
+
 def solve_with_cot(problem: str) -> str:
-    """Solve a problem using Chain-of-Thought prompting."""
+    """
+    Solve a problem using Chain-of-Thought prompting.
+
+    Args:
+        problem: The problem statement
+
+    Returns:
+        The solution with reasoning steps
+    """
     client = create_client()
 
-    prompt = f"""Solve this problem step-by-step:
+    prompt = f"""
+Solve this problem step-by-step. Show your reasoning
+clearly.
 
 Problem: {problem}
 
-Let's think through this step-by-step:"""
+Let's think through this step-by-step:
+"""
 
-    return client.complete(prompt=prompt, temperature=0.0)
-```
+    response = client.complete(
+        prompt=prompt,
+        temperature=0.0,  # Deterministic for math
+        max_tokens=1024,
+    )
 
-### Advanced: Zero-Shot CoT
+    return response
 
-```python
-# Simplified for illustration
-# Full implementation: code/examples/01-chain-of-thought/basic_cot.py
 
-def zero_shot_cot(question: str) -> str:
-    """Zero-shot CoT using trigger phrase (Kojima et al., 2022)."""
-    return f"{question}\n\nLet's think step by step."
+# Example usage
+problem = """
+A restaurant had 23 customers for breakfast,
+19 for lunch, and 31 for dinner. How many
+customers did they serve in total?
+"""
+
+solution = solve_with_cot(problem)
+print(solution)
+
+# Output:
+# Step 1: Count breakfast customers: 23
+# Step 2: Count lunch customers: 19
+# Step 3: Count dinner customers: 31
+# Step 4: Add all customers: 23 + 19 + 31 = 73
+# Therefore, the restaurant served 73 customers total.
 ```
 
 ### Techniques and Pitfalls

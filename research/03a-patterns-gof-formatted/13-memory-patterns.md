@@ -81,22 +81,90 @@ Implement memory layers:
 ### Short-term Memory (Buffer)
 
 ```python
-# Simplified for illustration
+# Complete working example demonstrating short-term buffer memory
 # Full implementation: code/examples/13-memory-patterns/basic_memory_patterns.py
 
 from typing import List, Dict
-import anthropic
+from dotenv import load_dotenv
+import os
+
+# Load environment variables
+load_dotenv()
+
+from common import create_client
+
+
 class ConversationBuffer:
+    """Simple message buffer for short-term memory."""
+
     def __init__(self, max_messages: int = 10):
+        self.messages: List[Dict[str, str]] = []
+        self.max_messages = max_messages
+
     def add_message(self, role: str, content: str):
+        """Add message to buffer."""
+        self.messages.append({"role": role, "content": content})
+
+        # Keep only recent messages
         if len(self.messages) > self.max_messages:
             self.messages = self.messages[-self.max_messages:]
+
     def get_messages(self) -> List[Dict[str, str]]:
+        """Get conversation history."""
+        return self.messages
+
     def clear(self):
+        """Clear buffer."""
         self.messages = []
+
+
 class MemoryAgent:
-    def __init__(self, api_key: str):
+    """Agent with conversation memory."""
+
+    def __init__(self):
+        self.client = create_client()
+        self.memory = ConversationBuffer(max_messages=6)
+
     def chat(self, user_message: str) -> str:
+        """Chat with memory."""
+        print(f"\n[User]: {user_message}")
+
+        # Add user message to memory
+        self.memory.add_message("user", user_message)
+
+        # Build context from memory
+        conversation = "\n".join([
+            f"{msg['role']}: {msg['content']}"
+            for msg in self.memory.get_messages()
+        ])
+
+        prompt = f"""You are a helpful assistant with memory of the conversation.
+Continue the conversation naturally.
+
+Conversation history:
+{conversation}
+
+Respond as the assistant:"""
+
+        response = self.client.complete(prompt=prompt, temperature=0.7, max_tokens=512)
+
+        # Add assistant response to memory
+        self.memory.add_message("assistant", response)
+
+        print(f"[Assistant]: {response}")
+        return response
+
+
+# Example usage
+if __name__ == "__main__":
+    agent = MemoryAgent()
+
+    agent.chat("Hi, my name is Alice.")
+    agent.chat("I love pizza and hiking.")
+    agent.chat("What's my name?")
+    agent.chat("What do I like to do?")
+
+    print("\nMemory buffer contains last 6 messages")
 ```
 
 ---
@@ -104,21 +172,88 @@ class MemoryAgent:
 ### Long-term Memory (Summarization)
 
 ```python
-# Simplified for illustration
+# Complete working example demonstrating summarization memory
 # Full implementation: code/examples/13-memory-patterns/basic_memory_patterns.py
 
+from typing import List, Dict
+from dotenv import load_dotenv
+
+load_dotenv()
+from common import create_client
+
+
 class SummarizingMemory:
-    def __init__(self, client, max_messages: int = 10):
+    """Compress old messages into summaries."""
+
+    def __init__(self, max_messages: int = 6):
+        self.client = create_client()
+        self.messages: List[Dict[str, str]] = []
+        self.summary: str = ""
+        self.max_messages = max_messages
+
     def add_message(self, role: str, content: str):
+        """Add message and summarize if needed."""
+        self.messages.append({"role": role, "content": content})
+
         if len(self.messages) > self.max_messages:
+            print("\n[Memory]: Buffer full, creating summary...")
+            # Summarize old messages
             self.summary = self._create_summary()
-            self.messages = self.messages[-5:]
+            # Keep only recent messages
+            self.messages = self.messages[-3:]
+            print(f"[Memory]: Summary created: {self.summary[:60]}...")
+
     def _create_summary(self) -> str:
+        """Create summary of conversation history."""
+        conversation = "\n".join([
+            f"{msg['role']}: {msg['content']}"
+            for msg in self.messages[:-3]
+        ])
+
+        prompt = f"""Summarize this conversation, preserving key facts and context:
+
+{conversation}
+
+Provide a concise summary (2-3 sentences):"""
+
+        response = self.client.complete(prompt=prompt, temperature=0.3, max_tokens=300)
+        return response.strip()
+
     def get_context(self) -> str:
+        """Get full context (summary + recent msgs)."""
         context = ""
         if self.summary:
             context = f"Previous conversation summary:\n{self.summary}\n\n"
+
         context += "Recent conversation:\n"
+        context += "\n".join([
+            f"{msg['role']}: {msg['content']}"
+            for msg in self.messages
+        ])
+
+        return context
+
+
+# Example usage
+if __name__ == "__main__":
+    memory = SummarizingMemory(max_messages=6)
+
+    conversations = [
+        ("user", "I'm planning a trip to Paris"),
+        ("assistant", "That sounds exciting! When?"),
+        ("user", "In June, for 2 weeks"),
+        ("assistant", "Great! What interests you?"),
+        ("user", "Museums and good restaurants"),
+        ("assistant", "I can help with that!"),
+        ("user", "Also, I'm vegetarian"),
+        ("assistant", "I'll focus on vegetarian options"),
+    ]
+
+    for role, content in conversations:
+        memory.add_message(role, content)
+
+    print("\nFinal context (with summary):")
+    print(memory.get_context())
 ```
 
 ---

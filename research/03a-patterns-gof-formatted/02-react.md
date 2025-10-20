@@ -272,21 +272,77 @@ User    ReActAgent    LLM    ToolProvider
 # Simplified for illustration
 # Full implementation: code/examples/02-react/basic_react.py
 
-from typing import List, Dict, Callable, Optional
-import anthropic
-class ReActAgent:
-    def __init__(
-        max_iterations: int = 10,
-        model: str = "claude-sonnet-4-5"
-        self.client = llm_client
-        self.tools = tools
-        self.max_iterations = max_iterations
-        self.model = model
-    def run(self, query: str) -> Dict:
-        trajectory = []
-    def _build_prompt(self, state: Dict) -> str:
-    def _parse_output(self, output: str) -> tuple:
-    def _execute_action(self, action_str: str) -> str:
+import re
+from typing import Dict, Callable
+
+# Simple tool implementations
+def calculator(expression: str) -> str:
+    """Evaluate a mathematical expression."""
+    try:
+        result = eval(expression)
+        return str(result)
+    except Exception as e:
+        return f"Error: {e}"
+
+def search(query: str) -> str:
+    """Simulate a search tool (mock implementation)."""
+    knowledge = {
+        "eiffel tower height": "324 meters",
+        "paris population": "2.16 million",
+        "france capital": "Paris",
+    }
+    query_lower = query.lower()
+    for key, value in knowledge.items():
+        if key in query_lower:
+            return value
+    return "No results found"
+
+TOOLS = {"calculator": calculator, "search": search}
+
+def parse_action(text: str) -> tuple[str, str] | None:
+    """Parse action from LLM response."""
+    match = re.search(r"Action:\s*(\w+)\[(.*?)\]", text, re.IGNORECASE)
+    if match:
+        tool = match.group(1).lower()
+        arg = match.group(2)
+        return (tool, arg)
+    return None
+
+def react_agent(question: str, max_steps: int = 5) -> str:
+    """Run a ReAct agent to answer a question."""
+    system_prompt = """You are a helpful assistant that solves
+problems using a reasoning and acting loop.
+
+Available tools:
+- calculator[expression]: Evaluate math expressions
+- search[query]: Search for factual information
+
+Format your responses as:
+Thought: [your reasoning]
+Action: tool_name[argument]"""
+
+    conversation = f"Question: {question}\n\n"
+
+    for step in range(max_steps):
+        response = client.complete(prompt=conversation,
+                                   system=system_prompt)
+        conversation += response + "\n\n"
+
+        # Check for final answer
+        if "Answer:" in response:
+            match = re.search(r"Answer:\s*(.+)", response)
+            if match:
+                return match.group(1).strip()
+
+        # Execute action
+        action = parse_action(response)
+        if action:
+            tool_name, arg = action
+            if tool_name in TOOLS:
+                result = TOOLS[tool_name](arg)
+                conversation += f"Observation: {result}\n\n"
+
+    return "Max steps reached without answer"
 ```
 
 ### Tool Definitions

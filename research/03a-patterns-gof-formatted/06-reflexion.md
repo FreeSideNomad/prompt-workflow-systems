@@ -345,104 +345,239 @@ def simple_evaluator(output: str) -> tuple:
 ### Code Debugging with Reflexion
 
 ```python
-# Simplified for illustration
-# Full implementation: code/examples/06-reflexion/basic_reflexion.py
-
-class CodeDebuggingReflexion:
-    def __init__(self, api_key: str):
-    def debug(self, buggy_code: str, error_message: str, tests: List[str]) -> Dict:
-        max_attempts = 5
-        for attempt in range(1, max_attempts + 1):
-            fixed_code = self._generate_fix(
-            passed, test_output = self._run_tests(fixed_code, tests)
-            if passed:
-                return {
-            if attempt < max_attempts:
-                reflection = self._reflect_on_failure(
-        return {
-    def _generate_fix(
-```python
-{code}
-```
-
-Error: {error}
+#!/usr/bin/env python3
 """
+Basic Reflexion example.
+
+Demonstrates learning from failures through explicit
+reflection and iterative improvement.
+"""
+
+import sys
+import os
+from typing import Callable, Tuple
+from dotenv import load_dotenv
+
+from common import create_client
+
+
+class ReflexionAgent:
+    """Simple Reflexion implementation."""
+
+    def __init__(
+        self,
+        evaluator: Callable[[str], Tuple[bool, str]],
+        max_attempts: int = 3,
+    ):
+        """
+        Initialize Reflexion agent.
+
+        Args:
+            evaluator: Function(output) -> (success, feedback)
+            max_attempts: Maximum retry attempts
+        """
+        self.evaluator = evaluator
+        self.max_attempts = max_attempts
+        self.client = create_client()
+        self.reflections = []
+
+    def solve(self, task: str) -> dict:
+        """
+        Solve task using Reflexion.
+
+        Args:
+            task: The task to complete
+
+        Returns:
+            dict with success, output, attempts
+        """
+        print(f"Starting Reflexion (max {self.max_attempts} attempts)")
+        print("=" * 70)
+
+        attempts = []
+
+        for attempt_num in range(1, self.max_attempts + 1):
+            print(f"\n--- Attempt {attempt_num} ---")
+
+            # Execute attempt
+            output = self._execute_attempt(task, attempt_num)
+
+            # Evaluate
+            success, feedback = self.evaluator(output)
+
+            attempts.append({
+                "output": output,
+                "success": success,
+                "feedback": feedback,
+            })
+
+            status = "✓ Success" if success else "✗ Failure"
+            print(f"\nEvaluation: {status}")
+            print(f"Feedback: {feedback}")
+
+            if success:
+                return {
+                    "success": True,
+                    "output": output,
+                    "attempts": attempt_num,
+                    "reflections": self.reflections,
+                }
+
+            # Reflect on failure
+            if attempt_num < self.max_attempts:
+                print("\n--- Reflecting on Failure ---")
+                reflection = self._reflect(task, output, feedback)
+                self.reflections.append(reflection)
+                print(f"Reflection: {reflection}")
+
+        # Max attempts reached
+        return {
+            "success": False,
+            "output": attempts[-1]["output"],
+            "attempts": self.max_attempts,
+            "reflections": self.reflections,
+        }
+
+    def _execute_attempt(self, task: str, attempt_num: int) -> str:
+        """Execute one task attempt."""
+        # Build prompt with past reflections
+        prompt_parts = [f"Task: {task}\n"]
 
         if self.reflections:
-            prompt += "\n\nPast reflections from failed attempts:\n"
+            prompt_parts.append("Previous attempts and reflections:\n")
             for i, refl in enumerate(self.reflections, 1):
-                prompt += f"{i}. {refl}\n"
-            prompt += f"\nAttempt {attempt_num}: Apply these insights to create a better fix."
+                prompt_parts.append(f"\nAttempt {i} Reflection: {refl}\n")
 
-        prompt += "\n\nProvide only the fixed code:"
+            prompt_parts.append(
+                f"Now make attempt {attempt_num}, applying these insights."
+            )
+        else:
+            prompt_parts.append("This is your first attempt.")
 
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=1024,
-            messages=[{"role": "user", "content": prompt}]
+        prompt_parts.append(
+            "\nSolve the task step by step. "
+            "End with 'ANSWER: [your answer]'"
         )
 
-        # Extract code from response
-        output = response.content[0].text
-        if "```python" in output:
-            code_block = output.split("```python")[1].split("```")[0]
-            return code_block.strip()
-        return output.strip()
+        prompt = "\n".join(prompt_parts)
 
-    def _run_tests(self, code: str, tests: List[str]) -> tuple:
-        """Run tests on code (simulated)."""
-        # In production, actually execute tests
-        # For demo, simulate
-        import random
-        passed = random.random() > 0.7  # 30% pass rate for demo
-        feedback = "Tests passed" if passed else "Test failed: assertion error in test_case_1"
-        return passed, feedback
-
-    def _reflect_on_failure(
-        self,
-        original_code: str,
-        attempted_fix: str,
-        test_output: str,
-        attempt_num: int
-    ) -> str:
-        """Reflect on why fix failed."""
-        prompt = f"""Analyze why this code fix failed:
-
-Original buggy code:
-{original_code}
-
-Attempted fix (attempt {attempt_num}):
-{attempted_fix}
-
-Test output: {test_output}
-
-Provide brief analysis of what went wrong and what to try differently."""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=512,
-            messages=[{"role": "user", "content": prompt}]
+        response = self.client.complete(
+            prompt=prompt, temperature=0.3, max_tokens=1024
         )
 
-        return response.content[0].text.strip()
+        return response
 
+    def _reflect(self, task: str, output: str, feedback: str) -> str:
+        """Generate reflection on failure."""
+        prompt = f"""Task: {task}
 
-# Usage
-debugger = CodeDebuggingReflexion(api_key="your-key")
+Your attempt failed with this output:
+{output}
 
-buggy_code = """
-def calculate_average(numbers):
-    total = 0
-    for num in numbers:
-        total += num
-    return total / len(numbers)
+Evaluator Feedback: {feedback}
+
+Analyze this failure:
+1. What went wrong?
+2. Why did this approach fail?
+3. What strategy should be tried next?
+
+Provide a brief reflection (2-3 sentences):
 """
 
-error = "ZeroDivisionError: division by zero"
-tests = ["assert calculate_average([]) returns None"]
+        response = self.client.complete(
+            prompt=prompt, temperature=0.5, max_tokens=512
+        )
 
-result = debugger.debug(buggy_code, error, tests)
-print(f"{'Success!' if result['success'] else 'Failed'}")
+        return response.strip()
+
+
+def simple_evaluator(output: str) -> Tuple[bool, str]:
+    """
+    Simple evaluator for demonstration.
+
+    Checks if output contains a riddle answer.
+    """
+    # Looking for "echo" as answer to riddle
+    if "echo" in output.lower():
+        return True, "Correct answer found!"
+    else:
+        return False, "Answer incorrect or missing. Hint: Think about sound."
+
+
+def main():
+    """Run Reflexion example."""
+
+    task = """Solve this riddle: I speak without a mouth
+and hear without ears. I have no body, but come alive
+with wind. What am I?"""
+
+    print("=" * 70)
+    print("REFLEXION EXAMPLE")
+    print("=" * 70)
+    print(f"\nTask: {task}\n")
+
+    agent = ReflexionAgent(evaluator=simple_evaluator, max_attempts=3)
+
+    result = agent.solve(task)
+
+    print("\n" + "=" * 70)
+    print("FINAL RESULT")
+    print("=" * 70)
+    print(f"Success: {result['success']}")
+    print(f"Attempts: {result['attempts']}")
+
+    print("\n" + "=" * 70)
+    print("LEARNING PROGRESSION")
+    print("=" * 70)
+
+    if result["reflections"]:
+        print("\nReflections accumulated:")
+        for i, refl in enumerate(result["reflections"], 1):
+            print(f"\n{i}. {refl}")
+    else:
+        print("\nNo reflections needed - solved on first attempt!")
+
+    print("\n" + "=" * 70)
+    print("FINAL OUTPUT")
+    print("=" * 70)
+    print(result["output"])
+
+
+if __name__ == "__main__":
+    main()
+```
+
+**Expected Output:**
+```
+======================================================================
+REFLEXION EXAMPLE
+======================================================================
+
+Task: Solve this riddle: I speak without a mouth
+and hear without ears. I have no body, but come alive
+with wind. What am I?
+
+Starting Reflexion (max 3 attempts)
+======================================================================
+
+--- Attempt 1 ---
+
+Evaluation: ✗ Failure
+Feedback: Answer incorrect or missing. Hint: Think about sound.
+
+--- Reflecting on Failure ---
+Reflection: My first attempt missed the key clue about sound and wind...
+
+--- Attempt 2 ---
+
+Evaluation: ✓ Success
+Feedback: Correct answer found!
+
+======================================================================
+FINAL RESULT
+======================================================================
+Success: True
+Attempts: 2
 ```
 
 ---

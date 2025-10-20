@@ -21,30 +21,91 @@ Let's start with the simplest possible task: **summarize a research paper**.
 
 ```python
 import anthropic
+import os
+from typing import Optional
 
-client = anthropic.Anthropic(api_key="your-key")
 
-def summarize_paper(paper_text: str) -> str:
-    """Summarize a research paper in one LLM call."""
+def summarize_paper(paper_text: str,
+                   api_key: Optional[str] = None) -> str:
+    """
+    Summarize a research paper in one LLM call.
 
+    This is the simplest possible approach - one prompt, one response.
+    Works well for short papers but has limitations for complex content.
+
+    Args:
+        paper_text: The full text of the research paper
+        api_key: Anthropic API key (uses env var if not provided)
+
+    Returns:
+        A 2-3 paragraph summary of the paper
+
+    Limitations:
+        - Context window limits for long papers
+        - No control over summary structure
+        - No verification of accuracy
+        - No refinement opportunity
+    """
+    # Initialize Anthropic client
+    if api_key is None:
+        api_key = os.environ.get("ANTHROPIC_API_KEY")
+
+    client = anthropic.Anthropic(api_key=api_key)
+
+    # Construct the prompt
     prompt = f"""Summarize this research paper in 2-3 paragraphs:
 
 {paper_text}
 
 Summary:"""
 
+    # Make the API call
     response = client.messages.create(
         model="claude-sonnet-4-5",
         max_tokens=500,
         messages=[{"role": "user", "content": prompt}]
     )
 
+    # Extract text from response
     return response.content[0].text
 
-# Usage
-paper = open("paper.txt").read()
-summary = summarize_paper(paper)
-print(summary)
+
+def main():
+    """Example usage of single-prompt summarization."""
+
+    # Sample research paper excerpt (abbreviated for example)
+    sample_paper = """
+    Title: Attention Is All You Need
+
+    Abstract: The dominant sequence transduction models are based on
+    complex recurrent or convolutional neural networks. We propose a
+    new simple network architecture, the Transformer, based solely on
+    attention mechanisms, dispensing with recurrence and convolutions
+    entirely...
+
+    [Full paper text would go here]
+    """
+
+    print("="*60)
+    print("SINGLE-PROMPT PAPER SUMMARIZATION")
+    print("="*60)
+
+    # Generate summary
+    summary = summarize_paper(sample_paper)
+
+    print("\nSUMMARY:")
+    print("-"*60)
+    print(summary)
+
+    # This works but gives us no control over:
+    # 1. What aspects are covered
+    # 2. How accurate the summary is
+    # 3. Whether key details are missed
+    # 4. How to improve if quality is low
+
+
+if __name__ == "__main__":
+    main()
 ```
 
 This works for short papers, but has limitations:
@@ -60,29 +121,109 @@ This works for short papers, but has limitations:
 We can improve reliability by adding structure to the prompt:
 
 ```python
-def summarize_paper_structured(paper_text: str) -> str:
-    """Summarize with explicit structure."""
+import anthropic
+import os
+from typing import Dict, Optional
 
+
+def summarize_paper_structured(paper_text: str,
+                               api_key: Optional[str] = None) -> str:
+    """
+    Summarize with explicit structure and requirements.
+
+    By specifying exactly what we want, we get more consistent
+    and comprehensive summaries. This is a key principle in
+    prompt engineering: be explicit about structure.
+
+    Args:
+        paper_text: The full text of the research paper
+        api_key: Anthropic API key (uses env var if not provided)
+
+    Returns:
+        A structured summary covering key aspects
+
+    Improvements over naive version:
+        - Explicit structure ensures coverage
+        - Lower temperature for consistency
+        - Clear section requirements
+    """
+    # Initialize client
+    if api_key is None:
+        api_key = os.environ.get("ANTHROPIC_API_KEY")
+
+    client = anthropic.Anthropic(api_key=api_key)
+
+    # Structured prompt with explicit requirements
     prompt = f"""Summarize this research paper using the following structure:
 
 1. **Main contribution** (1 sentence)
+   - What is the key innovation or finding?
+
 2. **Methodology** (2-3 sentences)
+   - What approach did the authors take?
+   - What data or experiments were used?
+
 3. **Key findings** (2-3 sentences)
+   - What were the main results?
+   - How do they compare to prior work?
+
 4. **Limitations** (1-2 sentences)
+   - What are the acknowledged weaknesses?
+   - What future work is needed?
 
 Paper:
 {paper_text}
 
 Structured summary:"""
 
+    # Make API call with lower temperature for focused output
     response = client.messages.create(
         model="claude-sonnet-4-5",
         max_tokens=500,
-        temperature=0.3,  # Lower temperature for more focused output
+        temperature=0.3,  # Lower temperature = more deterministic
         messages=[{"role": "user", "content": prompt}]
     )
 
     return response.content[0].text
+
+
+def main():
+    """Example demonstrating structured summarization."""
+
+    sample_paper = """
+    Title: Attention Is All You Need
+
+    Abstract: The dominant sequence transduction models are based on
+    complex recurrent or convolutional neural networks. We propose a
+    new simple network architecture, the Transformer, based solely on
+    attention mechanisms...
+
+    Introduction: Recurrent neural networks have been the standard
+    approach for sequence modeling. However, they have limitations in
+    parallelization...
+
+    [Full paper content]
+    """
+
+    print("="*60)
+    print("STRUCTURED PAPER SUMMARIZATION")
+    print("="*60)
+
+    summary = summarize_paper_structured(sample_paper)
+
+    print("\nSTRUCTURED SUMMARY:")
+    print("-"*60)
+    print(summary)
+
+    # Benefits of structured approach:
+    # ✓ Ensures all important aspects covered
+    # ✓ More consistent output format
+    # ✓ Easier to parse programmatically
+    # ✓ Better user experience (predictable structure)
+
+
+if __name__ == "__main__":
+    main()
 ```
 
 **Key improvements:**
@@ -111,13 +252,126 @@ Many tasks benefit from **iteration**—generating output, evaluating it, and re
 ### The Basic Loop
 
 ```python
-# Simplified for illustration
-# See full examples in code/examples/
+import anthropic
+import os
+from typing import Optional
 
-def summarize_with_refinement(paper_text: str, iterations: int = 2) -> str:
-    """Summarize, then refine based on self-critique."""
-What's missing or unclear? Be specific."""
-Improved summary:"""
+
+def summarize_with_refinement(paper_text: str,
+                              iterations: int = 2,
+                              api_key: Optional[str] = None) -> str:
+    """
+    Summarize, then refine based on self-critique.
+
+    This introduces iteration: we generate an initial summary,
+    then ask the model to critique and improve it multiple times.
+
+    Args:
+        paper_text: The research paper to summarize
+        iterations: Number of refinement iterations
+        api_key: Anthropic API key
+
+    Returns:
+        The refined summary after multiple improvement cycles
+    """
+    if api_key is None:
+        api_key = os.environ.get("ANTHROPIC_API_KEY")
+
+    client = anthropic.Anthropic(api_key=api_key)
+
+    # Step 1: Generate initial summary
+    initial_prompt = f"""Summarize this research paper in 2-3 paragraphs:
+
+{paper_text}
+
+Focus on main contributions, methodology, and key findings."""
+
+    response = client.messages.create(
+        model="claude-sonnet-4-5",
+        max_tokens=500,
+        temperature=0.3,
+        messages=[{"role": "user", "content": initial_prompt}]
+    )
+
+    summary = response.content[0].text
+    print(f"Initial summary generated ({len(summary)} chars)")
+
+    # Step 2: Iterative refinement loop
+    for i in range(iterations):
+        print(f"\nRefinement iteration {i+1}/{iterations}")
+
+        # Critique current summary
+        critique_prompt = f"""Review this summary of a research paper:
+
+{summary}
+
+What's missing or unclear? Be specific about:
+1. Technical accuracy
+2. Completeness of key points
+3. Clarity of explanation"""
+
+        critique_response = client.messages.create(
+            model="claude-sonnet-4-5",
+            max_tokens=300,
+            temperature=0.3,
+            messages=[{"role": "user", "content": critique_prompt}]
+        )
+
+        critique = critique_response.content[0].text
+        print(f"Critique: {critique[:100]}...")
+
+        # Refine based on critique
+        refine_prompt = f"""Improve this summary based on the critique:
+
+Original summary:
+{summary}
+
+Critique:
+{critique}
+
+Provide an improved summary addressing these issues:"""
+
+        refine_response = client.messages.create(
+            model="claude-sonnet-4-5",
+            max_tokens=500,
+            temperature=0.3,
+            messages=[{"role": "user", "content": refine_prompt}]
+        )
+
+        summary = refine_response.content[0].text
+        print(f"Refined summary generated ({len(summary)} chars)")
+
+    return summary
+
+
+def main():
+    """Demonstrate iterative refinement."""
+    sample_paper = """
+    Title: Attention Is All You Need
+
+    Abstract: The dominant sequence transduction models are based on
+    complex recurrent or convolutional neural networks...
+
+    [Full paper text]
+    """
+
+    print("="*60)
+    print("ITERATIVE REFINEMENT EXAMPLE")
+    print("="*60)
+
+    final_summary = summarize_with_refinement(
+        paper_text=sample_paper,
+        iterations=2
+    )
+
+    print("\n" + "="*60)
+    print("FINAL SUMMARY")
+    print("="*60)
+    print(final_summary)
+
+
+if __name__ == "__main__":
+    main()
 ```
 
 **This introduces several key concepts:**
@@ -132,14 +386,184 @@ Improved summary:"""
 Fixed iterations are crude. Better: **stop when quality is sufficient**.
 
 ```python
-# Simplified for illustration
-# See full examples in code/examples/
+import anthropic
+import os
+import re
+from typing import Optional, Tuple
 
-def summarize_until_good(paper_text: str, max_iterations: int = 5) -> str:
-    """Refine until summary meets quality criteria."""
-Score (just the number):"""
-Specific improvements needed:"""
-Improved summary:"""
+
+def evaluate_summary_quality(summary: str, paper_text: str,
+                             client: anthropic.Anthropic) -> Tuple[int, str]:
+    """
+    Evaluate summary quality and return score with critique.
+
+    Args:
+        summary: The summary to evaluate
+        paper_text: Original paper (for reference)
+        client: Anthropic client
+
+    Returns:
+        Tuple of (score 1-10, specific critique)
+    """
+    eval_prompt = f"""Evaluate this research paper summary on a scale of 1-10:
+
+Summary:
+{summary}
+
+Consider:
+1. Accuracy (covers main points correctly)
+2. Completeness (no critical omissions)
+3. Clarity (easy to understand)
+4. Conciseness (no unnecessary verbosity)
+
+Respond in this format:
+Score: [number 1-10]
+Critique: [specific issues or improvements needed]"""
+
+    response = client.messages.create(
+        model="claude-sonnet-4-5",
+        max_tokens=300,
+        temperature=0.0,  # Deterministic for evaluation
+        messages=[{"role": "user", "content": eval_prompt}]
+    )
+
+    eval_text = response.content[0].text
+
+    # Extract score from response
+    score_match = re.search(r'Score:\s*(\d+)', eval_text)
+    score = int(score_match.group(1)) if score_match else 5
+
+    # Extract critique
+    critique_match = re.search(r'Critique:\s*(.+)', eval_text, re.DOTALL)
+    critique = critique_match.group(1).strip() if critique_match else eval_text
+
+    return score, critique
+
+
+def summarize_until_good(paper_text: str,
+                        max_iterations: int = 5,
+                        target_score: int = 8,
+                        api_key: Optional[str] = None) -> dict:
+    """
+    Refine until summary meets quality criteria.
+
+    This implements adaptive termination: we stop when the summary
+    is good enough (score >= target) OR we hit max iterations.
+
+    Args:
+        paper_text: The research paper to summarize
+        max_iterations: Maximum refinement attempts
+        target_score: Quality score threshold (1-10)
+        api_key: Anthropic API key
+
+    Returns:
+        Dict with final summary, score, and iteration count
+    """
+    if api_key is None:
+        api_key = os.environ.get("ANTHROPIC_API_KEY")
+
+    client = anthropic.Anthropic(api_key=api_key)
+
+    # Generate initial summary
+    initial_prompt = f"""Summarize this research paper in 2-3 paragraphs:
+
+{paper_text}"""
+
+    response = client.messages.create(
+        model="claude-sonnet-4-5",
+        max_tokens=500,
+        temperature=0.3,
+        messages=[{"role": "user", "content": initial_prompt}]
+    )
+
+    summary = response.content[0].text
+    print(f"\nInitial summary generated")
+
+    # Iterative refinement with quality-based termination
+    for iteration in range(max_iterations):
+        # Evaluate current quality
+        score, critique = evaluate_summary_quality(
+            summary, paper_text, client
+        )
+
+        print(f"\nIteration {iteration + 1}:")
+        print(f"  Score: {score}/10")
+        print(f"  Critique: {critique[:80]}...")
+
+        # Check termination condition
+        if score >= target_score:
+            print(f"\n✓ Target score reached ({score}/10)!")
+            return {
+                'summary': summary,
+                'score': score,
+                'iterations': iteration + 1,
+                'converged': True
+            }
+
+        # Refine based on critique
+        refine_prompt = f"""Improve this summary based on feedback:
+
+Current summary:
+{summary}
+
+Feedback (Score: {score}/10):
+{critique}
+
+Provide an improved version addressing these issues:"""
+
+        refine_response = client.messages.create(
+            model="claude-sonnet-4-5",
+            max_tokens=500,
+            temperature=0.3,
+            messages=[{"role": "user", "content": refine_prompt}]
+        )
+
+        summary = refine_response.content[0].text
+
+    # Max iterations reached without meeting target
+    final_score, _ = evaluate_summary_quality(
+        summary, paper_text, client
+    )
+
+    print(f"\nMax iterations reached. Final score: {final_score}/10")
+
+    return {
+        'summary': summary,
+        'score': final_score,
+        'iterations': max_iterations,
+        'converged': False
+    }
+
+
+def main():
+    """Demonstrate quality-based termination."""
+    sample_paper = """
+    Title: Attention Is All You Need
+
+    Abstract: The dominant sequence transduction models...
+    [Full paper text]
+    """
+
+    print("="*60)
+    print("QUALITY-BASED REFINEMENT")
+    print("="*60)
+
+    result = summarize_until_good(
+        paper_text=sample_paper,
+        max_iterations=5,
+        target_score=8
+    )
+
+    print("\n" + "="*60)
+    print(f"FINAL RESULT (Score: {result['score']}/10)")
+    print("="*60)
+    print(result['summary'])
+    print(f"\nConverged: {result['converged']}")
+    print(f"Iterations: {result['iterations']}")
+
+
+if __name__ == "__main__":
+    main()
 ```
 
 **Now we have a state machine:**
@@ -162,13 +586,181 @@ Improved summary:"""
 For complex workflows, explicit state management helps:
 
 ```python
-# Simplified for illustration
-# See full examples in code/examples/
+import anthropic
+import os
+from typing import TypedDict, List, Optional
+from datetime import datetime
 
-from typing import TypedDict, List
+
 class SummaryState(TypedDict):
-def summarize_with_state(paper_text: str) -> SummaryState:
-    """Summarize with explicit state tracking."""
+    """Explicit state for summary refinement workflow."""
+    paper_text: str
+    current_summary: str
+    iteration: int
+    scores: List[int]
+    critiques: List[str]
+    converged: bool
+    final_score: int
+    start_time: str
+    end_time: Optional[str]
+
+
+def summarize_with_state(paper_text: str,
+                        max_iterations: int = 5,
+                        target_score: int = 8,
+                        api_key: Optional[str] = None) -> SummaryState:
+    """
+    Summarize with explicit state tracking.
+
+    This version maintains a complete state object that captures
+    the entire workflow execution history. Useful for debugging,
+    testing, and observability.
+
+    Args:
+        paper_text: The research paper to summarize
+        max_iterations: Maximum refinement iterations
+        target_score: Quality threshold
+        api_key: Anthropic API key
+
+    Returns:
+        Complete state object with execution history
+    """
+    if api_key is None:
+        api_key = os.environ.get("ANTHROPIC_API_KEY")
+
+    client = anthropic.Anthropic(api_key=api_key)
+
+    # Initialize state
+    state: SummaryState = {
+        'paper_text': paper_text,
+        'current_summary': '',
+        'iteration': 0,
+        'scores': [],
+        'critiques': [],
+        'converged': False,
+        'final_score': 0,
+        'start_time': datetime.now().isoformat(),
+        'end_time': None
+    }
+
+    # Generate initial summary
+    initial_prompt = f"""Summarize this research paper:
+
+{paper_text}"""
+
+    response = client.messages.create(
+        model="claude-sonnet-4-5",
+        max_tokens=500,
+        temperature=0.3,
+        messages=[{"role": "user", "content": initial_prompt}]
+    )
+
+    state['current_summary'] = response.content[0].text
+    print(f"Initial summary: {len(state['current_summary'])} chars")
+
+    # Refinement loop with state tracking
+    for i in range(max_iterations):
+        state['iteration'] = i + 1
+
+        # Evaluate quality
+        eval_prompt = f"""Rate this summary 1-10:
+
+{state['current_summary']}
+
+Format: Score: [number]
+Critique: [feedback]"""
+
+        eval_response = client.messages.create(
+            model="claude-sonnet-4-5",
+            max_tokens=300,
+            temperature=0.0,
+            messages=[{"role": "user", "content": eval_prompt}]
+        )
+
+        eval_text = eval_response.content[0].text
+
+        # Parse score and critique
+        import re
+        score_match = re.search(r'Score:\s*(\d+)', eval_text)
+        score = int(score_match.group(1)) if score_match else 5
+
+        critique_match = re.search(r'Critique:\s*(.+)', eval_text,
+                                  re.DOTALL)
+        critique = (critique_match.group(1).strip()
+                   if critique_match else eval_text)
+
+        # Update state
+        state['scores'].append(score)
+        state['critiques'].append(critique)
+
+        print(f"\nIteration {i+1}: Score = {score}/10")
+
+        # Check termination
+        if score >= target_score:
+            state['converged'] = True
+            state['final_score'] = score
+            break
+
+        # Refine based on critique
+        refine_prompt = f"""Improve this summary:
+
+{state['current_summary']}
+
+Issues: {critique}
+
+Improved version:"""
+
+        refine_response = client.messages.create(
+            model="claude-sonnet-4-5",
+            max_tokens=500,
+            temperature=0.3,
+            messages=[{"role": "user", "content": refine_prompt}]
+        )
+
+        state['current_summary'] = refine_response.content[0].text
+
+    # Finalize state
+    if not state['converged']:
+        state['final_score'] = state['scores'][-1] if state['scores'] else 0
+
+    state['end_time'] = datetime.now().isoformat()
+
+    return state
+
+
+def print_state_summary(state: SummaryState):
+    """Pretty print state for debugging."""
+    print("\n" + "="*60)
+    print("WORKFLOW STATE SUMMARY")
+    print("="*60)
+    print(f"Iterations: {state['iteration']}")
+    print(f"Converged: {state['converged']}")
+    print(f"Final Score: {state['final_score']}/10")
+    print(f"Score Progression: {' → '.join(map(str, state['scores']))}")
+    print(f"Duration: {state['start_time']} to {state['end_time']}")
+    print("\nFinal Summary:")
+    print("-"*60)
+    print(state['current_summary'])
+
+
+def main():
+    """Demonstrate explicit state tracking."""
+    sample_paper = """
+    Title: Attention Is All You Need
+    [Full paper text...]
+    """
+
+    state = summarize_with_state(
+        paper_text=sample_paper,
+        max_iterations=3,
+        target_score=8
+    )
+
+    print_state_summary(state)
+
+
+if __name__ == "__main__":
+    main()
 ```
 
 **Benefits of explicit state:**
@@ -195,44 +787,357 @@ Now let's build a true multi-agent system using the **Planner-Executor-Critic (P
 ### The Solution: Three Specialized Agents
 
 ```python
-# Simplified for illustration
-# See full examples in code/examples/
+import anthropic
+import os
+from typing import Dict, Any
+
 
 class PlannerAgent:
-    """Creates structured plans for complex tasks."""
-    def __init__(self, client):
+    """
+    Creates structured plans for complex tasks.
+
+    The Planner specializes in strategic thinking and decomposition.
+    It breaks down high-level goals into actionable steps.
+    """
+
+    def __init__(self, client: anthropic.Anthropic):
+        self.client = client
+
     def plan(self, goal: str) -> str:
-        prompt = f"""You are a strategic planner. Create a detailed plan for this goal:
+        """
+        Create a detailed plan to achieve the goal.
+
+        Args:
+            goal: High-level objective to achieve
+
+        Returns:
+            Step-by-step plan as a string
+        """
+        system_prompt = """You are an expert strategic planner.
+Given a goal, create a clear, actionable plan with numbered steps.
+Be specific about what needs to be done at each stage."""
+
+        prompt = f"""Create a detailed plan for this goal:
+
+{goal}
+
+Provide:
+1. Overview (1 sentence)
+2. Key steps (numbered list, 4-6 steps)
+3. Success criteria (how to know when done)
+
+Plan:"""
+
         response = self.client.messages.create(
             model="claude-sonnet-4-5",
             max_tokens=1000,
+            temperature=0.3,  # Lower temp for focused planning
+            system=system_prompt,
             messages=[{"role": "user", "content": prompt}]
+        )
+
         return response.content[0].text
+
+
 class ExecutorAgent:
-    # ... additional implementation ...
+    """
+    Executes plans and generates content.
+
+    The Executor specializes in implementation and production.
+    It takes plans and produces concrete outputs.
+    """
+
+    def __init__(self, client: anthropic.Anthropic):
+        self.client = client
+
+    def execute(self, plan: str, context: str = "") -> str:
+        """
+        Execute a plan to produce output.
+
+        Args:
+            plan: The plan to follow
+            context: Additional context or previous feedback
+
+        Returns:
+            Generated output
+        """
+        system_prompt = """You are an expert executor.
+Follow plans carefully and produce high-quality outputs.
+Be thorough and detail-oriented."""
+
+        prompt = f"""Execute this plan:
+
+{plan}
+
+{f'Additional context: {context}' if context else ''}
+
+Produce the complete output as specified in the plan:"""
+
+        response = self.client.messages.create(
+            model="claude-sonnet-4-5",
+            max_tokens=2048,
+            temperature=0.5,  # Higher temp for creative content
+            system=system_prompt,
+            messages=[{"role": "user", "content": prompt}]
+        )
+
+        return response.content[0].text
+
+
+class CriticAgent:
+    """
+    Evaluates outputs and provides constructive feedback.
+
+    The Critic specializes in quality assessment and improvement
+    suggestions. It identifies weaknesses and rates outputs.
+    """
+
+    def __init__(self, client: anthropic.Anthropic):
+        self.client = client
+
+    def critique(self, plan: str, output: str) -> Dict[str, Any]:
+        """
+        Evaluate output against plan and provide feedback.
+
+        Args:
+            plan: The original plan
+            output: The execution result to evaluate
+
+        Returns:
+            Dict with score, strengths, weaknesses, suggestions
+        """
+        system_prompt = """You are an expert critic.
+Evaluate outputs objectively and provide constructive feedback.
+Be specific about both strengths and areas for improvement."""
+
+        prompt = f"""Evaluate this output against the plan:
+
+Plan:
+{plan}
+
+Output:
+{output}
+
+Provide evaluation in this format:
+Score: [1-10]
+Strengths: [bullet points]
+Weaknesses: [bullet points]
+Suggestions: [specific improvements]"""
+
+        response = self.client.messages.create(
+            model="claude-sonnet-4-5",
+            max_tokens=1024,
+            temperature=0.0,  # Deterministic for evaluation
+            system=system_prompt,
+            messages=[{"role": "user", "content": prompt}]
+        )
+
+        critique_text = response.content[0].text
+
+        # Parse critique (simplified parsing)
+        import re
+        score_match = re.search(r'Score:\s*(\d+)', critique_text)
+        score = int(score_match.group(1)) if score_match else 5
+
+        return {
+            'score': score,
+            'raw_critique': critique_text
+        }
+
+
+# Example usage of individual agents
+if __name__ == "__main__":
+    client = anthropic.Anthropic(
+        api_key=os.environ.get("ANTHROPIC_API_KEY")
+    )
+
+    # Create agents
+    planner = PlannerAgent(client)
+    executor = ExecutorAgent(client)
+    critic = CriticAgent(client)
+
+    # Use agents independently
+    goal = "Create a technical blog post about prompt patterns"
+
+    plan = planner.plan(goal)
+    print("PLAN:")
+    print(plan)
+
+    output = executor.execute(plan)
+    print("\nOUTPUT:")
+    print(output[:200] + "...")
+
+    critique = critic.critique(plan, output)
+    print(f"\nCRITIQUE: Score = {critique['score']}/10")
 ```
 
 ### Orchestrating the Agents
 
 ```python
-# Simplified for illustration
-# See full examples in code/examples/
+import anthropic
+import os
+from typing import Dict, Any, Optional
+
 
 class PECOrchestrator:
-    """Orchestrates Planner-Executor-Critic workflow."""
-    def __init__(self, api_key: str):
-    def create_report(self, topic: str) -> str:
-        plan = self.planner.plan(f"Create a research report on: {topic}")
-        draft = self.executor.execute(plan, "Write the full report based on this plan")
-        for i in range(3):
+    """
+    Orchestrates the Planner-Executor-Critic workflow.
+
+    The orchestrator coordinates the three agents, manages state,
+    and implements the control flow (sequential execution, loops,
+    termination conditions).
+    """
+
+    def __init__(self, api_key: Optional[str] = None):
+        """
+        Initialize orchestrator with all three agents.
+
+        Args:
+            api_key: Anthropic API key (uses env var if not provided)
+        """
+        if api_key is None:
+            api_key = os.environ.get("ANTHROPIC_API_KEY")
+
+        client = anthropic.Anthropic(api_key=api_key)
+
+        # Initialize specialized agents
+        self.planner = PlannerAgent(client)
+        self.executor = ExecutorAgent(client)
+        self.critic = CriticAgent(client)
+
+    def create_report(self,
+                     topic: str,
+                     max_iterations: int = 3,
+                     target_score: int = 8) -> Dict[str, Any]:
+        """
+        Create a research report using PEC workflow.
+
+        Workflow:
+        1. Planner creates structured plan
+        2. Executor generates initial draft
+        3. Loop:
+           - Critic evaluates draft
+           - If score >= target, done
+           - Else, Executor refines based on critique
+        4. Return final draft with metadata
+
+        Args:
+            topic: The research topic
+            max_iterations: Max refinement iterations
+            target_score: Quality threshold to stop
+
+        Returns:
+            Dict with report, plan, score, iterations
+        """
+        print("="*60)
+        print(f"PEC WORKFLOW: {topic}")
+        print("="*60)
+
+        # Phase 1: Planning
+        print("\n[1/3] PLANNING...")
+        goal = f"Create a comprehensive research report on: {topic}"
+        plan = self.planner.plan(goal)
+        print(f"Plan created ({len(plan)} chars)")
+        print(f"\nPlan preview:\n{plan[:200]}...\n")
+
+        # Phase 2: Initial Execution
+        print("[2/3] EXECUTING PLAN...")
+        draft = self.executor.execute(
+            plan=plan,
+            context="This is the initial draft."
+        )
+        print(f"Draft created ({len(draft)} chars)")
+
+        # Phase 3: Critique-Refine Loop
+        print("\n[3/3] CRITIQUE & REFINEMENT LOOP...")
+
+        for iteration in range(max_iterations):
+            print(f"\n--- Iteration {iteration + 1}/{max_iterations} ---")
+
+            # Evaluate current draft
             critique = self.critic.critique(plan, draft)
-            if critique['score'] >= 8:
+            score = critique['score']
+
+            print(f"Score: {score}/10")
+            print(f"Critique preview:\n{critique['raw_critique'][:150]}...")
+
+            # Check termination condition
+            if score >= target_score:
+                print(f"\n✓ Target score reached ({score}/10)!")
+                return {
+                    'report': draft,
+                    'plan': plan,
+                    'final_score': score,
+                    'iterations': iteration + 1,
+                    'converged': True
+                }
+
+            # Refine based on critique
+            print("\nRefining draft...")
+            context = f"""Previous score: {score}/10
+
+Feedback from critic:
+{critique['raw_critique']}
+
+Please address these issues in the revised version."""
+
             draft = self.executor.execute(
-        return draft
-orchestrator = PECOrchestrator(api_key="your-key")
-report = orchestrator.create_report("Retrieval-Augmented Generation in LLMs")
-print("\n" + "="*50)
-print("="*50)
+                plan=plan,
+                context=context
+            )
+            print(f"Revised draft created ({len(draft)} chars)")
+
+        # Max iterations reached
+        final_critique = self.critic.critique(plan, draft)
+        final_score = final_critique['score']
+
+        print(f"\nMax iterations reached. Final score: {final_score}/10")
+
+        return {
+            'report': draft,
+            'plan': plan,
+            'final_score': final_score,
+            'iterations': max_iterations,
+            'converged': False
+        }
+
+
+def main():
+    """Demonstrate full PEC orchestration."""
+
+    # Initialize orchestrator
+    orchestrator = PECOrchestrator()
+
+    # Create a research report
+    result = orchestrator.create_report(
+        topic="Retrieval-Augmented Generation (RAG) in Large Language Models",
+        max_iterations=3,
+        target_score=8
+    )
+
+    # Display results
+    print("\n" + "="*60)
+    print("FINAL REPORT")
+    print("="*60)
+    print(result['report'])
+
+    print("\n" + "="*60)
+    print("WORKFLOW METADATA")
+    print("="*60)
+    print(f"Final Score: {result['final_score']}/10")
+    print(f"Iterations: {result['iterations']}")
+    print(f"Converged: {result['converged']}")
+
+    # The PEC pattern demonstrates:
+    # ✓ Role specialization (planning, execution, evaluation)
+    # ✓ Clear interfaces between components
+    # ✓ Iterative improvement through feedback
+    # ✓ Separation of concerns
+    # ✓ Reusable agents
+
+
+if __name__ == "__main__":
+    main()
 ```
 
 ### What We've Built

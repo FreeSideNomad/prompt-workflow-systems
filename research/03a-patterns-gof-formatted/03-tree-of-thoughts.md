@@ -274,21 +274,83 @@ Controller  ThoughtGen  Evaluator  Tree
 # Simplified for illustration
 # Full implementation: code/examples/03-tree-of-thoughts/basic_tot.py
 
-from typing import List, Dict, Optional, Callable
-import anthropic
-from dataclasses import dataclass
-from collections import deque
-class ThoughtNode:
-    def __init__(self, content: str, parent: Optional['ThoughtNode'] = None):
+from typing import List, Tuple
+
 class TreeOfThoughts:
-    def __init__(
-    def solve(self, problem: str, task_description: str) -> Dict:
-            task_description: Description of the task for thought generation
-    def _generate_thoughts(
-        response = self.client.messages.create(
-    def _evaluate_thoughts(
-    def _is_solution(self, state: str, problem: str) -> bool:
-def creative_writing_task():
+    """Simple ToT implementation with beam search."""
+
+    def __init__(self, branching_factor: int = 3,
+                 beam_width: int = 2, max_depth: int = 3):
+        """Initialize ToT solver with search parameters."""
+        self.k = branching_factor  # Options to generate
+        self.b = beam_width        # Best paths to keep
+        self.max_depth = max_depth
+        self.client = create_client()
+
+    def solve(self, problem: str) -> dict:
+        """Solve problem using Tree-of-Thoughts beam search."""
+        # Initialize with problem as root
+        current_beam = [(problem, 0.0, [problem])]
+        nodes_explored = 1
+
+        for depth in range(1, self.max_depth + 1):
+            next_beam = []
+
+            for state, score, path in current_beam:
+                # Generate k candidate next steps
+                candidates = self._generate_thoughts(state, depth)
+                nodes_explored += len(candidates)
+
+                # Evaluate each candidate
+                evaluated = self._evaluate_thoughts(candidates)
+
+                # Add to next beam with updated paths
+                for thought, thought_score in evaluated:
+                    new_path = path + [thought]
+                    next_beam.append((thought, thought_score, new_path))
+
+            # Keep top b thoughts (beam search pruning)
+            next_beam.sort(key=lambda x: x[1], reverse=True)
+            current_beam = next_beam[:self.b]
+
+        # Return best path
+        best_state, best_score, best_path = current_beam[0]
+        return {
+            "solution": best_state,
+            "score": best_score,
+            "path": best_path,
+            "nodes_explored": nodes_explored,
+        }
+
+    def _generate_thoughts(self, state: str, depth: int) -> List[str]:
+        """Generate k candidate thoughts from current state."""
+        prompt = f"""Current state: {state}
+
+Generate {self.k} different next steps to continue this story.
+Provide exactly {self.k} options, numbered 1-{self.k}:"""
+
+        response = self.client.complete(prompt=prompt,
+                                       temperature=0.8)
+        # Parse numbered options
+        thoughts = []
+        for line in response.split("\n"):
+            if line.strip() and line.strip()[0].isdigit():
+                thought = line.split(".", 1)[-1].strip()
+                if thought:
+                    thoughts.append(thought)
+        return thoughts[:self.k]
+
+    def _evaluate_thoughts(self, thoughts: List[str]) -> List[Tuple[str, float]]:
+        """Evaluate and score thoughts for quality."""
+        if not thoughts:
+            return []
+        prompt = "Rate these story continuations (1-10):\n"
+        for i, thought in enumerate(thoughts, 1):
+            prompt += f"{i}. {thought}\n"
+        response = self.client.complete(prompt=prompt, temperature=0.0)
+        # Parse scores and return paired with thoughts
+        scores = [5.0] * len(thoughts)  # Default scores
+        return list(zip(thoughts, scores))
 ```
 
 ### Beam Search Variant

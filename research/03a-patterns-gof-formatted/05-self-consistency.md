@@ -287,25 +287,85 @@ User  Orchestrator  Sampler  LLM(CoT)  Extractor  Voter
 # Simplified for illustration
 # Full implementation: code/examples/05-self-consistency/basic_self_consistency.py
 
-from typing import List, Dict, Tuple
+import re
+from typing import List, Tuple
 from collections import Counter
-import anthropic
+
 class SelfConsistency:
-    def __init__(
-        num_samples: int = 5,
-        temperature: float = 0.7,
-        model: str = "claude-sonnet-4-5"
-        self.client = anthropic.Anthropic(api_key=api_key)
+    """Self-Consistency with Chain-of-Thought reasoning."""
+
+    def __init__(self, num_samples: int = 5):
+        """Initialize with number of reasoning paths to generate."""
         self.num_samples = num_samples
-        self.temperature = temperature
-        self.model = model
-    def solve(self, problem: str, cot_prompt: str = None) -> Dict:
-    def _generate_reasoning_path(
+        self.client = create_client()
+
+    def solve(self, problem: str) -> dict:
+        """Solve problem using Self-Consistency voting."""
+        # Generate multiple independent reasoning paths
+        reasoning_paths = []
+        answers = []
+
+        for i in range(self.num_samples):
+            path, answer = self._generate_path(problem)
+            reasoning_paths.append(path)
+            answers.append(answer)
+
+        # Perform majority vote
+        final_answer, confidence, distribution = self._majority_vote(answers)
+
+        return {
+            "answer": final_answer,
+            "confidence": confidence,
+            "distribution": distribution,
+            "reasoning_paths": reasoning_paths,
+            "all_answers": answers,
+        }
+
+    def _generate_path(self, problem: str) -> Tuple[str, str]:
+        """Generate a single Chain-of-Thought reasoning path."""
+        prompt = f"""Solve this problem step-by-step:
+
+{problem}
+
+Let's think through this carefully:"""
+
+        response = self.client.complete(prompt=prompt,
+                                       temperature=0.7)  # Diversity for voting
+        answer = self._extract_answer(response)
+        return response, answer
+
     def _extract_answer(self, reasoning: str) -> str:
+        """Extract final answer from reasoning text."""
+        lines = reasoning.split("\n")
+        for line in reversed(lines):
+            line_lower = line.lower()
+            if any(kw in line_lower for kw in
+                   ["answer:", "therefore", "final answer", "result:"]):
+                for sep in [":", "is", "equals", "="]:
+                    if sep in line:
+                        answer = line.split(sep)[-1]
+                        return self._normalize_answer(answer.strip())
+        # Fallback: last non-empty line
+        for line in reversed(lines):
+            if line.strip():
+                return self._normalize_answer(line.strip())
+        return "No answer found"
+
     def _normalize_answer(self, answer: str) -> str:
-        import re
-    def _majority_vote(
-def math_word_problem_example():
+        """Normalize answer for fair comparison."""
+        answer = answer.strip(" .?,!;")
+        # Extract numeric answers
+        numbers = re.findall(r"-?\d+\.?\d*", answer)
+        if numbers:
+            return numbers[0]
+        return answer.lower()
+
+    def _majority_vote(self, answers: List[str]) -> Tuple[str, float, dict]:
+        """Perform majority voting on answers."""
+        counter = Counter(answers)
+        majority_answer, count = counter.most_common(1)[0]
+        confidence = count / len(answers)
+        return majority_answer, confidence, dict(counter)
 ```
 
 ### Parallel Execution Version

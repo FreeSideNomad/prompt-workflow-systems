@@ -720,25 +720,260 @@ class CircuitBreaker:
 ### LangGraph HITL Pattern
 
 ```python
-# Simplified for illustration
-# See full examples in code/examples/
-
-from langgraph.graph import StateGraph
+"""
+LangGraph Human-in-the-Loop Pattern
+Demonstrates workflow interruption for human approval before executing high-stakes actions.
+"""
+import anthropic
+from typing import TypedDict, Literal
+from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.sqlite import SqliteSaver
-class State(TypedDict):
-def agent_node(state: State):
-    output = llm("Generate report")
-    # Check if approval needed (e.g., high-stakes)
+
+
+class WorkflowState(TypedDict):
+    """State managed throughout the workflow execution."""
+    task: str
+    output: str
+    human_approval_needed: bool
+    approved: bool
+    feedback: str
+    iteration: int
+
+
+def is_high_stakes(output: str) -> bool:
+    """
+    Determine if output requires human approval.
+
+    Args:
+        output: Generated content to evaluate
+
+    Returns:
+        True if output requires human review
+    """
+    # Check for high-stakes indicators
+    high_stakes_keywords = [
+        "financial", "transaction", "payment", "medical",
+        "legal", "delete", "terminate", "irreversible"
+    ]
+
+    output_lower = output.lower()
+    for keyword in high_stakes_keywords:
+        if keyword in output_lower:
+            return True
+
+    # Additional checks: length, confidence scores, etc.
+    if len(output) > 5000:  # Very long outputs
+        return True
+
+    return False
+
+
+def agent_node(state: WorkflowState) -> WorkflowState:
+    """
+    Primary agent node that generates output.
+
+    Args:
+        state: Current workflow state
+
+    Returns:
+        Updated state with generated output
+    """
+    client = anthropic.Anthropic()
+
+    # Generate output based on task
+    response = client.messages.create(
+        model="claude-sonnet-4-5",
+        max_tokens=2000,
+        messages=[{
+            "role": "user",
+            "content": f"Task: {state['task']}\n\nGenerate a detailed response."
+        }]
+    )
+
+    output = response.content[0].text
+
+    # Update state with output
+    state["output"] = output
+    state["iteration"] = state.get("iteration", 0) + 1
+
+    # Check if approval needed
     if is_high_stakes(output):
         state["human_approval_needed"] = True
+        print(f"⚠️  High-stakes output detected. Requesting human approval...")
+    else:
+        state["human_approval_needed"] = False
+        state["approved"] = True  # Auto-approve low-stakes outputs
+
     return state
-def human_approval_node(state: State):
-    # This node waits for human input
-    # In production, send notification and wait for response
-    state["approved"] = get_human_approval()  # Blocks until human responds
+
+
+def human_approval_node(state: WorkflowState) -> WorkflowState:
+    """
+    Node that pauses workflow for human approval.
+
+    This node blocks execution and waits for human input.
+    In production, this would:
+    1. Send notification (email, Slack, dashboard alert)
+    2. Store state in checkpoint
+    3. Resume when human provides approval/feedback
+
+    Args:
+        state: Current workflow state
+
+    Returns:
+        Updated state with approval decision
+    """
+    print("\n" + "="*60)
+    print("HUMAN APPROVAL REQUIRED")
+    print("="*60)
+    print(f"\nTask: {state['task']}")
+    print(f"\nGenerated Output:\n{state['output'][:500]}...")
+    print("\n" + "-"*60)
+
+    # In production, this would integrate with:
+    # - Slack API for notifications
+    # - Web dashboard for review interface
+    # - Email alerts with approval links
+
+    # Simulated human approval (in production, this blocks until response)
+    approval_response = get_human_approval(state["output"])
+
+    state["approved"] = approval_response["approved"]
+    state["feedback"] = approval_response.get("feedback", "")
+
+    if state["approved"]:
+        print("✅ Output APPROVED by human reviewer")
+    else:
+        print("❌ Output REJECTED. Feedback:", state["feedback"])
+
     return state
-def should_get_approval(state: State):
-    # ... additional implementation ...
+
+
+def get_human_approval(output: str) -> dict:
+    """
+    Simulate human approval process.
+
+    In production, this would:
+    - Send notification to reviewer
+    - Wait for async response (minutes/hours)
+    - Retrieve approval decision from database
+
+    Args:
+        output: Content awaiting approval
+
+    Returns:
+        Dictionary with approval decision and optional feedback
+    """
+    # Simulated approval logic (replace with actual human interaction)
+    # Production: query approval system, block on database poll/webhook
+
+    print("\nSimulating human review...")
+    print("Options: (a)pprove, (r)eject")
+
+    # For demonstration, auto-approve after showing output
+    # In real system: wait for actual human input via UI/API
+    return {
+        "approved": True,
+        "feedback": "Looks good, approved for execution."
+    }
+
+
+def should_get_approval(state: WorkflowState) -> Literal["approve", "execute"]:
+    """
+    Routing function to determine next node.
+
+    Args:
+        state: Current workflow state
+
+    Returns:
+        Next node name based on approval requirement
+    """
+    if state.get("human_approval_needed", False):
+        return "approve"
+    else:
+        return "execute"
+
+
+def execute_node(state: WorkflowState) -> WorkflowState:
+    """
+    Final execution node that runs after approval.
+
+    Args:
+        state: Current workflow state
+
+    Returns:
+        Updated state after execution
+    """
+    print(f"\n✓ Executing approved action...")
+    print(f"Output delivered: {state['output'][:200]}...")
+    return state
+
+
+# Build the workflow graph
+def create_hitl_workflow():
+    """
+    Create a LangGraph workflow with human-in-the-loop approval.
+
+    Returns:
+        Compiled StateGraph ready for execution
+    """
+    # Initialize with persistent checkpoint for resumption
+    checkpointer = SqliteSaver.from_conn_string(":memory:")
+
+    # Build graph
+    workflow = StateGraph(WorkflowState)
+
+    # Add nodes
+    workflow.add_node("agent", agent_node)
+    workflow.add_node("approval", human_approval_node)
+    workflow.add_node("execute", execute_node)
+
+    # Set entry point
+    workflow.set_entry_point("agent")
+
+    # Add conditional routing based on approval requirement
+    workflow.add_conditional_edges(
+        "agent",
+        should_get_approval,
+        {
+            "approve": "approval",
+            "execute": "execute"
+        }
+    )
+
+    # After approval, route based on decision
+    workflow.add_edge("approval", "execute")
+    workflow.add_edge("execute", END)
+
+    # Compile with checkpoint for state persistence
+    app = workflow.compile(checkpointer=checkpointer)
+
+    return app
+
+
+# Example usage
+if __name__ == "__main__":
+    # Create workflow
+    app = create_hitl_workflow()
+
+    # Test with high-stakes task
+    initial_state = {
+        "task": "Draft a financial transaction approval for $50,000 payment",
+        "output": "",
+        "human_approval_needed": False,
+        "approved": False,
+        "feedback": "",
+        "iteration": 0
+    }
+
+    # Execute workflow (will pause at approval node)
+    config = {"configurable": {"thread_id": "example-123"}}
+    result = app.invoke(initial_state, config)
+
+    print("\n" + "="*60)
+    print("WORKFLOW COMPLETE")
+    print("="*60)
+    print(f"Final state: {result}")
 ```
 
 ### Approval Patterns
@@ -746,34 +981,628 @@ def should_get_approval(state: State):
 #### Pattern 1: Pre-Execution Approval
 
 ```python
-def workflow_with_plan_approval(goal: str):
-    # Generate plan
+"""
+Pre-Execution Approval Pattern
+Human reviews and approves the plan before any actions are executed.
+Prevents costly mistakes by catching issues in the planning stage.
+"""
+import anthropic
+from typing import List, Dict, Any
+from dataclasses import dataclass
+from datetime import datetime
+
+
+@dataclass
+class ActionStep:
+    """Represents a single action in an execution plan."""
+    step_number: int
+    description: str
+    tool: str
+    parameters: Dict[str, Any]
+    risk_level: str  # "low", "medium", "high"
+    estimated_cost: float
+
+
+@dataclass
+class ExecutionPlan:
+    """Complete execution plan requiring approval."""
+    goal: str
+    steps: List[ActionStep]
+    total_estimated_cost: float
+    estimated_duration_minutes: int
+    created_at: datetime
+    approved: bool = False
+    approved_by: str = ""
+
+
+class PlanningAgent:
+    """Agent that generates execution plans for complex tasks."""
+
+    def __init__(self):
+        self.client = anthropic.Anthropic()
+
+    def plan(self, goal: str) -> ExecutionPlan:
+        """
+        Generate a detailed execution plan for the given goal.
+
+        Args:
+            goal: High-level objective to accomplish
+
+        Returns:
+            Structured execution plan with steps and cost estimates
+        """
+        # Generate plan using LLM
+        response = self.client.messages.create(
+            model="claude-sonnet-4-5",
+            max_tokens=2000,
+            messages=[{
+                "role": "user",
+                "content": f"""Generate a detailed execution plan for this goal:
+
+Goal: {goal}
+
+Provide a step-by-step plan with:
+1. Action description
+2. Tool to use
+3. Parameters needed
+4. Risk level (low/medium/high)
+5. Estimated cost
+
+Format as numbered steps."""
+            }]
+        )
+
+        plan_text = response.content[0].text
+
+        # Parse plan into structured format
+        steps = self._parse_plan_steps(plan_text)
+
+        # Calculate totals
+        total_cost = sum(step.estimated_cost for step in steps)
+        total_duration = len(steps) * 5  # Estimate 5 min per step
+
+        return ExecutionPlan(
+            goal=goal,
+            steps=steps,
+            total_estimated_cost=total_cost,
+            estimated_duration_minutes=total_duration,
+            created_at=datetime.now()
+        )
+
+    def _parse_plan_steps(self, plan_text: str) -> List[ActionStep]:
+        """Parse LLM-generated plan into structured steps."""
+        # Simplified parser - in production, use more robust parsing
+        steps = []
+
+        # Mock parsing - real implementation would extract from plan_text
+        sample_steps = [
+            ActionStep(1, "Search for relevant documentation", "web_search",
+                      {"query": "API documentation"}, "low", 0.01),
+            ActionStep(2, "Analyze code repository", "code_analysis",
+                      {"repo": "main"}, "low", 0.05),
+            ActionStep(3, "Execute database migration", "db_migrate",
+                      {"migration": "add_users_table"}, "high", 0.10),
+            ActionStep(4, "Deploy to production", "deploy",
+                      {"environment": "prod"}, "high", 0.20),
+        ]
+
+        return sample_steps
+
+
+def human_approves(plan: ExecutionPlan) -> bool:
+    """
+    Present plan to human for approval.
+
+    In production, this would:
+    - Display plan in web UI or send to Slack
+    - Highlight high-risk steps
+    - Show cost and time estimates
+    - Wait for explicit approval/rejection
+
+    Args:
+        plan: Execution plan to review
+
+    Returns:
+        True if approved, False if rejected
+    """
+    print("\n" + "="*70)
+    print("EXECUTION PLAN REQUIRES APPROVAL")
+    print("="*70)
+    print(f"\nGoal: {plan.goal}")
+    print(f"Total Steps: {len(plan.steps)}")
+    print(f"Estimated Cost: ${plan.total_estimated_cost:.2f}")
+    print(f"Estimated Duration: {plan.estimated_duration_minutes} minutes")
+    print("\nDetailed Steps:")
+    print("-"*70)
+
+    for step in plan.steps:
+        risk_emoji = "🟢" if step.risk_level == "low" else \
+                     "🟡" if step.risk_level == "medium" else "🔴"
+
+        print(f"\n{risk_emoji} Step {step.step_number}: {step.description}")
+        print(f"   Tool: {step.tool}")
+        print(f"   Parameters: {step.parameters}")
+        print(f"   Risk Level: {step.risk_level.upper()}")
+        print(f"   Estimated Cost: ${step.estimated_cost:.2f}")
+
+    print("\n" + "-"*70)
+    print("\n⚠️  High-risk steps detected!" if any(
+        s.risk_level == "high" for s in plan.steps
+    ) else "✓ All steps are low-risk")
+
+    # Simulate human decision
+    # In production: wait for actual human input via API/UI
+    print("\nWaiting for human approval...")
+
+    # Auto-reject plans with high-risk steps for demonstration
+    has_high_risk = any(s.risk_level == "high" for s in plan.steps)
+
+    if has_high_risk:
+        print("❌ Plan contains high-risk steps. Requiring revision.")
+        return False
+    else:
+        print("✅ Plan approved by human reviewer")
+        return True
+
+
+def human_revise(plan: ExecutionPlan) -> ExecutionPlan:
+    """
+    Allow human to revise rejected plan.
+
+    In production:
+    - Provide UI for editing steps
+    - Allow removing/reordering steps
+    - Adjust parameters
+    - Add safety checks
+
+    Args:
+        plan: Original rejected plan
+
+    Returns:
+        Revised plan incorporating human feedback
+    """
+    print("\n" + "="*70)
+    print("PLAN REVISION REQUIRED")
+    print("="*70)
+    print("\nHuman reviewer is modifying the plan...")
+
+    # Simulate human revision
+    # In production: actual human would edit via UI
+    revised_steps = []
+
+    for step in plan.steps:
+        if step.risk_level == "high":
+            # Add safety check before high-risk actions
+            safety_check = ActionStep(
+                step_number=step.step_number,
+                description=f"Verify preconditions for: {step.description}",
+                tool="safety_check",
+                parameters={"original_step": step.step_number},
+                risk_level="low",
+                estimated_cost=0.01
+            )
+            revised_steps.append(safety_check)
+
+        revised_steps.append(step)
+
+    # Renumber steps
+    for i, step in enumerate(revised_steps, 1):
+        step.step_number = i
+
+    revised_plan = ExecutionPlan(
+        goal=plan.goal,
+        steps=revised_steps,
+        total_estimated_cost=sum(s.estimated_cost for s in revised_steps),
+        estimated_duration_minutes=len(revised_steps) * 5,
+        created_at=datetime.now()
+    )
+
+    print(f"✓ Plan revised: Added {len(revised_steps) - len(plan.steps)} safety checks")
+
+    return revised_plan
+
+
+class Executor:
+    """Executes approved plans step by step."""
+
+    def execute(self, plan: ExecutionPlan) -> Dict[str, Any]:
+        """
+        Execute an approved plan.
+
+        Args:
+            plan: Approved execution plan
+
+        Returns:
+            Execution results for each step
+        """
+        if not plan.approved:
+            raise ValueError("Cannot execute unapproved plan!")
+
+        print(f"\n🚀 Executing plan: {plan.goal}")
+        print(f"   Approved by: {plan.approved_by}")
+        print(f"   Total steps: {len(plan.steps)}\n")
+
+        results = []
+
+        for step in plan.steps:
+            print(f"⏳ Executing step {step.step_number}: {step.description}...")
+
+            # Simulate execution
+            result = {
+                "step": step.step_number,
+                "description": step.description,
+                "status": "success",
+                "output": f"Completed {step.tool} with {step.parameters}"
+            }
+
+            results.append(result)
+            print(f"   ✓ Step {step.step_number} completed\n")
+
+        print(f"✅ Plan execution complete! {len(results)} steps successful.")
+
+        return {
+            "goal": plan.goal,
+            "total_steps": len(results),
+            "successful_steps": len(results),
+            "results": results
+        }
+
+
+def workflow_with_plan_approval(goal: str) -> Dict[str, Any]:
+    """
+    Complete workflow with pre-execution approval.
+
+    This pattern ensures humans review plans before any actions execute,
+    preventing costly or dangerous operations from running automatically.
+
+    Args:
+        goal: High-level objective
+
+    Returns:
+        Execution results
+    """
+    planner = PlanningAgent()
+    executor = Executor()
+
+    # Step 1: Generate plan
+    print(f"📋 Planning for goal: {goal}\n")
     plan = planner.plan(goal)
 
-    # Human approves plan before execution
-    if not human_approves(plan):
-        revised_plan = human_revise(plan)
-        plan = revised_plan
+    # Step 2: Get human approval
+    max_revision_attempts = 3
+    approved = False
 
-    # Execute approved plan
-    return executor.execute(plan)
+    for attempt in range(max_revision_attempts):
+        if human_approves(plan):
+            approved = True
+            plan.approved = True
+            plan.approved_by = "Human Reviewer"
+            break
+        else:
+            if attempt < max_revision_attempts - 1:
+                print(f"\n🔄 Revision attempt {attempt + 1}/{max_revision_attempts}")
+                plan = human_revise(plan)
+            else:
+                print("\n❌ Max revision attempts reached. Aborting.")
+                return {"status": "aborted", "reason": "approval_denied"}
+
+    if not approved:
+        return {"status": "aborted", "reason": "no_approval"}
+
+    # Step 3: Execute approved plan
+    results = executor.execute(plan)
+
+    return results
+
+
+# Example usage
+if __name__ == "__main__":
+    # Test with goal requiring approval
+    goal = "Deploy new user authentication system to production"
+
+    result = workflow_with_plan_approval(goal)
+
+    print("\n" + "="*70)
+    print("WORKFLOW COMPLETE")
+    print("="*70)
+    print(f"Status: {result.get('status', 'success')}")
+    if 'total_steps' in result:
+        print(f"Steps executed: {result['total_steps']}")
 ```
 
 #### Pattern 2: Post-Execution Review
 
 ```python
-def workflow_with_review(task: str):
-    # Execute
+"""
+Post-Execution Review Pattern
+Execute first, then get human feedback for refinement.
+Useful when initial attempts are safe but quality needs validation.
+"""
+import anthropic
+from typing import Dict, Any, Optional
+from dataclasses import dataclass
+from datetime import datetime
+
+
+@dataclass
+class ReviewFeedback:
+    """Human feedback on generated output."""
+    approved: bool
+    quality_score: int  # 1-10
+    comments: str
+    requested_changes: list[str]
+    reviewer_name: str
+    reviewed_at: datetime
+
+
+class ReviewAgent:
+    """Agent that generates outputs subject to human review."""
+
+    def __init__(self):
+        self.client = anthropic.Anthropic()
+        self.max_refinement_iterations = 3
+
+    def execute(self, task: str) -> str:
+        """
+        Generate initial output for the given task.
+
+        Args:
+            task: Task description
+
+        Returns:
+            Generated output
+        """
+        print(f"🔄 Executing task: {task}\n")
+
+        response = self.client.messages.create(
+            model="claude-sonnet-4-5",
+            max_tokens=3000,
+            messages=[{
+                "role": "user",
+                "content": f"""Complete this task with high quality:
+
+Task: {task}
+
+Requirements:
+- Be thorough and accurate
+- Use clear, professional language
+- Include specific details and examples
+- Organize information logically"""
+            }]
+        )
+
+        output = response.content[0].text
+        print(f"✓ Initial output generated ({len(output)} characters)\n")
+
+        return output
+
+    def refine(self, original_output: str, feedback: ReviewFeedback) -> str:
+        """
+        Refine output based on human feedback.
+
+        Args:
+            original_output: Original generated output
+            feedback: Human review feedback
+
+        Returns:
+            Refined output incorporating feedback
+        """
+        print(f"🔧 Refining output based on feedback...")
+        print(f"   Quality score: {feedback.quality_score}/10")
+        print(f"   Comments: {feedback.comments}")
+        print(f"   Requested changes: {len(feedback.requested_changes)}\n")
+
+        # Build refinement prompt with specific feedback
+        changes_list = "\n".join([
+            f"- {change}" for change in feedback.requested_changes
+        ])
+
+        refinement_prompt = f"""Review and improve this output based on human feedback.
+
+Original Output:
+{original_output}
+
+Human Reviewer Feedback:
+Quality Score: {feedback.quality_score}/10
+Comments: {feedback.comments}
+
+Specific Changes Requested:
+{changes_list}
+
+Generate an improved version that addresses all feedback while maintaining the strengths of the original."""
+
+        response = self.client.messages.create(
+            model="claude-sonnet-4-5",
+            max_tokens=3000,
+            messages=[{
+                "role": "user",
+                "content": refinement_prompt
+            }]
+        )
+
+        refined_output = response.content[0].text
+        print(f"✓ Output refined ({len(refined_output)} characters)\n")
+
+        return refined_output
+
+
+def human_review(output: str, iteration: int = 1) -> ReviewFeedback:
+    """
+    Simulate human review of generated output.
+
+    In production, this would:
+    - Display output in review UI
+    - Collect structured feedback
+    - Track reviewer identity and time
+    - Store feedback history
+
+    Args:
+        output: Generated output to review
+        iteration: Current refinement iteration
+
+    Returns:
+        Structured review feedback
+    """
+    print("\n" + "="*70)
+    print(f"HUMAN REVIEW REQUIRED (Iteration {iteration})")
+    print("="*70)
+    print("\nGenerated Output:")
+    print("-"*70)
+    print(output[:500] + ("..." if len(output) > 500 else ""))
+    print("-"*70)
+    print(f"\nFull length: {len(output)} characters")
+    print(f"Word count: ~{len(output.split())} words\n")
+
+    # Simulate human review process
+    # In production: actual human would review via web UI
+    print("Human reviewer is evaluating the output...")
+
+    # Simulate different feedback based on iteration
+    if iteration == 1:
+        # First iteration: request improvements
+        feedback = ReviewFeedback(
+            approved=False,
+            quality_score=6,
+            comments="Good start, but needs more detail and better organization.",
+            requested_changes=[
+                "Add more specific examples",
+                "Improve section organization with clear headings",
+                "Expand the conclusion with actionable recommendations",
+                "Verify all factual claims"
+            ],
+            reviewer_name="Sarah Johnson",
+            reviewed_at=datetime.now()
+        )
+        print(f"\n❌ Output NOT APPROVED (Score: {feedback.quality_score}/10)")
+        print(f"   Reviewer: {feedback.reviewer_name}")
+        print(f"   Feedback: {feedback.comments}")
+
+    elif iteration == 2:
+        # Second iteration: minor changes needed
+        feedback = ReviewFeedback(
+            approved=False,
+            quality_score=8,
+            comments="Much better! Just a few minor improvements needed.",
+            requested_changes=[
+                "Fix typo in paragraph 3",
+                "Add one more example in section 2"
+            ],
+            reviewer_name="Sarah Johnson",
+            reviewed_at=datetime.now()
+        )
+        print(f"\n🟡 Output NEEDS MINOR CHANGES (Score: {feedback.quality_score}/10)")
+        print(f"   Reviewer: {feedback.reviewer_name}")
+        print(f"   Feedback: {feedback.comments}")
+
+    else:
+        # Third iteration: approve
+        feedback = ReviewFeedback(
+            approved=True,
+            quality_score=9,
+            comments="Excellent work! All feedback addressed. Ready to publish.",
+            requested_changes=[],
+            reviewer_name="Sarah Johnson",
+            reviewed_at=datetime.now()
+        )
+        print(f"\n✅ Output APPROVED (Score: {feedback.quality_score}/10)")
+        print(f"   Reviewer: {feedback.reviewer_name}")
+        print(f"   Feedback: {feedback.comments}")
+
+    return feedback
+
+
+def workflow_with_review(task: str) -> Dict[str, Any]:
+    """
+    Complete workflow with post-execution human review.
+
+    This pattern generates output first, then iteratively refines
+    based on human feedback until approved or max iterations reached.
+
+    Args:
+        task: Task to complete
+
+    Returns:
+        Final output and review metadata
+    """
+    agent = ReviewAgent()
+
+    # Step 1: Generate initial output
+    print("="*70)
+    print("WORKFLOW: POST-EXECUTION REVIEW")
+    print("="*70)
+    print(f"\nTask: {task}\n")
+
     output = agent.execute(task)
 
-    # Human review
-    feedback = human_review(output)
+    # Step 2: Iterative review and refinement
+    iteration = 1
+    feedback = None
+    refinement_history = []
 
-    if feedback["approved"]:
-        return output
-    else:
-        # Refine based on feedback
-        return agent.refine(output, feedback["comments"])
+    while iteration <= agent.max_refinement_iterations:
+        # Get human review
+        feedback = human_review(output, iteration)
+
+        # Store refinement history
+        refinement_history.append({
+            "iteration": iteration,
+            "quality_score": feedback.quality_score,
+            "approved": feedback.approved,
+            "changes_requested": len(feedback.requested_changes)
+        })
+
+        if feedback.approved:
+            print(f"\n✅ Output approved after {iteration} iteration(s)!")
+            break
+
+        # Refine if not approved and iterations remain
+        if iteration < agent.max_refinement_iterations:
+            print(f"\n🔄 Refinement iteration {iteration}/{agent.max_refinement_iterations}")
+            output = agent.refine(output, feedback)
+            iteration += 1
+        else:
+            print(f"\n⚠️  Max iterations ({agent.max_refinement_iterations}) reached.")
+            print("   Output may not meet quality standards.")
+            break
+
+    # Step 3: Return final output with metadata
+    return {
+        "output": output,
+        "approved": feedback.approved if feedback else False,
+        "final_quality_score": feedback.quality_score if feedback else 0,
+        "total_iterations": iteration,
+        "refinement_history": refinement_history,
+        "final_feedback": feedback.comments if feedback else "",
+        "reviewer": feedback.reviewer_name if feedback else ""
+    }
+
+
+# Example usage
+if __name__ == "__main__":
+    # Test with a task requiring review
+    task = """Write a comprehensive guide on implementing CI/CD pipelines
+    for a Python web application. Include best practices, common pitfalls,
+    and tool recommendations."""
+
+    result = workflow_with_review(task)
+
+    print("\n" + "="*70)
+    print("WORKFLOW COMPLETE")
+    print("="*70)
+    print(f"\nStatus: {'APPROVED' if result['approved'] else 'NOT APPROVED'}")
+    print(f"Final Quality Score: {result['final_quality_score']}/10")
+    print(f"Total Iterations: {result['total_iterations']}")
+    print(f"Reviewer: {result['reviewer']}")
+    print(f"\nFinal Feedback: {result['final_feedback']}")
+    print(f"\nRefinement History:")
+
+    for entry in result['refinement_history']:
+        status = "✅ Approved" if entry['approved'] else f"❌ {entry['changes_requested']} changes"
+        print(f"  Iteration {entry['iteration']}: Score {entry['quality_score']}/10 - {status}")
+
+    print(f"\nOutput length: {len(result['output'])} characters")
+    print(f"\nFirst 300 characters of final output:")
+    print(result['output'][:300] + "...")
 ```
 
 ---
@@ -1135,60 +1964,705 @@ When users report problems, first step is gathering reproduction information: Wh
 #### Technique 1: Parallel Execution
 
 ```python
+"""
+Parallel Execution for Latency Reduction
+Execute independent LLM calls concurrently to minimize total latency.
+"""
 import asyncio
+import anthropic
+import time
+from typing import List, Dict, Any
+from dataclasses import dataclass
 
-async def parallel_workers(tasks: List[str]):
-    """Execute independent tasks in parallel."""
 
-    async def worker(task):
-        return await async_llm_call(task)
+@dataclass
+class TaskResult:
+    """Result from a parallel task execution."""
+    task_id: str
+    input: str
+    output: str
+    duration_seconds: float
+    success: bool
+    error: str = ""
 
-    results = await asyncio.gather(*[worker(task) for task in tasks])
+
+class ParallelLLMExecutor:
+    """Execute multiple LLM tasks in parallel to reduce total latency."""
+
+    def __init__(self, max_concurrent: int = 5):
+        """
+        Initialize parallel executor.
+
+        Args:
+            max_concurrent: Maximum number of concurrent API calls
+        """
+        self.client = anthropic.AsyncAnthropic()
+        self.max_concurrent = max_concurrent
+        self.semaphore = asyncio.Semaphore(max_concurrent)
+
+    async def async_llm_call(self, task: str, task_id: str) -> TaskResult:
+        """
+        Make a single async LLM call with rate limiting.
+
+        Args:
+            task: Task prompt
+            task_id: Unique identifier for this task
+
+        Returns:
+            TaskResult with output and metadata
+        """
+        start_time = time.time()
+
+        try:
+            # Semaphore ensures we don't exceed max_concurrent calls
+            async with self.semaphore:
+                response = await self.client.messages.create(
+                    model="claude-sonnet-4-5",
+                    max_tokens=1000,
+                    messages=[{
+                        "role": "user",
+                        "content": task
+                    }]
+                )
+
+                output = response.content[0].text
+                duration = time.time() - start_time
+
+                return TaskResult(
+                    task_id=task_id,
+                    input=task,
+                    output=output,
+                    duration_seconds=duration,
+                    success=True
+                )
+
+        except Exception as e:
+            duration = time.time() - start_time
+            return TaskResult(
+                task_id=task_id,
+                input=task,
+                output="",
+                duration_seconds=duration,
+                success=False,
+                error=str(e)
+            )
+
+    async def parallel_workers(self, tasks: List[str]) -> List[TaskResult]:
+        """
+        Execute multiple independent tasks in parallel.
+
+        This dramatically reduces latency compared to sequential execution:
+        - Sequential: sum of all task durations
+        - Parallel: max of all task durations (plus small overhead)
+
+        Args:
+            tasks: List of task prompts to execute
+
+        Returns:
+            List of TaskResult objects with outputs
+        """
+        print(f"Executing {len(tasks)} tasks in parallel...")
+        print(f"Max concurrent: {self.max_concurrent}\n")
+
+        overall_start = time.time()
+
+        # Create task IDs
+        task_objects = [
+            self.async_llm_call(task, f"task_{i}")
+            for i, task in enumerate(tasks)
+        ]
+
+        # Execute all tasks concurrently
+        results = await asyncio.gather(*task_objects, return_exceptions=True)
+
+        overall_duration = time.time() - overall_start
+
+        # Filter out any exceptions
+        valid_results = [r for r in results if isinstance(r, TaskResult)]
+
+        # Print summary
+        successful = sum(1 for r in valid_results if r.success)
+        print(f"\n✅ Completed {successful}/{len(tasks)} tasks successfully")
+        print(f"⏱️  Total time: {overall_duration:.2f}s")
+        print(f"📊 Average per-task: {overall_duration/len(tasks):.2f}s")
+
+        # Calculate what sequential would have been
+        total_task_time = sum(r.duration_seconds for r in valid_results)
+        sequential_estimate = total_task_time
+        speedup = sequential_estimate / overall_duration if overall_duration > 0 else 0
+
+        print(f"🚀 Speedup: {speedup:.1f}x faster than sequential")
+        print(f"   (Sequential estimate: {sequential_estimate:.2f}s)\n")
+
+        return valid_results
+
+
+def run_parallel_comparison():
+    """
+    Demonstrate parallel vs sequential execution with timing comparison.
+    """
+    # Define independent tasks
+    tasks = [
+        "Summarize the concept of quantum computing in 2 sentences.",
+        "List 3 benefits of microservices architecture.",
+        "Explain what a binary search tree is in simple terms.",
+        "What are the main differences between TCP and UDP?",
+        "Describe the purpose of Docker containers."
+    ]
+
+    print("="*70)
+    print("PARALLEL EXECUTION DEMO")
+    print("="*70)
+    print(f"\nTasks to execute: {len(tasks)}")
+    print(f"Execution mode: Parallel (max 3 concurrent)\n")
+
+    # Run parallel execution
+    executor = ParallelLLMExecutor(max_concurrent=3)
+    results = asyncio.run(executor.parallel_workers(tasks))
+
+    # Display results
+    print("\nResults:")
+    print("-"*70)
+
+    for result in results:
+        status = "✓" if result.success else "✗"
+        print(f"\n{status} {result.task_id} ({result.duration_seconds:.2f}s)")
+        print(f"  Input: {result.input[:60]}...")
+
+        if result.success:
+            print(f"  Output: {result.output[:100]}...")
+        else:
+            print(f"  Error: {result.error}")
+
     return results
 
-# 3 tasks in parallel vs. sequential
-# Sequential: 3 × 2s = 6s
-# Parallel: max(2s, 2s, 2s) = 2s
+
+async def sequential_workers(tasks: List[str]) -> List[TaskResult]:
+    """
+    Execute tasks sequentially for comparison.
+
+    Args:
+        tasks: List of task prompts
+
+    Returns:
+        List of TaskResult objects
+    """
+    print(f"Executing {len(tasks)} tasks sequentially...\n")
+
+    executor = ParallelLLMExecutor(max_concurrent=1)
+    overall_start = time.time()
+
+    results = []
+    for i, task in enumerate(tasks):
+        result = await executor.async_llm_call(task, f"task_{i}")
+        results.append(result)
+        print(f"  Completed {i+1}/{len(tasks)}: {result.duration_seconds:.2f}s")
+
+    overall_duration = time.time() - overall_start
+
+    print(f"\n✅ All tasks completed")
+    print(f"⏱️  Total time: {overall_duration:.2f}s")
+    print(f"📊 Average per-task: {overall_duration/len(tasks):.2f}s\n")
+
+    return results
+
+
+# Example usage demonstrating speedup
+if __name__ == "__main__":
+    # Parallel execution
+    print("="*70)
+    print("LATENCY OPTIMIZATION: PARALLEL vs SEQUENTIAL")
+    print("="*70)
+
+    run_parallel_comparison()
+
+    print("\n" + "="*70)
+    print("KEY TAKEAWAYS")
+    print("="*70)
+    print("""
+Parallel Execution Benefits:
+• 3 tasks @ 2s each:
+  - Sequential: 6 seconds total
+  - Parallel: ~2 seconds total (3x speedup)
+
+• Use for: Independent document processing, batch classification,
+  multi-source research, parallel tool calls
+
+• Limitations: API rate limits, memory constraints, error handling
+  complexity
+
+• Best Practice: Use semaphores to control concurrency and respect
+  rate limits (e.g., max 5 concurrent for Anthropic API)
+    """)
 ```
 
 #### Technique 2: Caching
 
 ```python
-from functools import lru_cache
+"""
+Response Caching for Cost and Latency Reduction
+Cache LLM responses to avoid redundant API calls for identical or similar prompts.
+"""
 import hashlib
+import time
+import json
+from typing import Optional, Dict, Any
+from dataclasses import dataclass, asdict
+from datetime import datetime, timedelta
+import anthropic
+
+
+@dataclass
+class CacheEntry:
+    """Represents a cached LLM response."""
+    prompt_hash: str
+    prompt: str
+    response: str
+    model: str
+    timestamp: datetime
+    token_count: int
+    cache_hits: int = 0
+
 
 class CachedLLM:
-    """LLM with response caching."""
+    """
+    LLM client with intelligent response caching.
 
-    def __init__(self):
-        self.cache = {}
+    Caching strategies:
+    1. Exact match caching - Same prompt returns cached response
+    2. TTL (Time-To-Live) - Cache entries expire after duration
+    3. LRU eviction - Remove least recently used when cache is full
+    """
 
-    def call(self, prompt: str) -> str:
-        # Hash prompt for cache key
-        cache_key = hashlib.md5(prompt.encode()).hexdigest()
+    def __init__(
+        self,
+        max_cache_size: int = 1000,
+        ttl_seconds: int = 3600,
+        enable_stats: bool = True
+    ):
+        """
+        Initialize cached LLM client.
 
+        Args:
+            max_cache_size: Maximum number of cached responses
+            ttl_seconds: Time-to-live for cache entries (default: 1 hour)
+            enable_stats: Track cache hit/miss statistics
+        """
+        self.client = anthropic.Anthropic()
+        self.cache: Dict[str, CacheEntry] = {}
+        self.max_cache_size = max_cache_size
+        self.ttl_seconds = ttl_seconds
+        self.enable_stats = enable_stats
+
+        # Statistics
+        self.stats = {
+            "total_calls": 0,
+            "cache_hits": 0,
+            "cache_misses": 0,
+            "tokens_saved": 0,
+            "api_calls_saved": 0,
+            "cost_saved_usd": 0.0
+        }
+
+    def _compute_cache_key(self, prompt: str, model: str) -> str:
+        """
+        Compute deterministic cache key from prompt and model.
+
+        Args:
+            prompt: Input prompt
+            model: Model identifier
+
+        Returns:
+            Hash string for cache lookup
+        """
+        # Include model in key to differentiate between model responses
+        cache_input = f"{model}::{prompt}"
+        return hashlib.sha256(cache_input.encode()).hexdigest()
+
+    def _is_cache_valid(self, entry: CacheEntry) -> bool:
+        """
+        Check if cache entry is still valid based on TTL.
+
+        Args:
+            entry: Cache entry to validate
+
+        Returns:
+            True if entry is within TTL window
+        """
+        age_seconds = (datetime.now() - entry.timestamp).total_seconds()
+        return age_seconds < self.ttl_seconds
+
+    def _evict_oldest(self):
+        """Remove oldest cache entry when cache is full."""
+        if not self.cache:
+            return
+
+        # Find entry with oldest timestamp
+        oldest_key = min(
+            self.cache.keys(),
+            key=lambda k: self.cache[k].timestamp
+        )
+
+        print(f"⚠️  Cache full. Evicting oldest entry: {oldest_key[:8]}...")
+        del self.cache[oldest_key]
+
+    def call(
+        self,
+        prompt: str,
+        model: str = "claude-sonnet-4-5",
+        max_tokens: int = 1000
+    ) -> str:
+        """
+        Call LLM with caching.
+
+        Args:
+            prompt: Input prompt
+            model: Model to use
+            max_tokens: Maximum tokens in response
+
+        Returns:
+            LLM response (from cache or fresh API call)
+        """
+        self.stats["total_calls"] += 1
+
+        # Compute cache key
+        cache_key = self._compute_cache_key(prompt, model)
+
+        # Check cache
         if cache_key in self.cache:
-            print("Cache hit!")
-            return self.cache[cache_key]
+            entry = self.cache[cache_key]
 
-        # Cache miss - call LLM
-        response = llm(prompt)
-        self.cache[cache_key] = response
+            # Validate TTL
+            if self._is_cache_valid(entry):
+                # Cache hit!
+                entry.cache_hits += 1
+                self.stats["cache_hits"] += 1
+                self.stats["tokens_saved"] += entry.token_count
+                self.stats["api_calls_saved"] += 1
 
-        return response
+                # Estimate cost saved (Claude Sonnet 4.5: ~$3 per 1M tokens)
+                cost_saved = (entry.token_count / 1_000_000) * 3.0
+                self.stats["cost_saved_usd"] += cost_saved
+
+                print(f"✓ Cache HIT ({entry.cache_hits} hits)")
+                print(f"  Saved ~{entry.token_count} tokens, ${cost_saved:.4f}")
+
+                return entry.response
+            else:
+                # Cache entry expired
+                print(f"⏰ Cache entry expired (TTL: {self.ttl_seconds}s)")
+                del self.cache[cache_key]
+
+        # Cache miss - call API
+        self.stats["cache_misses"] += 1
+        print(f"✗ Cache MISS - Calling API...")
+
+        start_time = time.time()
+
+        response = self.client.messages.create(
+            model=model,
+            max_tokens=max_tokens,
+            messages=[{
+                "role": "user",
+                "content": prompt
+            }]
+        )
+
+        duration = time.time() - start_time
+        response_text = response.content[0].text
+
+        # Count tokens (approximate)
+        token_count = response.usage.input_tokens + response.usage.output_tokens
+
+        print(f"  API call completed in {duration:.2f}s ({token_count} tokens)")
+
+        # Store in cache
+        if len(self.cache) >= self.max_cache_size:
+            self._evict_oldest()
+
+        self.cache[cache_key] = CacheEntry(
+            prompt_hash=cache_key,
+            prompt=prompt[:200],  # Store truncated prompt for debugging
+            response=response_text,
+            model=model,
+            timestamp=datetime.now(),
+            token_count=token_count,
+            cache_hits=0
+        )
+
+        return response_text
+
+    def get_stats(self) -> Dict[str, Any]:
+        """
+        Get cache performance statistics.
+
+        Returns:
+            Dictionary with cache metrics
+        """
+        hit_rate = (
+            self.stats["cache_hits"] / self.stats["total_calls"] * 100
+            if self.stats["total_calls"] > 0 else 0
+        )
+
+        return {
+            **self.stats,
+            "cache_hit_rate_percent": round(hit_rate, 2),
+            "cache_size": len(self.cache),
+            "max_cache_size": self.max_cache_size
+        }
+
+    def print_stats(self):
+        """Print formatted cache statistics."""
+        stats = self.get_stats()
+
+        print("\n" + "="*70)
+        print("CACHE STATISTICS")
+        print("="*70)
+        print(f"Total Calls:        {stats['total_calls']}")
+        print(f"Cache Hits:         {stats['cache_hits']}")
+        print(f"Cache Misses:       {stats['cache_misses']}")
+        print(f"Hit Rate:           {stats['cache_hit_rate_percent']}%")
+        print(f"Cache Size:         {stats['cache_size']}/{stats['max_cache_size']}")
+        print(f"\nAPI Calls Saved:    {stats['api_calls_saved']}")
+        print(f"Tokens Saved:       {stats['tokens_saved']:,}")
+        print(f"Cost Saved:         ${stats['cost_saved_usd']:.4f}")
+        print("="*70)
+
+    def clear_cache(self):
+        """Clear all cached entries."""
+        self.cache.clear()
+        print("Cache cleared.")
+
+
+# Example usage demonstrating caching benefits
+if __name__ == "__main__":
+    # Initialize cached LLM
+    llm = CachedLLM(max_cache_size=100, ttl_seconds=3600)
+
+    print("="*70)
+    print("CACHING DEMONSTRATION")
+    print("="*70)
+
+    # Simulate repeated queries (common in production)
+    queries = [
+        "What is Python?",
+        "Explain machine learning in simple terms.",
+        "What is Python?",  # Duplicate - will hit cache
+        "What are the benefits of cloud computing?",
+        "Explain machine learning in simple terms.",  # Duplicate - cache hit
+        "What is Python?",  # Third time - cache hit
+    ]
+
+    print(f"\nExecuting {len(queries)} queries (3 unique, 3 duplicates)...\n")
+
+    for i, query in enumerate(queries, 1):
+        print(f"\nQuery {i}: {query}")
+        print("-"*70)
+
+        response = llm.call(query)
+
+        print(f"Response preview: {response[:100]}...\n")
+
+    # Print statistics
+    llm.print_stats()
+
+    print("\n" + "="*70)
+    print("KEY INSIGHTS")
+    print("="*70)
+    print("""
+Caching Benefits:
+• Latency: Cache hits return instantly (no API call)
+• Cost: Avoid paying for duplicate requests
+• Rate limits: Reduce API call volume
+
+When to Cache:
+• FAQ systems with repeated questions
+• Documentation assistants with common queries
+• Multi-user applications with shared knowledge
+• Development/testing with repeated prompts
+
+Cache Strategies:
+• TTL: Expire entries after time period (handle stale data)
+• LRU: Evict least recently used when full
+• Semantic: Match similar (not just exact) prompts
+• Prompt caching: Use Anthropic's native prompt caching for
+  long system prompts
+    """)
 ```
 
 #### Technique 3: Prompt Compression
 
 ```python
-def compress_context(long_context: str, max_tokens: int = 1000) -> str:
-    """Compress long context to fit token budget."""
+"""
+Prompt Compression for Token and Cost Reduction
+Compress long contexts while preserving essential information.
+"""
+import anthropic
+from typing import List, Tuple
+import tiktoken
 
-    # Strategy 1: Summarize
-    summary = llm(f"Summarize in {max_tokens} tokens:\n{long_context}")
-    return summary
 
-# Or use LLMLingua for learned compression
+def count_tokens(text: str, model: str = "claude-3") -> int:
+    """
+    Estimate token count for text.
+
+    Args:
+        text: Input text
+        model: Model identifier
+
+    Returns:
+        Approximate token count
+    """
+    # Use tiktoken for estimation (Claude uses similar tokenization)
+    try:
+        encoding = tiktoken.encoding_for_model("gpt-4")
+        return len(encoding.encode(text))
+    except:
+        # Fallback: rough estimate (1 token ~= 4 characters)
+        return len(text) // 4
+
+
+def compress_context(
+    long_context: str,
+    max_tokens: int = 1000,
+    strategy: str = "summarize"
+) -> str:
+    """
+    Compress long context to fit token budget.
+
+    Args:
+        long_context: Long text to compress
+        max_tokens: Target token count
+        strategy: Compression strategy ("summarize", "extract", "chunked")
+
+    Returns:
+        Compressed context
+    """
+    client = anthropic.Anthropic()
+
+    current_tokens = count_tokens(long_context)
+
+    print(f"Original context: {current_tokens} tokens")
+    print(f"Target: {max_tokens} tokens")
+    print(f"Strategy: {strategy}\n")
+
+    if current_tokens <= max_tokens:
+        print("No compression needed!")
+        return long_context
+
+    compression_ratio = max_tokens / current_tokens
+    print(f"Compression ratio: {compression_ratio:.2%}\n")
+
+    if strategy == "summarize":
+        # Strategy 1: Summarize entire context
+        print("Compressing via summarization...")
+
+        response = client.messages.create(
+            model="claude-haiku-3-5",  # Use fast model for compression
+            max_tokens=max_tokens,
+            messages=[{
+                "role": "user",
+                "content": f"""Summarize this text in approximately {max_tokens} tokens.
+Preserve key facts, important details, and main points.
+
+Text to summarize:
+{long_context}
+
+Provide a dense, information-rich summary."""
+            }]
+        )
+
+        compressed = response.content[0].text
+
+    elif strategy == "extract":
+        # Strategy 2: Extract key sentences
+        print("Compressing via extraction...")
+
+        response = client.messages.create(
+            model="claude-haiku-3-5",
+            max_tokens=max_tokens,
+            messages=[{
+                "role": "user",
+                "content": f"""Extract the most important sentences from this text.
+Target length: {max_tokens} tokens.
+Preserve factual accuracy and key information.
+
+Text:
+{long_context}
+
+Provide extracted sentences in order, maintaining context."""
+            }]
+        )
+
+        compressed = response.content[0].text
+
+    elif strategy == "chunked":
+        # Strategy 3: Chunk and summarize each part
+        print("Compressing via chunked summarization...")
+
+        # Split into chunks
+        chunk_size = len(long_context) // 3
+        chunks = [
+            long_context[i:i+chunk_size]
+            for i in range(0, len(long_context), chunk_size)
+        ]
+
+        summaries = []
+        tokens_per_chunk = max_tokens // len(chunks)
+
+        for i, chunk in enumerate(chunks):
+            response = client.messages.create(
+                model="claude-haiku-3-5",
+                max_tokens=tokens_per_chunk,
+                messages=[{
+                    "role": "user",
+                    "content": f"Summarize this section in ~{tokens_per_chunk} tokens:\n\n{chunk}"
+                }]
+            )
+            summaries.append(response.content[0].text)
+
+        compressed = "\n\n".join(summaries)
+
+    else:
+        raise ValueError(f"Unknown strategy: {strategy}")
+
+    # Verify compression
+    compressed_tokens = count_tokens(compressed)
+    actual_ratio = compressed_tokens / current_tokens
+
+    print(f"✓ Compressed to {compressed_tokens} tokens ({actual_ratio:.2%} of original)")
+
+    return compressed
+
+
+# Example usage
+if __name__ == "__main__":
+    # Simulate long document
+    long_document = """
+    [Long document content here - imagine a 5000 token document with
+    detailed technical information, code examples, explanations, etc.]
+    """ * 50  # Simulate long content
+
+    print("="*70)
+    print("PROMPT COMPRESSION DEMONSTRATION")
+    print("="*70 + "\n")
+
+    # Test different compression strategies
+    strategies = ["summarize", "extract", "chunked"]
+
+    for strategy in strategies:
+        print(f"\n{'='*70}")
+        print(f"Strategy: {strategy.upper()}")
+        print('='*70)
+
+        compressed = compress_context(
+            long_document,
+            max_tokens=500,
+            strategy=strategy
+        )
+
+        print(f"\nCompressed preview:")
+        print(compressed[:200] + "...\n")
 ```
 
 ### Reduce Cost
@@ -1196,34 +2670,620 @@ def compress_context(long_context: str, max_tokens: int = 1000) -> str:
 #### Technique 1: Model Routing
 
 ```python
-def smart_model_selection(task: str, complexity: str):
-    """Route to appropriate model based on complexity."""
+"""
+Smart Model Routing for Cost Optimization
+Route tasks to appropriate models based on complexity.
+Use cheaper models for simple tasks, expensive models only when needed.
+"""
+import anthropic
+from typing import Literal, Dict, Any
+from dataclasses import dataclass
 
-    if complexity == "simple":
-        model = "claude-haiku-3-5"  # Faster, cheaper
-    elif complexity == "medium":
-        model = "claude-sonnet-4-5"
-    else:
-        model = "claude-opus-4"  # Most capable
 
-    return llm(task, model=model)
+@dataclass
+class ModelConfig:
+    """Configuration for a model including pricing."""
+    name: str
+    input_cost_per_1m: float  # Cost per 1M input tokens
+    output_cost_per_1m: float  # Cost per 1M output tokens
+    speed_category: str  # "fast", "medium", "slow"
+    capability_score: int  # 1-10 capability rating
+
+
+# Model configurations (example pricing)
+MODELS = {
+    "haiku": ModelConfig(
+        name="claude-haiku-3-5",
+        input_cost_per_1m=0.80,
+        output_cost_per_1m=4.00,
+        speed_category="fast",
+        capability_score=6
+    ),
+    "sonnet": ModelConfig(
+        name="claude-sonnet-4-5",
+        input_cost_per_1m=3.00,
+        output_cost_per_1m=15.00,
+        speed_category="medium",
+        capability_score=9
+    ),
+    "opus": ModelConfig(
+        name="claude-opus-4",
+        input_cost_per_1m=15.00,
+        output_cost_per_1m=75.00,
+        speed_category="slow",
+        capability_score=10
+    )
+}
+
+
+class SmartModelRouter:
+    """Route tasks to appropriate models based on complexity analysis."""
+
+    def __init__(self):
+        self.client = anthropic.Anthropic()
+        self.routing_stats = {
+            "haiku": 0,
+            "sonnet": 0,
+            "opus": 0,
+            "total_cost": 0.0
+        }
+
+    def classify_complexity(self, task: str) -> Literal["simple", "medium", "complex"]:
+        """
+        Classify task complexity using heuristics or a classifier model.
+
+        Args:
+            task: Task description
+
+        Returns:
+            Complexity level
+        """
+        # Simple heuristics (in production, use a trained classifier)
+
+        # Check for complexity indicators
+        complex_keywords = [
+            "analyze", "compare", "evaluate", "design", "architect",
+            "optimize", "debug", "refactor", "prove", "derive"
+        ]
+
+        simple_keywords = [
+            "list", "what is", "define", "summarize", "extract"
+        ]
+
+        task_lower = task.lower()
+
+        # Count indicators
+        complex_count = sum(1 for kw in complex_keywords if kw in task_lower)
+        simple_count = sum(1 for kw in simple_keywords if kw in task_lower)
+
+        # Length-based heuristic
+        if len(task) > 500:
+            complexity_points = 2
+        elif len(task) > 200:
+            complexity_points = 1
+        else:
+            complexity_points = 0
+
+        # Decision logic
+        total_complexity = complexity_points + complex_count - simple_count
+
+        if total_complexity <= 0:
+            return "simple"
+        elif total_complexity <= 2:
+            return "medium"
+        else:
+            return "complex"
+
+    def estimate_cost(
+        self,
+        model_key: str,
+        input_tokens: int,
+        output_tokens: int
+    ) -> float:
+        """
+        Estimate cost for a model call.
+
+        Args:
+            model_key: Model identifier (haiku/sonnet/opus)
+            input_tokens: Number of input tokens
+            output_tokens: Number of output tokens
+
+        Returns:
+            Estimated cost in USD
+        """
+        model = MODELS[model_key]
+
+        input_cost = (input_tokens / 1_000_000) * model.input_cost_per_1m
+        output_cost = (output_tokens / 1_000_000) * model.output_cost_per_1m
+
+        return input_cost + output_cost
+
+    def smart_model_selection(
+        self,
+        task: str,
+        force_complexity: str = None
+    ) -> str:
+        """
+        Route to appropriate model based on task complexity.
+
+        Args:
+            task: Task to execute
+            force_complexity: Override complexity detection
+
+        Returns:
+            Model response
+        """
+        # Classify complexity
+        if force_complexity:
+            complexity = force_complexity
+            print(f"Complexity: {complexity} (forced)")
+        else:
+            complexity = self.classify_complexity(task)
+            print(f"Complexity: {complexity} (auto-detected)")
+
+        # Select model
+        if complexity == "simple":
+            model_key = "haiku"
+            max_tokens = 500
+        elif complexity == "medium":
+            model_key = "sonnet"
+            max_tokens = 1500
+        else:  # complex
+            model_key = "opus"
+            max_tokens = 3000
+
+        model = MODELS[model_key]
+        self.routing_stats[model_key] += 1
+
+        print(f"Routing to: {model.name}")
+        print(f"Speed: {model.speed_category} | Capability: {model.capability_score}/10")
+
+        # Estimate cost before calling
+        estimated_input_tokens = len(task) // 4
+        estimated_output_tokens = max_tokens // 2
+
+        estimated_cost = self.estimate_cost(
+            model_key,
+            estimated_input_tokens,
+            estimated_output_tokens
+        )
+
+        print(f"Estimated cost: ${estimated_cost:.6f}\n")
+
+        # Make API call
+        response = self.client.messages.create(
+            model=model.name,
+            max_tokens=max_tokens,
+            messages=[{
+                "role": "user",
+                "content": task
+            }]
+        )
+
+        # Calculate actual cost
+        actual_cost = self.estimate_cost(
+            model_key,
+            response.usage.input_tokens,
+            response.usage.output_tokens
+        )
+
+        self.routing_stats["total_cost"] += actual_cost
+
+        print(f"Actual cost: ${actual_cost:.6f}")
+        print(f"Tokens used: {response.usage.input_tokens} in, "
+              f"{response.usage.output_tokens} out\n")
+
+        return response.content[0].text
+
+    def get_stats(self) -> Dict[str, Any]:
+        """Get routing statistics."""
+        total_requests = sum(
+            self.routing_stats[k]
+            for k in ["haiku", "sonnet", "opus"]
+        )
+
+        return {
+            "total_requests": total_requests,
+            "haiku_count": self.routing_stats["haiku"],
+            "sonnet_count": self.routing_stats["sonnet"],
+            "opus_count": self.routing_stats["opus"],
+            "total_cost_usd": self.routing_stats["total_cost"]
+        }
+
+    def print_stats(self):
+        """Print routing statistics."""
+        stats = self.get_stats()
+
+        print("\n" + "="*70)
+        print("MODEL ROUTING STATISTICS")
+        print("="*70)
+        print(f"Total Requests:     {stats['total_requests']}")
+        print(f"  Haiku (simple):   {stats['haiku_count']}")
+        print(f"  Sonnet (medium):  {stats['sonnet_count']}")
+        print(f"  Opus (complex):   {stats['opus_count']}")
+        print(f"\nTotal Cost:         ${stats['total_cost_usd']:.4f}")
+
+        # Calculate what cost would be if all used Opus
+        if stats['total_requests'] > 0:
+            avg_cost = stats['total_cost_usd'] / stats['total_requests']
+            opus_cost_estimate = stats['total_requests'] * avg_cost * 5
+
+            savings = opus_cost_estimate - stats['total_cost_usd']
+            savings_pct = (savings / opus_cost_estimate * 100) if opus_cost_estimate > 0 else 0
+
+            print(f"Estimated Savings:  ${savings:.4f} ({savings_pct:.1f}% vs all Opus)")
+
+        print("="*70)
+
+
+# Example usage
+if __name__ == "__main__":
+    router = SmartModelRouter()
+
+    print("="*70)
+    print("SMART MODEL ROUTING DEMONSTRATION")
+    print("="*70 + "\n")
+
+    # Test tasks with different complexity levels
+    tasks = [
+        ("What is Python?", None),  # Simple
+        ("List 3 benefits of microservices.", None),  # Simple
+        ("Explain the differences between REST and GraphQL APIs.", None),  # Medium
+        ("Design a scalable architecture for a real-time chat application.", None),  # Complex
+        ("What is 2+2?", None),  # Simple
+    ]
+
+    for i, (task, complexity) in enumerate(tasks, 1):
+        print(f"\n{'='*70}")
+        print(f"Task {i}: {task}")
+        print('='*70 + "\n")
+
+        response = router.smart_model_selection(task, complexity)
+
+        print(f"Response preview: {response[:150]}...\n")
+
+    # Print final statistics
+    router.print_stats()
+
+    print("\n" + "="*70)
+    print("KEY INSIGHTS")
+    print("="*70)
+    print("""
+Model Routing Benefits:
+• Cost: Use cheap models for simple tasks (Haiku: $0.80/1M vs Opus: $15/1M)
+• Speed: Fast models for simple tasks reduce latency
+• Quality: Complex tasks get most capable model
+
+Routing Strategies:
+• Keyword-based: Detect complexity from task keywords
+• Classifier: Train ML model to predict task complexity
+• Hybrid: Start with cheap model, escalate if needed
+• User-specified: Let users choose speed vs quality tradeoff
+
+Typical Savings:
+• 60-80% cost reduction vs always using most capable model
+• 2-3x speedup for simple tasks using fast models
+    """)
 ```
 
 #### Technique 2: Early Termination
 
 ```python
-def execute_until_sufficient_quality(task: str, min_score: int = 7):
-    """Stop as soon as quality threshold met."""
+"""
+Early Termination for Cost Reduction
+Stop iterative refinement as soon as quality threshold is met.
+Avoid unnecessary refinement iterations when output is already good enough.
+"""
+import anthropic
+from typing import Dict, Any, Optional, List
+from dataclasses import dataclass
 
-    for iteration in range(10):
-        output = generate(task)
-        score = evaluate(output)
 
-        if score >= min_score:
-            print(f"Quality met after {iteration+1} iterations")
-            return output
+@dataclass
+class IterationResult:
+    """Result from a single iteration."""
+    iteration: int
+    output: str
+    quality_score: int  # 1-10
+    cost_usd: float
+    meets_threshold: bool
+    evaluation_feedback: str
 
-    return output  # Return best attempt
+
+class EarlyTerminationWorkflow:
+    """
+    Workflow that terminates as soon as quality threshold is met.
+
+    This prevents wasting resources on unnecessary refinement when
+    the output is already good enough for the use case.
+    """
+
+    def __init__(self, quality_threshold: int = 7, max_iterations: int = 5):
+        """
+        Initialize workflow.
+
+        Args:
+            quality_threshold: Minimum quality score (1-10) to accept
+            max_iterations: Maximum refinement iterations
+        """
+        self.client = anthropic.Anthropic()
+        self.quality_threshold = quality_threshold
+        self.max_iterations = max_iterations
+
+    def generate(self, task: str, previous_attempt: Optional[str] = None) -> str:
+        """
+        Generate or refine output.
+
+        Args:
+            task: Task description
+            previous_attempt: Previous output to refine (if any)
+
+        Returns:
+            Generated or refined output
+        """
+        if previous_attempt is None:
+            # Initial generation
+            prompt = f"""Complete this task with high quality:
+
+Task: {task}
+
+Provide a thorough, well-structured response."""
+
+        else:
+            # Refinement
+            prompt = f"""Improve this output for the task:
+
+Task: {task}
+
+Current output:
+{previous_attempt}
+
+Generate an improved version with better quality, clarity, and completeness."""
+
+        response = self.client.messages.create(
+            model="claude-sonnet-4-5",
+            max_tokens=2000,
+            messages=[{
+                "role": "user",
+                "content": prompt
+            }]
+        )
+
+        return response.content[0].text
+
+    def evaluate(self, task: str, output: str) -> Dict[str, Any]:
+        """
+        Evaluate output quality.
+
+        In production, this could use:
+        - Human evaluators
+        - Automated metrics (BLEU, ROUGE, etc.)
+        - LLM-as-judge
+        - Domain-specific validators
+
+        Args:
+            task: Original task
+            output: Generated output to evaluate
+
+        Returns:
+            Evaluation results with score and feedback
+        """
+        # Use LLM as judge (fast automated evaluation)
+        response = self.client.messages.create(
+            model="claude-haiku-3-5",  # Use cheaper model for evaluation
+            max_tokens=500,
+            messages=[{
+                "role": "user",
+                "content": f"""Evaluate this output on a scale of 1-10.
+
+Task: {task}
+
+Output to evaluate:
+{output}
+
+Provide:
+1. Score (1-10)
+2. Brief feedback on strengths and weaknesses
+
+Format:
+Score: [number]
+Feedback: [your feedback]"""
+            }]
+        )
+
+        eval_text = response.content[0].text
+
+        # Parse score (simplified - in production, use structured output)
+        try:
+            # Extract score
+            if "Score:" in eval_text:
+                score_line = [line for line in eval_text.split("\n") if "Score:" in line][0]
+                score = int(score_line.split(":")[1].strip().split()[0])
+            else:
+                score = 5  # Default if parsing fails
+
+            # Extract feedback
+            if "Feedback:" in eval_text:
+                feedback = eval_text.split("Feedback:")[1].strip()
+            else:
+                feedback = eval_text
+
+        except:
+            score = 5
+            feedback = eval_text
+
+        return {
+            "score": min(10, max(1, score)),  # Clamp to 1-10
+            "feedback": feedback,
+            "meets_threshold": score >= self.quality_threshold
+        }
+
+    def execute_until_sufficient_quality(self, task: str) -> Dict[str, Any]:
+        """
+        Execute task with early termination when quality threshold is met.
+
+        This is the key cost optimization: stop as soon as output is
+        good enough, rather than always doing max iterations.
+
+        Args:
+            task: Task to execute
+
+        Returns:
+            Final output and execution metadata
+        """
+        print("="*70)
+        print("EARLY TERMINATION WORKFLOW")
+        print("="*70)
+        print(f"\nTask: {task}")
+        print(f"Quality threshold: {self.quality_threshold}/10")
+        print(f"Max iterations: {self.max_iterations}\n")
+
+        output = None
+        iteration_history: List[IterationResult] = []
+        total_cost = 0.0
+
+        for iteration in range(1, self.max_iterations + 1):
+            print(f"\n{'='*70}")
+            print(f"Iteration {iteration}/{self.max_iterations}")
+            print('='*70)
+
+            # Generate output
+            print(f"\nGenerating{'(refining)' if output else ''}...")
+            output = self.generate(task, previous_attempt=output)
+
+            print(f"Output length: {len(output)} characters")
+
+            # Evaluate output
+            print("\nEvaluating quality...")
+            evaluation = self.evaluate(task, output)
+
+            score = evaluation["score"]
+            feedback = evaluation["feedback"]
+            meets_threshold = evaluation["meets_threshold"]
+
+            # Estimate cost (rough approximation)
+            iteration_cost = 0.01  # Simplified
+            total_cost += iteration_cost
+
+            # Store iteration result
+            iteration_result = IterationResult(
+                iteration=iteration,
+                output=output,
+                quality_score=score,
+                cost_usd=iteration_cost,
+                meets_threshold=meets_threshold,
+                evaluation_feedback=feedback[:100] + "..." if len(feedback) > 100 else feedback
+            )
+            iteration_history.append(iteration_result)
+
+            # Display evaluation
+            print(f"\nQuality Score: {score}/10")
+            print(f"Feedback: {feedback[:150]}...")
+
+            # Early termination check
+            if meets_threshold:
+                print(f"\n✅ QUALITY THRESHOLD MET!")
+                print(f"   Terminating early at iteration {iteration}/{self.max_iterations}")
+                print(f"   Saved {self.max_iterations - iteration} unnecessary iterations")
+
+                iterations_saved = self.max_iterations - iteration
+                cost_saved = iterations_saved * 0.01
+
+                print(f"   Estimated cost saved: ${cost_saved:.4f}")
+                break
+            else:
+                print(f"\n⏭️  Quality below threshold ({score} < {self.quality_threshold})")
+                if iteration < self.max_iterations:
+                    print(f"   Continuing to iteration {iteration + 1}...")
+                else:
+                    print(f"   Max iterations reached.")
+
+        # Summary
+        print(f"\n{'='*70}")
+        print("EXECUTION COMPLETE")
+        print('='*70)
+        print(f"\nTotal iterations: {len(iteration_history)}")
+        print(f"Final quality score: {iteration_history[-1].quality_score}/10")
+        print(f"Total cost: ${total_cost:.4f}")
+
+        # Calculate potential waste if we always did max iterations
+        if len(iteration_history) < self.max_iterations:
+            wasted_iterations = self.max_iterations - len(iteration_history)
+            wasted_cost = wasted_iterations * 0.01
+            savings_pct = (wasted_cost / (total_cost + wasted_cost)) * 100
+
+            print(f"\nEarly termination savings:")
+            print(f"  Iterations saved: {wasted_iterations}")
+            print(f"  Cost saved: ${wasted_cost:.4f} ({savings_pct:.1f}% savings)")
+
+        return {
+            "final_output": output,
+            "final_score": iteration_history[-1].quality_score,
+            "iterations_used": len(iteration_history),
+            "max_iterations": self.max_iterations,
+            "total_cost_usd": total_cost,
+            "threshold_met": iteration_history[-1].meets_threshold,
+            "iteration_history": iteration_history
+        }
+
+
+# Example usage
+if __name__ == "__main__":
+    workflow = EarlyTerminationWorkflow(
+        quality_threshold=7,
+        max_iterations=5
+    )
+
+    # Test with a task
+    task = """Write a guide on best practices for API design.
+    Include sections on REST principles, versioning, error handling,
+    and documentation."""
+
+    result = workflow.execute_until_sufficient_quality(task)
+
+    print("\n" + "="*70)
+    print("FINAL RESULTS")
+    print("="*70)
+    print(f"\nThreshold met: {result['threshold_met']}")
+    print(f"Iterations used: {result['iterations_used']}/{result['max_iterations']}")
+    print(f"Final quality: {result['final_score']}/10")
+    print(f"Total cost: ${result['total_cost_usd']:.4f}")
+
+    print("\n\nIteration breakdown:")
+    for iteration_result in result['iteration_history']:
+        status = "✅" if iteration_result.meets_threshold else "❌"
+        print(f"  {status} Iteration {iteration_result.iteration}: "
+              f"Score {iteration_result.quality_score}/10 "
+              f"(${iteration_result.cost_usd:.4f})")
+
+    print("\n\nFinal output preview:")
+    print(result['final_output'][:300] + "...")
+
+    print("\n" + "="*70)
+    print("KEY INSIGHTS")
+    print("="*70)
+    print("""
+Early Termination Benefits:
+• Cost savings: Stop refining when quality is sufficient
+• Latency reduction: Fewer iterations = faster completion
+• Resource efficiency: Don't waste compute on marginal improvements
+
+When to Use:
+• Iterative refinement workflows (Reflexion, PEC)
+• Content generation with quality thresholds
+• Multi-attempt generation (Self-Consistency variants)
+• Development/testing with "good enough" criteria
+
+Best Practices:
+• Set realistic thresholds (7/10 often sufficient vs perfect 10/10)
+• Use cheap evaluation (Haiku as judge, automated metrics)
+• Track savings to demonstrate value
+• A/B test thresholds to find optimal quality/cost tradeoff
+
+Typical Savings:
+• 30-50% cost reduction in iterative workflows
+• 40-60% latency improvement when terminating early
+    """)
 ```
 
 ## 6. Anti-patterns
