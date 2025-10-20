@@ -349,6 +349,175 @@ def check_references(guide_path: Path, content: str) -> List[Issue]:
     return issues
 
 
+def check_code_consistency(guide_path: Path, content: str, code_stats: Dict) -> List[Issue]:
+    """
+    Check if code examples in guide match actual repository code.
+
+    Detects inconsistencies like:
+    - Using 'import anthropic' in guide vs 'PromptClient' in repo
+    - Different function signatures
+    - Different patterns/practices
+    """
+    issues = []
+    base_dir = guide_path.parent.parent  # Go up from research/ to project root
+    code_dir = base_dir / "code" / "examples"
+
+    if not code_dir.exists():
+        issues.append(Issue(
+            line=0,
+            category="Code Consistency",
+            severity="warning",
+            description="Could not find code/examples directory for consistency checking",
+            context=str(code_dir)
+        ))
+        return issues
+
+    # Patterns to detect in guide code blocks
+    guide_patterns = {
+        'anthropic_import': r'import anthropic\b',
+        'anthropic_client': r'anthropic\.(?:Anthropic|Client)\(',
+        'openai_import': r'import openai\b',
+        'openai_client': r'openai\.(?:OpenAI|Client)\(',
+        'direct_api_call': r'client\.messages\.create\(',
+    }
+
+    # Scan guide code blocks for problematic patterns
+    found_guide_patterns = defaultdict(list)
+
+    for block in code_stats['blocks']:
+        if block.language not in ['python', 'py', '']:
+            continue
+
+        content_lower = block.content
+
+        for pattern_name, pattern_regex in guide_patterns.items():
+            if re.search(pattern_regex, content_lower):
+                found_guide_patterns[pattern_name].append(block)
+
+    # Check if repository uses PromptClient abstraction
+    repo_uses_prompt_client = False
+    prompt_client_files = list(code_dir.glob("**/prompt_client.py"))
+
+    if prompt_client_files:
+        repo_uses_prompt_client = True
+
+    # Report inconsistencies
+    if repo_uses_prompt_client:
+        # Repository uses PromptClient abstraction
+        if found_guide_patterns['anthropic_import'] or found_guide_patterns['anthropic_client']:
+            issues.append(Issue(
+                line=0,
+                category="Code Consistency",
+                severity="critical",
+                description=f"Guide uses 'import anthropic' in {len(found_guide_patterns['anthropic_import']) + len(found_guide_patterns['anthropic_client'])} blocks, but repo uses PromptClient abstraction",
+                context="All guide examples should use PromptClient for consistency"
+            ))
+
+            # List specific blocks
+            for block in found_guide_patterns['anthropic_import'][:3]:  # Show first 3
+                issues.append(Issue(
+                    line=block.start_line,
+                    category="Code Consistency",
+                    severity="warning",
+                    description="Code block uses 'import anthropic' instead of PromptClient",
+                    context=f"Line {block.start_line}: Should use 'from prompt_client import PromptClient'"
+                ))
+
+        if found_guide_patterns['openai_import'] or found_guide_patterns['openai_client']:
+            issues.append(Issue(
+                line=0,
+                category="Code Consistency",
+                severity="critical",
+                description=f"Guide uses 'import openai' in {len(found_guide_patterns['openai_import']) + len(found_guide_patterns['openai_client'])} blocks, but repo uses PromptClient abstraction",
+                context="All guide examples should use PromptClient for consistency"
+            ))
+
+        if found_guide_patterns['direct_api_call']:
+            issues.append(Issue(
+                line=0,
+                category="Code Consistency",
+                severity="warning",
+                description=f"Guide uses direct API calls (client.messages.create) in {len(found_guide_patterns['direct_api_call'])} blocks",
+                context="Consider using PromptClient.call() for consistency with repo code"
+            ))
+
+    # Check if guide references match actual file patterns
+    # Scan for code references like "Full implementation: code/examples/XX/file.py"
+    ref_pattern = r'(?:Full implementation|See|Example):.*?`(code/examples/[^`]+\.py)`'
+
+    referenced_files = set()
+    lines = content.split('\n')
+
+    for i, line in enumerate(lines, 1):
+        for match in re.finditer(ref_pattern, line):
+            file_path = match.group(1)
+            referenced_files.add((i, file_path))
+
+    # For each referenced file, check if code style matches
+    mismatches = []
+
+    for line_num, file_ref in referenced_files:
+        file_path = base_dir / file_ref
+
+        if not file_path.exists():
+            continue  # Already caught by check_references
+
+        try:
+            repo_code = file_path.read_text(encoding='utf-8')
+
+            # Check if repo file uses PromptClient
+            uses_prompt_client = 'PromptClient' in repo_code or 'prompt_client' in repo_code
+            uses_anthropic = 'import anthropic' in repo_code and not uses_prompt_client
+            uses_openai = 'import openai' in repo_code and not uses_prompt_client
+
+            if uses_prompt_client:
+                # Good! Check if guide examples in same section also use it
+                # Find code blocks near this reference (within 50 lines)
+                nearby_blocks = [b for b in code_stats['blocks']
+                               if abs(b.start_line - line_num) < 50 and b.language in ['python', 'py', '']]
+
+                for block in nearby_blocks:
+                    if 'import anthropic' in block.content and 'PromptClient' not in block.content:
+                        mismatches.append({
+                            'line': block.start_line,
+                            'issue': 'Guide example uses "import anthropic" but referenced file uses PromptClient',
+                            'file_ref': file_ref
+                        })
+
+                    if 'import openai' in block.content and 'PromptClient' not in block.content:
+                        mismatches.append({
+                            'line': block.start_line,
+                            'issue': 'Guide example uses "import openai" but referenced file uses PromptClient',
+                            'file_ref': file_ref
+                        })
+
+        except Exception as e:
+            # Skip files that can't be read
+            continue
+
+    # Report mismatches
+    for mismatch in mismatches[:10]:  # Limit to first 10
+        issues.append(Issue(
+            line=mismatch['line'],
+            category="Code Consistency",
+            severity="warning",
+            description=mismatch['issue'],
+            context=f"Referenced file: {mismatch['file_ref']}"
+        ))
+
+    # Summary
+    if repo_uses_prompt_client:
+        issues.append(Issue(
+            line=0,
+            category="Code Consistency",
+            severity="info",
+            description=f"Repository uses PromptClient abstraction ({len(prompt_client_files)} files found)",
+            context="All guide examples should match this pattern for consistency"
+        ))
+
+    return issues
+
+
 def check_prose_quality(content: str, code_stats: Dict) -> List[Issue]:
     """Basic prose quality checks."""
     issues = []
@@ -542,12 +711,13 @@ def generate_report(issues: List[Issue], stats: Dict, section_stats: Dict[str, S
     # Prioritized Fix List
     report.append("## Prioritized Fix List\n")
     report.append("1. **Fix critical structural issues** (placeholders, unbalanced code blocks)")
-    report.append("2. **Break up large code blocks** (>200 lines)")
-    report.append("3. **Add prose to code-heavy sections** (>80% code)")
-    report.append("4. **Add language specifiers to code blocks**")
-    report.append("5. **Verify file references**")
-    report.append("6. **Add transitions between code blocks** (<50 words)")
-    report.append("7. **Expand short paragraphs** (<20 words)\n")
+    report.append("2. **Fix code consistency issues** (guide examples should match repository code patterns)")
+    report.append("3. **Break up large code blocks** (>200 lines)")
+    report.append("4. **Add prose to code-heavy sections** (>80% code)")
+    report.append("5. **Add language specifiers to code blocks**")
+    report.append("6. **Verify file references**")
+    report.append("7. **Add transitions between code blocks** (<50 words)")
+    report.append("8. **Expand short paragraphs** (<20 words)\n")
 
     # Positive findings
     good_sections = [name for name, s in section_stats.items() if 40 <= s.code_percent <= 60]
@@ -605,6 +775,10 @@ def main(guide_path: str):
     # 5. Prose quality
     print("  - Checking prose quality...")
     all_issues.extend(check_prose_quality(content, code_stats))
+
+    # 6. Code consistency with repository
+    print("  - Checking code consistency with repository...")
+    all_issues.extend(check_code_consistency(path, content, code_stats))
 
     # Calculate quality score
     quality_score, assessment = calculate_quality_score(all_issues, code_stats)
