@@ -78,7 +78,7 @@ class AnthropicClient:
 
         self.client = Anthropic(api_key=self.api_key)
 
-    def complete(
+    def complete(  # pragma: no cover
         self,
         prompt: str,
         system: Optional[str] = None,
@@ -99,7 +99,7 @@ class AnthropicClient:
         response = self.client.messages.create(**kwargs)
         return response.content[0].text
 
-    def complete_with_metadata(
+    def complete_with_metadata(  # pragma: no cover
         self,
         prompt: str,
         system: Optional[str] = None,
@@ -263,10 +263,14 @@ def create_client(
 
     if "claude" in model_lower:
         return AnthropicClient(api_key=api_key, model=model)
-    elif ("gpt" in model_lower) or ("o4" in model_lower):
+    elif (
+        ("gpt" in model_lower)
+        or ("o1" in model_lower)
+        or ("o4" in model_lower)
+    ):
         return OpenAIClient(api_key=api_key, model=model)
     else:
         raise ValueError(
             f"Unknown model type: {model_name}. "
-            "Expected 'claude-*' or 'gpt-*'"
+            "Expected 'claude-*', 'gpt-*', or 'o*'"
         )

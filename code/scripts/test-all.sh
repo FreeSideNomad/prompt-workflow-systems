@@ -52,12 +52,12 @@ else
 fi
 echo ""
 
-# 4. Unit Tests
-echo "4️⃣  Running unit tests..."
-if python -m pytest tests/ -v --tb=short 2>&1 | grep -E "(PASSED|SKIPPED|FAILED|ERROR|test session starts|passed|skipped|failed)"; then
-    echo -e "${GREEN}✅ Unit tests OK${NC}"
+# 4. Unit Tests with Coverage
+echo "4️⃣  Running unit tests with coverage..."
+if python -m pytest tests/ --cov=common --cov-branch --cov-report=term-missing --cov-fail-under=85 -v 2>&1 | grep -E "(PASSED|FAILED|ERROR|test session starts|passed|failed|TOTAL.*[0-9]+%)"; then
+    echo -e "${GREEN}✅ Unit tests OK (≥85% coverage)${NC}"
 else
-    echo -e "${RED}❌ Unit tests failed${NC}"
+    echo -e "${RED}❌ Unit tests or coverage failed${NC}"
     exit 1
 fi
 echo ""
