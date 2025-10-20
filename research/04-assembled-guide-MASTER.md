@@ -77,6 +77,12 @@ Traditional software engineering relies on deterministic algorithms and explicit
 
 Consider the difference:
 
+### The Traditional Algorithmic Approach
+
+To illustrate the paradigm shift, let's examine how traditional software engineering solves code analysis. This example uses explicit algorithms with hard-coded rules—syntax parsers, regex-based metric calculators, and structured output formatters. Each component follows deterministic logic: if-then branches, regular expressions, and procedural steps.
+
+Notice how every behavior must be explicitly programmed. Want to detect a new type of error? Add a new function. Need different output formatting? Modify the report generator. This approach is precise and predictable, but requires anticipating every scenario ahead of time.
+
 **Traditional approach:**
 ```python
 import ast
@@ -185,6 +191,16 @@ def calculate_total(items):
     #   Classes: 0
     #   Complexity: 3
 ```
+
+This traditional implementation is thorough and deterministic, but notice its limitations: it can only detect issues you've explicitly coded for (syntax errors, simple metrics), and it requires significant engineering effort to extend with new capabilities.
+
+### The Prompt-Driven Workflow Approach
+
+Now consider the same task reimagined as a prompt-driven workflow. Instead of hard-coding analysis logic, we decompose the task into three specialized LLM-driven steps: error identification, quality analysis, and executive summary generation. Each step is guided by a focused prompt that defines its role and objectives.
+
+The key architectural difference: this workflow orchestrates multiple LLM calls in sequence, with each step consuming the output of prior steps. The first agent identifies errors using its broad knowledge of Python; the second analyzes quality in the context of those errors; the third synthesizes everything into an actionable report. This is **sequential composition**—a fundamental workflow pattern.
+
+Watch how each method uses different system prompts to assign roles (code reviewer, architect, technical lead) and how prompts pass context between steps. This enables the system to adapt its analysis to code it's never seen before, without requiring new rules or functions.
 
 **Prompt-driven approach:**
 ```python
@@ -331,7 +347,13 @@ def calculate_total(items):
     # and provide insights beyond rigid rule-checking.
 ```
 
-The latter leverages LLM reasoning at each step, adapting to context and generating insights beyond rigid rules.
+### What Makes This a "Workflow"?
+
+Notice the three distinct methods (`identify_errors`, `analyze_quality`, `create_summary`)—each with its own prompt and system role. The `analyze_code` orchestrator calls them in sequence, threading context from one to the next. This is the essence of prompt-driven workflows: breaking complex tasks into focused steps, each executed by a specialized agent.
+
+The power of this approach becomes clear when you consider adaptability. The traditional version can only detect what you've programmed. The workflow version can identify subtle bugs, assess code against best practices, and generate executive summaries—all without modifying code, simply by changing prompts. Want to analyze JavaScript instead? Update the system prompt. Need security-focused review? Swap in a security expert persona.
+
+This flexibility-through-composition is why workflows outperform monolithic approaches. Each step does one thing well, and the orchestration layer handles coordination.
 
 ---
 
@@ -570,12 +592,6 @@ Let's begin.
 9. AutoGen. *Multi-Agent Conversation Framework.* https://microsoft.github.io/autogen/
 
 10. CrewAI. *Role-Based Agent Teams.* https://docs.crewai.com/
-
----
-
-*Section draft: 2025-10-19*
-*Word count: ~1,800 words*
-*Status: Ready for integration*
 
 ---
 
@@ -830,7 +846,13 @@ if __name__ == "__main__":
 
 Many tasks benefit from **iteration**—generating output, evaluating it, and refining. Let's build a summary refiner that improves its output through feedback.
 
+This example demonstrates three levels of sophistication in iterative workflows: simple fixed-iteration loops, quality-based termination conditions, and explicit state management. Each evolution solves real problems encountered when deploying agent systems in production.
+
 ### The Basic Loop
+
+We'll start with the simplest iterative pattern: generate an initial output, then improve it through a fixed number of refinement cycles. This mirrors how humans often work—drafting, then revising based on self-review. The LLM plays both roles: generator and critic.
+
+Pay attention to how we thread state (the `summary` variable) across iterations, and how each refinement prompt includes both the current summary and the critique. This context-passing is essential for iterative improvement.
 
 ```python
 import anthropic
@@ -962,9 +984,15 @@ if __name__ == "__main__":
 3. **Self-critique:** Model evaluates its own output
 4. **Progressive refinement:** Each iteration improves quality
 
+The workflow here is simple: Generate → Critique → Refine → Repeat. Each cycle improves the summary based on the model's own feedback. This pattern works well for tasks where multiple passes yield better results than a single attempt.
+
 ### Adding Termination Conditions
 
-Fixed iterations are crude. Better: **stop when quality is sufficient**.
+Fixed iterations are crude. Better: **stop when quality is sufficient**. In production, you don't want to waste API calls improving already-excellent output, nor do you want to stop too early with mediocre results.
+
+This next evolution introduces **quality-based termination**: we evaluate the summary's quality after each iteration and stop when it meets our threshold. This requires a separate evaluation prompt that scores the output numerically, enabling programmatic decision-making.
+
+Notice how the evaluation uses `temperature=0.0` for consistency—scoring should be deterministic. The refinement loop continues until either the quality target is met (success) or max iterations are exhausted (fallback).
 
 ```python
 import anthropic
@@ -1162,9 +1190,15 @@ if __name__ == "__main__":
 - **Adaptive behavior:** Response depends on evaluation score
 - **State transitions:** Clear progression through states
 
+This is no longer a simple loop—it's a **state machine** with conditional branches. The workflow adapts its behavior based on runtime evaluation, making it more intelligent than fixed-iteration approaches. This pattern appears in production systems like content generation pipelines, where quality gates prevent publishing subpar output.
+
 ### Tracking State Explicitly
 
-For complex workflows, explicit state management helps:
+For complex workflows, explicit state management helps with debugging, observability, and reproducibility. Rather than scattering state across local variables, we consolidate everything into a single state object that captures the complete execution history.
+
+This third evolution demonstrates production-grade workflow design. The `SummaryState` TypedDict defines our state schema, ensuring type safety and making the workflow's data dependencies explicit. By tracking scores and critiques across all iterations, we can analyze why a workflow succeeded or failed, which is invaluable for prompt engineering and system tuning.
+
+Watch how the state object serves as a single source of truth, updated at each step and returned at the end. This makes the workflow easier to test (you can verify state transitions), debug (inspect state at failure points), and monitor (log state to observability platforms).
 
 ```python
 import anthropic
@@ -1350,6 +1384,18 @@ if __name__ == "__main__":
 - **Reproducibility:** State captures full execution history
 - **Testability:** Easy to verify state transitions
 
+This explicit state pattern is foundational for production workflows. Frameworks like LangGraph build on this concept, providing graph-based orchestration where each node receives and updates a shared state object. The pattern scales from simple refinement loops to complex multi-agent systems with branching execution paths.
+
+### Summary: From Loop to State Machine
+
+This example showed three levels of workflow sophistication, each solving real production challenges:
+
+1. **Simple loops** (fixed iterations) work for initial prototypes but lack flexibility
+2. **Quality-based termination** (adaptive loops) prevent over-processing and under-delivery
+3. **Explicit state tracking** (state machines) enable debugging, monitoring, and testability
+
+The progression mirrors how you'll evolve your own workflows: start simple, then add control flow and observability as complexity grows. The key insight: workflows are **data transformations over time**, and making that data (state) explicit makes everything easier.
+
 ---
 
 ## Example 3: First Multi-Agent System (Planner-Executor-Critic)
@@ -1365,7 +1411,13 @@ Now let's build a true multi-agent system using the **Planner-Executor-Critic (P
 - Requires structured approach (outline before content)
 - Needs quality control (verification and refinement)
 
+This is where single-agent workflows break down. A monolithic prompt trying to plan, write, and evaluate simultaneously produces mediocre results. The solution: divide responsibilities among specialized agents, each with a distinct role and expertise.
+
 ### The Solution: Three Specialized Agents
+
+The Planner-Executor-Critic (PEC) pattern mirrors how human teams work: strategists plan, implementers execute, reviewers provide feedback. We'll implement three agent classes, each encapsulating a specialized persona with focused prompts.
+
+Notice how each agent receives the same Anthropic client but uses different system prompts and temperatures. The Planner uses low temperature (0.3) for focused strategy, the Executor uses medium temperature (0.5) for creative content generation, and the Critic uses zero temperature for deterministic evaluation. These temperature choices reflect each role's needs.
 
 ```python
 import anthropic
@@ -1552,7 +1604,15 @@ if __name__ == "__main__":
     print(f"\nCRITIQUE: Score = {critique['score']}/10")
 ```
 
+These three agents are building blocks. They work independently but don't collaborate automatically—we need an **orchestrator** to coordinate their interactions, manage state, and implement the workflow logic.
+
 ### Orchestrating the Agents
+
+The orchestrator is where workflow design happens. It decides the order of agent execution (Plan → Execute → Critique/Refine loop), manages data flow between agents (passing the plan to the executor, the output to the critic), and implements control logic (termination conditions, iteration limits).
+
+Pay attention to the three phases in `create_report()`: Planning (one-shot), Execution (initial draft), and Critique-Refine Loop (iterative improvement). The orchestrator treats agents as interchangeable components—you could swap in different agent implementations without changing the workflow structure. This is the power of separation of concerns.
+
+Notice also how the orchestrator maintains workflow state (plan, draft, iterations, scores) and returns comprehensive metadata. This enables observability: you can log the entire workflow execution for debugging and analysis.
 
 ```python
 import anthropic
@@ -1748,6 +1808,14 @@ This multi-agent system demonstrates:
 - Execution separated from evaluation
 - Each component independently testable
 
+### Why Multi-Agent Systems Matter
+
+This example demonstrated the leap from simple workflows to true multi-agent architectures. The key insight: complex tasks require **division of cognitive labor**. By assigning specialized roles (strategic planning, creative execution, critical evaluation), we achieve better results than any single monolithic prompt could produce.
+
+The PEC pattern is foundational. It appears in countless production systems: code review agents (planner writes test strategy, executor runs tests, critic analyzes results), content pipelines (planner outlines posts, executor drafts content, critic ensures brand consistency), and research assistants (planner identifies questions, executor gathers data, critic validates findings).
+
+Most importantly, agents are **reusable**. The same PlannerAgent can coordinate research reports, blog posts, or code implementations—just change the goal. The CriticAgent can evaluate any output against any plan. This modularity is why frameworks like LangGraph and CrewAI build on agent abstraction: define roles once, compose them into infinite workflows.
+
 ---
 
 ## Key Concepts Summary
@@ -1858,12 +1926,6 @@ Modify the PEC orchestrator to generate multiple drafts in parallel (with differ
 1. Anthropic. *Building Effective Agents.* https://www.anthropic.com/research/building-effective-agents
 2. Shinn, N., et al. (2023). *Reflexion: Language Agents with Verbal Reinforcement Learning.* ArXiv 2303.11366.
 3. LangChain. *Agent Architectures.* https://python.langchain.com/docs/modules/agents/
-
----
-
-*Section draft: 2025-10-19*
-*Word count: ~2,800 words*
-*Status: Ready for integration*
 
 ---
 
@@ -2165,7 +2227,6 @@ def summarize_text(text: str, target_length: str = "2-3 paragraphs",
 **Capabilities:** Identify unclear requirements, ask targeted questions
 **Responsibilities:** Ensure all ambiguities are resolved
 **Constraints:** Doesn't assume—always asks
-
 ```python
 import os
 import json
@@ -2183,203 +2244,8 @@ Your job is to:
 - Ensure all necessary information is gathered
 - Validate understanding before proceeding
 
-Never assume. When in doubt, ask."""
+# ... (198 lines of trace omitted) ...
 
-
-def identify_ambiguities(request: str,
-                         system_prompt: Optional[str] = None) -> Dict[str, Any]:
-    """
-    Identify unclear aspects and generate clarifying questions.
-
-    Args:
-        request: The request/requirement to analyze
-        system_prompt: Optional override for the clarifier role
-
-    Returns:
-        Dictionary with questions and analysis
-
-    Example:
-        >>> req = "Build a website"
-        >>> result = identify_ambiguities(req)
-        >>> print(result['questions'])
-    """
-    system = system_prompt or CLARIFIER_ROLE
-
-    prompt = f"""Analyze this request for ambiguities:
-
-"{request}"
-
-Identify what needs clarification. Respond in JSON format:
-{{
-  "has_ambiguities": true/false,
-  "questions": ["question1", "question2", ...]
-}}
-
-Be specific about what information is missing."""
-
-    response = client.messages.create(
-        model="claude-sonnet-4",
-        max_tokens=1024,
-        temperature=0.3,
-        system=system,
-        messages=[{"role": "user", "content": prompt}]
-    )
-
-    text = response.content[0].text
-
-    # Parse JSON response
-    try:
-        start = text.find("{")
-        end = text.rfind("}") + 1
-        data = json.loads(text[start:end])
-    except (json.JSONDecodeError, ValueError):
-        data = {
-            "has_ambiguities": True,
-            "questions": ["Could not parse response"]
-        }
-
-    return {
-        'has_ambiguities': data.get('has_ambiguities', False),
-        'questions': data.get('questions', []),
-        'raw_response': text
-    }
-
-
-# Example usage
-if __name__ == "__main__":
-    # Example: Vague request
-    vague_request = "Create a function to process data"
-
-    result = identify_ambiguities(vague_request)
-
-    if result['has_ambiguities']:
-        print("Ambiguities detected!")
-        print("\nQuestions to clarify:")
-        for i, q in enumerate(result['questions'], 1):
-            print(f"  {i}. {q}")
-    else:
-        print("Request is clear. Ready to proceed.")
-
-    # Example 2: Specific request
-    print("\n" + "=" * 60 + "\n")
-
-    specific_request = "Create a Python function named validate_email that takes a string and returns True if it's a valid email format"
-
-    result2 = identify_ambiguities(specific_request)
-
-    print(f"Ambiguities in specific request: {result2['has_ambiguities']}")
-    if result2['questions']:
-        print("Questions:", result2['questions'])
-```text
-
-### Composing Roles
-
-Roles become powerful when composed:
-
-```python
-"""
-Multi-role agent system demonstrating role composition.
-
-This example shows how to combine multiple specialized roles
-(Planner, Coder, Critic) in a single agent workflow.
-"""
-import os
-from typing import Dict, Optional
-from anthropic import Anthropic
-
-
-class MultiRoleAgent:
-    """Agent that can switch between specialized roles."""
-
-    # Define all available roles
-    ROLES = {
-        "planner": """You are a strategic planner.
-Break down goals into numbered steps. Be specific and actionable.
-Do NOT execute—only plan.""",
-
-        "coder": """You are an expert software engineer.
-Write clean, well-documented code with:
-- Docstrings and comments
-- Type hints
-- Error handling
-- Example usage""",
-
-        "critic": """You are a critical code reviewer.
-Identify:
-- Bugs and logic errors
-- Style violations
-- Performance issues
-- Security vulnerabilities
-Provide specific, actionable feedback.""",
-
-        "summarizer": """You are an information synthesizer.
-Extract key points and present them concisely.
-Preserve accuracy—no hallucinations.""",
-    }
-
-    def __init__(self, api_key: Optional[str] = None):
-        """
-        Initialize multi-role agent.
-
-        Args:
-            api_key: Anthropic API key (or from env)
-        """
-        self.client = Anthropic(api_key=api_key or os.getenv("ANTHROPIC_API_KEY"))
-        self.conversation_history: Dict[str, list] = {}
-
-    def act_as(self, role: str, task: str, temperature: float = 0.5) -> str:
-        """
-        Execute a task using a specific role.
-
-        Args:
-            role: Role to assume (planner, coder, critic, summarizer)
-            task: Task description
-            temperature: Sampling temperature (0-1)
-
-        Returns:
-            Response from the agent in that role
-
-        Raises:
-            ValueError: If role is not recognized
-        """
-        if role not in self.ROLES:
-            raise ValueError(
-                f"Unknown role: {role}. "
-                f"Available: {', '.join(self.ROLES.keys())}"
-            )
-
-        system_prompt = self.ROLES[role]
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4",
-            max_tokens=2000,
-            temperature=temperature,
-            system=system_prompt,
-            messages=[{"role": "user", "content": task}]
-        )
-
-        return response.content[0].text
-
-
-# Example usage: Build a todo app with role composition
-if __name__ == "__main__":
-    agent = MultiRoleAgent()
-
-    print("="*70)
-    print("MULTI-ROLE AGENT WORKFLOW")
-    print("="*70)
-
-    # Step 1: Plan the project
-    print("\n[PLANNER ROLE]")
-    goal = "Build a simple command-line todo app in Python"
-    plan = agent.act_as("planner", goal)
-    print(plan)
-
-    # Step 2: Generate code based on plan
-    print("\n[CODER ROLE]")
-    code_task = f"Implement this plan:\n{plan}\n\nCreate a working todo.py file."
-    code = agent.act_as("coder", code_task, temperature=0.3)
-    print(code)
 
     # Step 3: Review the generated code
     print("\n[CRITIC ROLE]")
@@ -2467,225 +2333,55 @@ Provide your review as JSON:
 ```json
 
 Be specific. Reference line numbers when possible.
-```python
+```
+
+This skill file demonstrates the anatomy: YAML frontmatter defines the interface (inputs, outputs, metadata), while the Markdown body contains the actual prompt template with `{{variable}}` placeholders. Notice how the template provides structure (sections for task description, code input, output format) that guides the LLM's response.
 
 ### Implementing a Skills Registry
 
+Now that we understand the format, let's build infrastructure to load, manage, and use skills. The registry pattern provides a central catalog of available skills with methods for discovery, loading, and rendering.
+
+The implementation below shows three key components: the `Skill` class (representing a single skill), the `SkillsRegistry` class (managing a collection of skills), and utility methods for skill discovery. Pay attention to the `render()` method—it performs simple template variable substitution, turning abstract skills into concrete prompts.
 ```python
-"""
-Skills Registry implementation based on Anthropic Skills format.
+**Full implementation:** See [`../code/examples/advanced/extracted_impl_29.py`](../code/examples/advanced/extracted_impl_29.py)
+
+**Key excerpt (30 lines):**
+
 
 Loads and manages modular prompt templates from SKILL.md files.
 """
 import yaml
-from pathlib import Path
-from typing import Dict, Any, List, Optional
+
+# ...
 
 
 class Skill:
     """Represents a single skill with metadata and template."""
 
-    def __init__(
-        self,
-        name: str,
-        description: str,
-        content: str,
-        metadata: Dict[str, Any]
-    ):
-        """
-        Initialize skill.
 
-        Args:
-            name: Skill identifier
-            description: Brief description
-            content: Markdown template with {{placeholders}}
-            metadata: Full frontmatter metadata
-        """
-        self.name = name
-        self.description = description
-        self.content = content
-        self.metadata = metadata
+# ...
 
     @classmethod
     def from_file(cls, skill_path: Path) -> "Skill":
         """
         Load skill from SKILL.md file.
 
-        Args:
-            skill_path: Path to directory containing SKILL.md
+# ...
 
-        Returns:
-            Loaded Skill instance
-
-        Raises:
-            FileNotFoundError: If SKILL.md doesn't exist
-            ValueError: If frontmatter is invalid
-        """
-        skill_md = skill_path / "SKILL.md"
-
-        if not skill_md.exists():
-            raise FileNotFoundError(f"No SKILL.md in {skill_path}")
-
-        with open(skill_md, "r") as f:
-            content = f.read()
-
-        # Parse YAML frontmatter
-        if not content.startswith("---"):
-            raise ValueError("SKILL.md must start with YAML frontmatter")
-
-        parts = content.split("---", 2)
-        if len(parts) < 3:
-            raise ValueError("Invalid frontmatter format")
-
-        # Parse metadata
-        try:
-            metadata = yaml.safe_load(parts[1])
-        except yaml.YAMLError as e:
-            raise ValueError(f"Invalid YAML frontmatter: {e}")
-
-        markdown_body = parts[2].strip()
-
-        return cls(
-            name=metadata.get("name", "unknown"),
-            description=metadata.get("description", ""),
-            content=markdown_body,
-            metadata=metadata
-        )
 
     def render(self, **kwargs) -> str:
         """
         Render skill template with provided variables.
 
-        Args:
-            **kwargs: Variable name -> value mappings
+# ...
 
-        Returns:
-            Rendered prompt with variables substituted
-
-        Example:
             >>> skill = Skill.from_file(Path("./skills/code-reviewer"))
             >>> prompt = skill.render(code="def foo(): pass", language="python")
         """
         prompt = self.content
 
-        # Replace {{variable}} placeholders
-        for key, value in kwargs.items():
-            placeholder = f"{{{{{key}}}}}"
-            prompt = prompt.replace(placeholder, str(value))
+# ... (190 additional lines) ...
 
-        return prompt
-
-    def get_summary(self) -> str:
-        """Get brief summary for discovery."""
-        return f"{self.name}: {self.description}"
-
-
-class SkillsRegistry:
-    """Registry for discovering and loading skills."""
-
-    def __init__(self, skills_dir: Path):
-        """
-        Initialize registry and load all skills.
-
-        Args:
-            skills_dir: Path to directory containing skill folders
-        """
-        self.skills_dir = Path(skills_dir)
-        self.skills: Dict[str, Skill] = {}
-        self._load_all_skills()
-
-    def _load_all_skills(self):
-        """Scan directory and load all valid skills."""
-        if not self.skills_dir.exists():
-            print(f"Warning: Skills directory {self.skills_dir} not found")
-            return
-
-        for skill_path in self.skills_dir.iterdir():
-            if skill_path.is_dir() and (skill_path / "SKILL.md").exists():
-                try:
-                    skill = Skill.from_file(skill_path)
-                    self.skills[skill.name] = skill
-                    print(f"Loaded skill: {skill.name}")
-                except Exception as e:
-                    print(f"Warning: Failed to load {skill_path}: {e}")
-
-    def get_skill(self, name: str) -> Optional[Skill]:
-        """
-        Retrieve skill by name.
-
-        Args:
-            name: Skill identifier
-
-        Returns:
-            Skill instance or None if not found
-        """
-        return self.skills.get(name)
-
-    def list_skills(self) -> List[str]:
-        """Get all available skill names."""
-        return list(self.skills.keys())
-
-    def find_relevant_skills(self, task: str, max_skills: int = 3) -> List[Skill]:
-        """
-        Find skills relevant to a task using keyword matching.
-
-        Args:
-            task: Task description
-            max_skills: Maximum number of skills to return
-
-        Returns:
-            List of relevant skills, ranked by relevance
-        """
-        task_lower = task.lower()
-        scored_skills = []
-
-        for skill in self.skills.values():
-            score = 0
-
-            # Check name keywords
-            for word in skill.name.split("-"):
-                if word.lower() in task_lower:
-                    score += 2
-
-            # Check description keywords
-            for word in skill.description.lower().split():
-                if len(word) > 4 and word in task_lower:
-                    score += 1
-
-            if score > 0:
-                scored_skills.append((score, skill))
-
-        # Sort by score descending
-        scored_skills.sort(reverse=True, key=lambda x: x[0])
-
-        return [skill for _, skill in scored_skills[:max_skills]]
-
-
-# Example usage
-if __name__ == "__main__":
-    # Load skills from directory
-    registry = SkillsRegistry(Path("./skills"))
-
-    print(f"\nLoaded {len(registry.list_skills())} skills:")
-    for name in registry.list_skills():
-        skill = registry.get_skill(name)
-        print(f"  - {skill.get_summary()}")
-
-    # Find relevant skills for a task
-    task = "Review this Python code for security issues"
-    relevant = registry.find_relevant_skills(task, max_skills=2)
-    print(f"\nRelevant skills for task: {task}")
-    for skill in relevant:
-        print(f"  - {skill.name}")
-
-    # Render a skill with variables
-    if relevant:
-        skill = relevant[0]
-        prompt = skill.render(
-            code="def login(user, pwd): exec(user)",
-            language="Python"
-        )
-        print(f"\nRendered prompt:\n{prompt[:200]}...")
 ```
 
 ### Design notes for Skills Registry
@@ -2702,6 +2398,8 @@ The Skills Registry implementation (shown above, condensed for readability) demo
 4. **Discoverability:** Metadata makes skills searchable and browseable
 5. **Testability:** Standardized format enables automated prompt testing and validation
 
+The Skills pattern solves a critical production problem: prompt sprawl. Without modularization, prompts become embedded across codebases as string literals, making updates tedious and error-prone. Skills centralize prompt definitions, enabling teams to treat prompts as first-class artifacts with version control, testing, and distribution. This is the difference between changing one SKILL.md file and grepping through hundreds of source files.
+
 ---
 
 ## Building Block 3: Input/Output Contracts
@@ -2715,6 +2413,12 @@ When agents collaborate, they need **well-defined interfaces**. Contracts specif
 **Three approaches to contracts:** This section demonstrates three progressively robust approaches: TypedDict (Python type hints, minimal runtime overhead), Pydantic (runtime validation with detailed error messages), and manual validation (maximum control, maximum boilerplate). Choose based on your reliability requirements—prototypes can skip validation, production systems need Pydantic-level rigor.
 
 ### Structured Outputs with JSON
+
+The first approach uses JSON schemas and TypedDict for type documentation. We define the expected output structure as a TypedDict, then prompt the LLM to return JSON matching that schema. This provides type hints for developers and enables basic IDE autocomplete, but doesn't enforce validation at runtime.
+
+Notice the critical technique in the prompt: we explicitly tell the LLM to "respond ONLY with valid JSON" and provide an example schema. This works surprisingly well—Claude models are trained to follow format instructions. The parsing code (lines 2866-2877) extracts JSON from the response, handling cases where the model wraps JSON in markdown code blocks.
+
+The fallback error handling (lines 2878-2889) is essential: when JSON parsing fails, we return a valid but empty structure rather than crashing. This degrades gracefully—the workflow continues with incomplete data rather than halting entirely.
 
 ```python
 """
@@ -2876,6 +2580,13 @@ def login(username, password):
 
 ### Schema Validation
 
+TypedDict provides documentation but no runtime enforcement. For production systems, we need **validation**—code that verifies outputs match our schema and fails loudly when they don't. This is where Pydantic excels.
+
+Pydantic models define both the schema (like TypedDict) and validation rules (field constraints, custom validators). When you instantiate a model with data, Pydantic automatically validates every field, checking types, ranges, and custom logic. If validation fails, you get detailed error messages identifying exactly what's wrong.
+
+Pay attention to the validators (lines 2973-2985): they enforce business logic beyond types. The `score` validator ensures values are between 1-10; the `summary` validator prevents empty strings. The model also provides utility methods (`has_critical_issues()`, `get_issue_count()`) that encapsulate domain logic, making agent code cleaner.
+
+This approach is production-grade. When an agent returns invalid data, Pydantic raises `ValidationError` with specific details. You can catch this, log it, and retry or fallback—much better than discovering bad data downstream.
 ```python
 """
 Schema validation using Pydantic for type-safe agent contracts.
@@ -2892,368 +2603,9 @@ from anthropic import Anthropic
 class CodeReview(BaseModel):
     """Validated code review output with constraints."""
 
-    summary: str = Field(..., min_length=10, max_length=500)
-    bugs: List[str] = Field(default_factory=list)
-    style_issues: List[str] = Field(default_factory=list)
-    performance_issues: List[str] = Field(default_factory=list)
-    security_issues: List[str] = Field(default_factory=list)
-    suggestions: List[str] = Field(default_factory=list)
-    score: int = Field(..., ge=1, le=10)
 
-    @validator("score")
-    def score_must_be_valid(cls, v):
-        """Ensure score is in valid range."""
-        if not 1 <= v <= 10:
-            raise ValueError("Score must be between 1 and 10")
-        return v
+# ... (362 lines of trace omitted) ...
 
-    @validator("summary")
-    def summary_not_empty(cls, v):
-        """Ensure summary is meaningful."""
-        if not v or v.strip() == "":
-            raise ValueError("Summary cannot be empty")
-        return v.strip()
-
-    def has_critical_issues(self) -> bool:
-        """Check if review found critical issues."""
-        return len(self.bugs) > 0 or len(self.security_issues) > 0
-
-    def get_issue_count(self) -> int:
-        """Get total number of issues found."""
-        return (
-            len(self.bugs) +
-            len(self.style_issues) +
-            len(self.performance_issues) +
-            len(self.security_issues)
-        )
-
-
-def review_code_validated(code: str, language: str) -> CodeReview:
-    """
-    Review code with validated structured output.
-
-    Args:
-        code: Source code to review
-        language: Programming language
-
-    Returns:
-        Validated CodeReview instance
-
-    Raises:
-        ValidationError: If output doesn't match schema
-
-    Example:
-        >>> code = "def add(a, b): return a + b"
-        >>> review = review_code_validated(code, "Python")
-        >>> print(f"Critical issues: {review.has_critical_issues()}")
-        >>> print(f"Total issues: {review.get_issue_count()}")
-    """
-    client = Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
-
-    system_prompt = f"""You are an expert {language} code reviewer.
-Respond ONLY with valid JSON matching this schema:
-{{
-  "summary": "string (10-500 chars)",
-  "bugs": ["list of bugs"],
-  "style_issues": ["list of style issues"],
-  "performance_issues": ["list of performance issues"],
-  "security_issues": ["list of security issues"],
-  "suggestions": ["list of suggestions"],
-  "score": integer 1-10
-}}"""
-
-    prompt = f"Review this {language} code:\n\n```{language}\n{code}\n```"
-
-    response = client.messages.create(
-        model="claude-sonnet-4",
-        max_tokens=2000,
-        temperature=0.0,
-        system=system_prompt,
-        messages=[{"role": "user", "content": prompt}]
-    )
-
-    response_text = response.content[0].text
-
-    # Extract and parse JSON
-    start = response_text.find("{")
-    end = response_text.rfind("}") + 1
-    json_str = response_text[start:end]
-    raw_data = json.loads(json_str)
-
-    # Validate with Pydantic (raises ValidationError if invalid)
-    validated = CodeReview(**raw_data)
-
-    return validated
-
-
-# Example usage with error handling
-if __name__ == "__main__":
-    print("="*70)
-    print("VALIDATED CODE REVIEW")
-    print("="*70)
-
-    # Example 1: Valid code
-    good_code = """
-def fibonacci(n: int) -> int:
-    '''Calculate nth Fibonacci number.'''
-    if n <= 1:
-        return n
-    return fibonacci(n-1) + fibonacci(n-2)
-"""
-
-    try:
-        print("\nReviewing good code...")
-        review = review_code_validated(good_code, "Python")
-
-        print(f"\nValidation successful!")
-        print(f"  Summary: {review.summary}")
-        print(f"  Score: {review.score}/10")
-        print(f"  Critical issues: {review.has_critical_issues()}")
-        print(f"  Total issues: {review.get_issue_count()}")
-
-        # Access validated fields
-        if review.suggestions:
-            print(f"\n  Suggestions:")
-            for suggestion in review.suggestions:
-                print(f"    - {suggestion}")
-
-    except ValidationError as e:
-        print(f"\nValidation failed: {e}")
-
-    # Example 2: Problematic code
-    print("\n" + "="*70)
-
-    bad_code = """
-def process_data(data):
-    result = eval(data)
-    return result
-"""
-
-    try:
-        print("\nReviewing problematic code...")
-        review = review_code_validated(bad_code, "Python")
-
-        print(f"\nValidation successful!")
-        print(f"  Score: {review.score}/10")
-        print(f"  Critical issues: {review.has_critical_issues()}")
-
-        if review.security_issues:
-            print(f"\n  Security Issues:")
-            for issue in review.security_issues:
-                print(f"    - {issue}")
-
-        if review.bugs:
-            print(f"\n  Bugs:")
-            for bug in review.bugs:
-                print(f"    - {bug}")
-
-    except ValidationError as e:
-        print(f"\nValidation failed: {e}")
-```text
-
-### Contracts in Multi-Agent Systems
-
-```python
-"""
-Contract-based multi-agent orchestration.
-
-Demonstrates how different agents communicate through
-well-defined data contracts for reliable workflows.
-"""
-import os
-from typing import List
-from pydantic import BaseModel, Field, ValidationError
-from anthropic import Anthropic
-
-
-# Define contracts for each agent's input/output
-class PlannerOutput(BaseModel):
-    """Contract for planner agent output."""
-    goal: str
-    steps: List[str] = Field(..., min_items=1)
-    estimated_complexity: str = Field(..., pattern="^(low|medium|high)$")
-
-
-class ExecutorInput(BaseModel):
-    """Contract for executor agent input."""
-    task_description: str
-    context: str = ""
-
-
-class ExecutorOutput(BaseModel):
-    """Contract for executor agent output."""
-    result: str
-    success: bool
-    issues_encountered: List[str] = Field(default_factory=list)
-
-
-class ReviewerOutput(BaseModel):
-    """Contract for reviewer agent output."""
-    approved: bool
-    score: int = Field(..., ge=1, le=10)
-    feedback: str
-    critical_issues: List[str] = Field(default_factory=list)
-
-
-class ContractBasedOrchestrator:
-    """Orchestrator enforcing contracts between agents."""
-
-    def __init__(self):
-        """Initialize orchestrator with API client."""
-        self.client = Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
-
-    def run_planner(self, goal: str) -> PlannerOutput:
-        """
-        Plan agent: Create structured plan.
-
-        Args:
-            goal: Objective to achieve
-
-        Returns:
-            Validated PlannerOutput
-        """
-        system = """You are a planner. Create step-by-step plans.
-Respond with JSON: {"goal": "...", "steps": [...], "estimated_complexity": "low|medium|high"}"""
-
-        prompt = f"Create a plan for: {goal}"
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4",
-            max_tokens=1500,
-            temperature=0.3,
-            system=system,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        # Parse and validate
-        import json
-        text = response.content[0].text
-        start = text.find("{")
-        end = text.rfind("}") + 1
-        data = json.loads(text[start:end])
-
-        return PlannerOutput(**data)
-
-    def run_executor(self, plan: PlannerOutput) -> ExecutorOutput:
-        """
-        Executor agent: Execute plan.
-
-        Args:
-            plan: Validated plan from planner
-
-        Returns:
-            Validated ExecutorOutput
-        """
-        system = """You are an executor. Follow plans and produce results.
-Respond with JSON: {"result": "...", "success": true/false, "issues_encountered": [...]}"""
-
-        steps_text = "\n".join(f"{i+1}. {s}" for i, s in enumerate(plan.steps))
-        prompt = f"Execute this plan:\n{steps_text}\n\nProvide the result."
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4",
-            max_tokens=2000,
-            temperature=0.5,
-            system=system,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        # Parse and validate
-        import json
-        text = response.content[0].text
-        start = text.find("{")
-        end = text.rfind("}") + 1
-        data = json.loads(text[start:end])
-
-        return ExecutorOutput(**data)
-
-    def run_reviewer(
-        self, goal: str, result: ExecutorOutput
-    ) -> ReviewerOutput:
-        """
-        Reviewer agent: Evaluate results.
-
-        Args:
-            goal: Original goal
-            result: Execution result to review
-
-        Returns:
-            Validated ReviewerOutput
-        """
-        system = """You are a quality reviewer. Evaluate results critically.
-Respond with JSON: {"approved": true/false, "score": 1-10, "feedback": "...", "critical_issues": [...]}"""
-
-        prompt = f"""Goal: {goal}
-Result: {result.result}
-Success: {result.success}
-
-Evaluate this result."""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4",
-            max_tokens=1000,
-            temperature=0.0,
-            system=system,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        # Parse and validate
-        import json
-        text = response.content[0].text
-        start = text.find("{")
-        end = text.rfind("}") + 1
-        data = json.loads(text[start:end])
-
-        return ReviewerOutput(**data)
-
-    def orchestrate(self, goal: str, quality_threshold: int = 8):
-        """
-        Run full workflow with contract validation.
-
-        Args:
-            goal: Objective to achieve
-            quality_threshold: Minimum acceptable score
-
-        Returns:
-            Final result if approved
-        """
-        print("="*70)
-        print("CONTRACT-BASED ORCHESTRATION")
-        print("="*70)
-
-        try:
-            # Step 1: Plan
-            print("\n[PLANNER]")
-            plan = self.run_planner(goal)
-            print(f"  Goal: {plan.goal}")
-            print(f"  Steps: {len(plan.steps)}")
-            print(f"  Complexity: {plan.estimated_complexity}")
-
-            # Step 2: Execute
-            print("\n[EXECUTOR]")
-            result = self.run_executor(plan)
-            print(f"  Success: {result.success}")
-            if result.issues_encountered:
-                print(f"  Issues: {result.issues_encountered}")
-
-            # Step 3: Review
-            print("\n[REVIEWER]")
-            review = self.run_reviewer(goal, result)
-            print(f"  Approved: {review.approved}")
-            print(f"  Score: {review.score}/10")
-            print(f"  Feedback: {review.feedback}")
-
-            # Check threshold
-            if review.score >= quality_threshold:
-                print(f"\n[SUCCESS] Quality threshold met!")
-                return result.result
-            else:
-                print(f"\n[RETRY NEEDED] Score below threshold")
-                return None
-
-        except ValidationError as e:
-            print(f"\n[CONTRACT VIOLATION] {e}")
-            return None
 
 
 # Example usage
@@ -3270,6 +2622,12 @@ if __name__ == "__main__":
         print("="*70)
         print(result)
 ```
+
+### Contracts Enable Composition
+
+Input/output contracts are the foundation of scalable multi-agent systems. Without contracts, every agent integration requires custom parsing code—Agent A returns "Score: 8/10" and you write regex to extract 8. With contracts, agents speak a common language: typed data structures that plug together seamlessly.
+
+The progression from TypedDict (documentation) to Pydantic (validation) mirrors the journey from prototype to production. Start with TypedDict for fast iteration, then add Pydantic when reliability matters. The investment pays off: validated contracts catch errors immediately rather than letting bad data propagate through workflows, and they enable confident refactoring since type checkers verify all integrations remain valid.
 
 ---
 
@@ -3289,8 +2647,11 @@ Real-world inputs are often ambiguous: "Summarize this document" (How long? What
 
 **When to use:** High-stakes operations where incorrect assumptions are costly (code deployment, financial transactions, medical advice). The clarification strategy pauses execution to gather missing information, prioritizing correctness over speed. Use when user is available for interaction and when getting it right matters more than minimizing latency.
 
-**Implementation pattern:**
+This implementation demonstrates a two-phase workflow: detection (identify ambiguities) followed by resolution (gather answers). The `detect_ambiguities()` method prompts the LLM to analyze a task and formulate specific questions, while `process_with_clarification()` orchestrates the complete flow—detect, resolve, execute.
 
+Notice the elegant fallback: if clarifications are pre-provided (via `auto_clarifications` dict), the agent uses them without interrupting the user. This enables batch processing where common questions are answered upfront, reducing interactive friction while maintaining correctness.
+
+**Implementation pattern:**
 ```python
 """
 Clarifying agent that identifies and resolves ambiguities.
@@ -3307,349 +2668,9 @@ class ClarifyingAgent:
     """Agent that asks questions when input is unclear."""
 
     def __init__(self, api_key: Optional[str] = None):
-        """
-        Initialize clarifying agent.
 
-        Args:
-            api_key: Anthropic API key (or from env)
-        """
-        self.client = Anthropic(api_key=api_key or os.getenv("ANTHROPIC_API_KEY"))
+# ... (343 lines of trace omitted) ...
 
-    def detect_ambiguities(self, task: str) -> Tuple[bool, List[str]]:
-        """
-        Detect ambiguous or unclear aspects of a task.
-
-        Args:
-            task: Task description to analyze
-
-        Returns:
-            (has_ambiguities, list_of_questions)
-        """
-        system = """You are a clarification specialist. Identify ambiguous
-or unclear aspects of tasks and formulate specific questions.
-
-Respond in JSON format:
-{
-  "has_ambiguities": true/false,
-  "questions": ["question1", "question2", ...]
-}
-
-Ask about:
-- Missing parameters or constraints
-- Unclear success criteria
-- Ambiguous terms or requirements
-- Format/style preferences"""
-
-        prompt = f"""Analyze this task for ambiguities:\n\n{task}\n\nIdentify what needs clarification."""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4",
-            max_tokens=1000,
-            temperature=0.3,
-            system=system,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        # Parse JSON response
-        import json
-        text = response.content[0].text
-        start = text.find("{")
-        end = text.rfind("}") + 1
-        data = json.loads(text[start:end])
-
-        return data["has_ambiguities"], data.get("questions", [])
-
-    def execute_task(self, task: str, clarifications: Dict[str, str] = None) -> str:
-        """
-        Execute task with clarifications incorporated.
-
-        Args:
-            task: Original task description
-            clarifications: Dict of question -> answer pairs
-
-        Returns:
-            Task result
-        """
-        system = """You are a meticulous executor. Follow instructions
-precisely and produce high-quality results."""
-
-        # Build prompt with clarifications
-        prompt_parts = [f"Task: {task}"]
-
-        if clarifications:
-            prompt_parts.append("\nClarifications provided:")
-            for question, answer in clarifications.items():
-                prompt_parts.append(f"Q: {question}")
-                prompt_parts.append(f"A: {answer}")
-
-        prompt_parts.append("\nExecute this task:")
-        prompt = "\n".join(prompt_parts)
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4",
-            max_tokens=2000,
-            temperature=0.5,
-            system=system,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text
-
-    def process_with_clarification(
-        self,
-        task: str,
-        auto_clarifications: Dict[str, str] = None
-    ) -> str:
-        """
-        Process task, asking for clarification if needed.
-
-        Args:
-            task: Task to execute
-            auto_clarifications: Pre-provided answers to common questions
-
-        Returns:
-            Task result or clarification request
-        """
-        print("="*70)
-        print("CLARIFYING AGENT WORKFLOW")
-        print("="*70)
-
-        # Step 1: Detect ambiguities
-        print("\n[DETECTING AMBIGUITIES]")
-        has_ambiguities, questions = self.detect_ambiguities(task)
-
-        if not has_ambiguities or not questions:
-            print("  No ambiguities detected. Proceeding with execution.")
-            return self.execute_task(task)
-
-        print(f"  Found {len(questions)} ambiguities:")
-        for i, q in enumerate(questions, 1):
-            print(f"    {i}. {q}")
-
-        # Step 2: Use provided clarifications or ask user
-        clarifications = {}
-        unresolved = []
-
-        for question in questions:
-            if auto_clarifications and question in auto_clarifications:
-                clarifications[question] = auto_clarifications[question]
-                print(f"\n  [RESOLVED] {question}")
-                print(f"    Answer: {auto_clarifications[question]}")
-            else:
-                unresolved.append(question)
-
-        # If unresolved questions remain, return them
-        if unresolved:
-            print(f"\n[CLARIFICATION NEEDED]")
-            print(f"  Please answer these questions:")
-            for i, q in enumerate(unresolved, 1):
-                print(f"    {i}. {q}")
-            return "CLARIFICATION_NEEDED"
-
-        # Step 3: Execute with clarifications
-        print("\n[EXECUTING TASK]")
-        result = self.execute_task(task, clarifications)
-        return result
-
-
-# Example usage
-if __name__ == "__main__":
-    agent = ClarifyingAgent()
-
-    # Example 1: Ambiguous task
-    ambiguous_task = "Summarize this document about machine learning"
-
-    print("Task:", ambiguous_task)
-    result = agent.process_with_clarification(ambiguous_task)
-
-    if result != "CLARIFICATION_NEEDED":
-        print("\n[RESULT]")
-        print(result)
-
-    # Example 2: Task with pre-provided clarifications
-    print("\n" + "="*70)
-    print("EXAMPLE 2: Pre-provided Clarifications")
-    print("="*70)
-
-    task2 = "Write a function to validate email addresses"
-    clarifications = {
-        "What programming language?": "Python",
-        "What validation rules?": "RFC 5322 standard, allow common formats",
-        "Should it handle internationalized domains?": "No, ASCII only"
-    }
-
-    result2 = agent.process_with_clarification(task2, auto_clarifications=clarifications)
-
-    if result2 != "CLARIFICATION_NEEDED":
-        print("\n[RESULT]")
-        print(result2)
-```text
-
-#### Strategy 2: Use Sensible Defaults
-
-```python
-"""
-Defaulting agent that applies sensible defaults to ambiguous tasks.
-
-When requirements are unclear, this agent uses reasonable
-defaults instead of asking questions, documenting what defaults
-were applied.
-"""
-import os
-from typing import Dict, Any, Optional
-from anthropic import Anthropic
-
-
-class DefaultingAgent:
-    """Agent with sensible defaults for ambiguous inputs."""
-
-    # Define reasonable defaults for common parameters
-    DEFAULTS = {
-        "summary_length": "2-3 paragraphs",
-        "code_style": "PEP 8 (Python), idiomatic patterns",
-        "output_format": "markdown",
-        "detail_level": "medium",
-        "tone": "professional",
-        "include_examples": True,
-        "max_items": 10,
-        "sort_order": "relevance"
-    }
-
-    def __init__(self, api_key: Optional[str] = None, custom_defaults: Dict[str, Any] = None):
-        """
-        Initialize defaulting agent.
-
-        Args:
-            api_key: Anthropic API key (or from env)
-            custom_defaults: Override default parameters
-        """
-        self.client = Anthropic(api_key=api_key or os.getenv("ANTHROPIC_API_KEY"))
-
-        # Merge custom defaults with built-in defaults
-        self.defaults = {**self.DEFAULTS}
-        if custom_defaults:
-            self.defaults.update(custom_defaults)
-
-    def process_with_defaults(
-        self,
-        task: str,
-        **overrides
-    ) -> Dict[str, Any]:
-        """
-        Process task with defaults applied.
-
-        Args:
-            task: Task description (may be ambiguous)
-            **overrides: Explicit parameter overrides
-
-        Returns:
-            Dict with result and applied_defaults
-
-        Example:
-            >>> agent = DefaultingAgent()
-            >>> result = agent.process_with_defaults(
-            ...     "Write a function to sort a list",
-            ...     code_style="Google Python Style"
-            ... )
-            >>> print(result['output'])
-            >>> print(f"Used defaults: {result['applied_defaults']}")
-        """
-        # Merge defaults with explicit overrides
-        params = {**self.defaults, **overrides}
-
-        # Track which defaults were actually applied
-        applied_defaults = {
-            k: v for k, v in params.items()
-            if k not in overrides
-        }
-
-        # Build enhanced prompt with explicit defaults
-        default_text = "\n".join(
-            f"- {k.replace('_', ' ').title()}: {v}"
-            for k, v in params.items()
-        )
-
-        system = """You are a helpful assistant that follows
-specifications precisely. When defaults are provided, apply them
-consistently."""
-
-        prompt = f"""Task: {task}
-
-Apply these parameters (unless the task specifies otherwise):
-{default_text}
-
-Execute the task:"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4",
-            max_tokens=2000,
-            temperature=0.5,
-            system=system,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return {
-            "output": response.content[0].text,
-            "applied_defaults": applied_defaults,
-            "overrides": overrides
-        }
-
-    def get_defaults_summary(self) -> str:
-        """Get human-readable summary of current defaults."""
-        lines = ["Current defaults:"]
-        for key, value in self.defaults.items():
-            lines.append(f"  - {key.replace('_', ' ').title()}: {value}")
-        return "\n".join(lines)
-
-
-# Example usage
-if __name__ == "__main__":
-    print("="*70)
-    print("DEFAULTING AGENT EXAMPLE")
-    print("="*70)
-
-    agent = DefaultingAgent()
-
-    # Show configured defaults
-    print("\n" + agent.get_defaults_summary())
-
-    # Example 1: Use all defaults
-    print("\n" + "="*70)
-    print("EXAMPLE 1: Using defaults")
-    print("="*70)
-
-    task1 = "Summarize the key benefits of microservices architecture"
-    result1 = agent.process_with_defaults(task1)
-
-    print(f"\nTask: {task1}")
-    print(f"\nApplied defaults: {len(result1['applied_defaults'])} parameters")
-    for k, v in result1['applied_defaults'].items():
-        print(f"  - {k}: {v}")
-
-    print(f"\nOutput:\n{result1['output']}")
-
-    # Example 2: Override specific defaults
-    print("\n" + "="*70)
-    print("EXAMPLE 2: With overrides")
-    print("="*70)
-
-    task2 = "Write a function to calculate factorial"
-    result2 = agent.process_with_defaults(
-        task2,
-        code_style="Functional programming style",
-        include_examples=True,
-        detail_level="high"
-    )
-
-    print(f"\nTask: {task2}")
-    print(f"\nOverrides: {result2['overrides']}")
-    print(f"Applied defaults: {len(result2['applied_defaults'])} parameters")
-
-    print(f"\nOutput:\n{result2['output']}")
-
-    # Example 3: Custom defaults for domain-specific use
-    print("\n" + "="*70)
-    print("EXAMPLE 3: Custom defaults")
     print("="*70)
 
     custom_agent = DefaultingAgent(custom_defaults={
@@ -3668,7 +2689,6 @@ if __name__ == "__main__":
 ```
 
 #### Strategy 3: Generate Multiple Interpretations
-
 ```python
 """
 Multi-interpretation agent for ambiguous tasks.
@@ -3685,669 +2705,9 @@ from anthropic import Anthropic
 class MultiInterpretationAgent:
     """Generate outputs for multiple interpretations of ambiguous tasks."""
 
-    def __init__(self, api_key: Optional[str] = None):
-        """
-        Initialize multi-interpretation agent.
 
-        Args:
-            api_key: Anthropic API key (or from env)
-        """
-        self.client = Anthropic(api_key=api_key or os.getenv("ANTHROPIC_API_KEY"))
+# ... (669 lines of trace omitted) ...
 
-    def identify_interpretations(self, task: str) -> List[str]:
-        """
-        Identify possible interpretations of an ambiguous task.
-
-        Args:
-            task: Ambiguous task description
-
-        Returns:
-            List of interpretation descriptions
-        """
-        system = """You are an expert at identifying ambiguity.
-Given a task, list all reasonable interpretations.
-
-Respond in JSON format:
-{
-  "interpretations": [
-    "Interpretation 1 description",
-    "Interpretation 2 description",
-    ...
-  ]
-}"""
-
-        prompt = f"""Analyze this task and identify all reasonable interpretations:
-
-Task: {task}
-
-What are the different ways this could be understood?"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4",
-            max_tokens=1000,
-            temperature=0.5,
-            system=system,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        # Parse JSON response
-        text = response.content[0].text
-        start = text.find("{")
-        end = text.rfind("}") + 1
-        data = json.loads(text[start:end])
-
-        return data.get("interpretations", [])
-
-    def generate_for_interpretation(
-        self,
-        task: str,
-        interpretation: str
-    ) -> str:
-        """
-        Generate solution for a specific interpretation.
-
-        Args:
-            task: Original task
-            interpretation: Specific interpretation to use
-
-        Returns:
-            Generated solution
-        """
-        system = """You are a helpful assistant. Follow the specific
-interpretation provided and generate a complete solution."""
-
-        prompt = f"""Task: {task}
-
-Interpretation: {interpretation}
-
-Generate a solution based on this specific interpretation:"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4",
-            max_tokens=2000,
-            temperature=0.5,
-            system=system,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text
-
-    def process_ambiguous(
-        self,
-        task: str,
-        max_interpretations: int = 3
-    ) -> List[Dict[str, Any]]:
-        """
-        Process ambiguous task by generating multiple interpretations.
-
-        Args:
-            task: Ambiguous task description
-            max_interpretations: Maximum interpretations to generate
-
-        Returns:
-            List of dicts with interpretation and solution
-
-        Example:
-            >>> agent = MultiInterpretationAgent()
-            >>> results = agent.process_ambiguous("Sort the data")
-            >>> for i, result in enumerate(results, 1):
-            ...     print(f"Option {i}: {result['interpretation']}")
-            ...     print(result['solution'])
-        """
-        print("="*70)
-        print("MULTI-INTERPRETATION AGENT")
-        print("="*70)
-        print(f"\nTask: {task}")
-
-        # Step 1: Identify interpretations
-        print("\n[IDENTIFYING INTERPRETATIONS]")
-        interpretations = self.identify_interpretations(task)
-
-        # Limit to max_interpretations
-        interpretations = interpretations[:max_interpretations]
-
-        print(f"Found {len(interpretations)} interpretations:")
-        for i, interp in enumerate(interpretations, 1):
-            print(f"  {i}. {interp}")
-
-        # Step 2: Generate solution for each interpretation
-        results = []
-
-        for i, interpretation in enumerate(interpretations, 1):
-            print(f"\n[GENERATING SOLUTION {i}/{len(interpretations)}]")
-            print(f"Interpretation: {interpretation}")
-
-            solution = self.generate_for_interpretation(task, interpretation)
-
-            results.append({
-                "interpretation": interpretation,
-                "solution": solution,
-                "index": i
-            })
-
-        return results
-
-    def format_results(self, results: List[Dict[str, Any]]) -> str:
-        """
-        Format multiple interpretations for user review.
-
-        Args:
-            results: List of interpretation results
-
-        Returns:
-            Formatted string for display
-        """
-        lines = ["="*70, "MULTIPLE INTERPRETATIONS", "="*70, ""]
-
-        for result in results:
-            lines.append(f"\n{'='*70}")
-            lines.append(f"OPTION {result['index']}: {result['interpretation']}")
-            lines.append('='*70)
-            lines.append(result['solution'])
-            lines.append("")
-
-        return "\n".join(lines)
-
-
-# Example usage
-if __name__ == "__main__":
-    agent = MultiInterpretationAgent()
-
-    # Example 1: Ambiguous data task
-    ambiguous_task1 = "Sort the data"
-
-    results1 = agent.process_ambiguous(ambiguous_task1, max_interpretations=3)
-
-    print("\n" + agent.format_results(results1))
-
-    # Example 2: Ambiguous summary task
-    print("\n" + "="*70)
-    print("EXAMPLE 2: Ambiguous Summary")
-    print("="*70)
-
-    ambiguous_task2 = "Summarize the findings"
-
-    results2 = agent.process_ambiguous(ambiguous_task2, max_interpretations=2)
-
-    for i, result in enumerate(results2, 1):
-        print(f"\n--- Option {i} ---")
-        print(f"Interpretation: {result['interpretation']}")
-        print(f"Solution: {result['solution'][:200]}...")
-
-    # Example 3: Let user choose
-    print("\n" + "="*70)
-    print("INTERACTIVE SELECTION")
-    print("="*70)
-
-    print("\nWhich interpretation best matches your intent?")
-    for i, result in enumerate(results2, 1):
-        print(f"  {i}. {result['interpretation']}")
-
-    # In a real application, get user input here
-    # choice = int(input("\nEnter choice (1-{}): ".format(len(results2))))
-    # selected = results2[choice - 1]
-    # print(f"\nSelected solution:\n{selected['solution']}")
-```text
-
-### Anthropic's Ambiguity Guidelines
-
-From "Building Effective Agents":
-
-**Ask when:**
-- Missing critical information (e.g., which file to modify?)
-- Multiple valid interpretations with different outcomes
-- User safety/security implications
-
-**Assume when:**
-- Reasonable defaults exist
-- Consequences of wrong guess are minor
-- You can validate assumptions afterward
-
----
-
-## Putting It All Together
-
-### Example: Modular Code Assistant
-
-```python
-"""
-Complete modular code assistant using all building blocks.
-
-Demonstrates integration of:
-- Roles (Planner, Coder, Reviewer)
-- Skills (modular prompt templates)
-- Contracts (validated structured outputs)
-- Ambiguity handling (clarification + defaults)
-"""
-import os
-import json
-from typing import Dict, Any, Optional, List
-from pathlib import Path
-from pydantic import BaseModel, Field, ValidationError
-from anthropic import Anthropic
-
-
-# ===== CONTRACTS =====
-
-class PlanOutput(BaseModel):
-    """Contract for planning output."""
-    steps: List[str] = Field(..., min_items=1)
-    language: str
-    complexity: str
-
-
-class CodeOutput(BaseModel):
-    """Contract for code generation output."""
-    code: str
-    language: str
-    explanation: str
-
-
-class ReviewOutput(BaseModel):
-    """Contract for code review output."""
-    score: int = Field(..., ge=1, le=10)
-    issues: List[str] = Field(default_factory=list)
-    suggestions: List[str] = Field(default_factory=list)
-    approved: bool
-
-
-# ===== ROLES =====
-
-class RoleLibrary:
-    """Library of specialized role prompts."""
-
-    PLANNER = """You are a software architect and planner.
-Create detailed, step-by-step plans for implementing code.
-Consider edge cases, error handling, and best practices.
-Respond with JSON: {"steps": [...], "language": "...", "complexity": "low|medium|high"}"""
-
-    CODER = """You are an expert software engineer.
-Write clean, well-documented, production-ready code.
-Include:
-- Docstrings and comments
-- Type hints
-- Error handling
-- Example usage"""
-
-    REVIEWER = """You are a critical code reviewer.
-Evaluate code for bugs, style, performance, and security.
-Respond with JSON: {"score": 1-10, "issues": [...], "suggestions": [...], "approved": true/false}"""
-
-
-# ===== MODULAR CODE ASSISTANT =====
-
-class CodeAssistant:
-    """Modular code assistant integrating all building blocks."""
-
-    # Sensible defaults
-    DEFAULTS = {
-        "language": "Python",
-        "style": "PEP 8",
-        "include_tests": False,
-        "min_quality_score": 8
-    }
-
-    def __init__(self, api_key: Optional[str] = None):
-        """
-        Initialize code assistant.
-
-        Args:
-            api_key: Anthropic API key (or from env)
-        """
-        self.client = Anthropic(api_key=api_key or os.getenv("ANTHROPIC_API_KEY"))
-        self.roles = RoleLibrary()
-        self.conversation_history: List[Dict] = []
-
-    def detect_clarifications_needed(self, request: str) -> List[str]:
-        """
-        Detect if request needs clarification.
-
-        Args:
-            request: User request
-
-        Returns:
-            List of clarification questions (empty if none needed)
-        """
-        system = """Identify if this coding request is clear enough to execute.
-Respond with JSON: {"questions": ["question1", ...]}
-If clear, return empty list."""
-
-        prompt = f"Request: {request}\n\nWhat clarifications are needed?"
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4",
-            max_tokens=500,
-            temperature=0.0,
-            system=system,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        text = response.content[0].text
-        start = text.find("{")
-        end = text.rfind("}") + 1
-        data = json.loads(text[start:end])
-
-        return data.get("questions", [])
-
-    def plan(self, request: str, **params) -> PlanOutput:
-        """
-        Create implementation plan.
-
-        Args:
-            request: Coding request
-            **params: Override defaults
-
-        Returns:
-            Validated plan
-        """
-        merged_params = {**self.DEFAULTS, **params}
-
-        prompt = f"""Request: {request}
-
-Language: {merged_params['language']}
-Style: {merged_params['style']}
-
-Create a detailed implementation plan:"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4",
-            max_tokens=1500,
-            temperature=0.3,
-            system=self.roles.PLANNER,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        text = response.content[0].text
-        start = text.find("{")
-        end = text.rfind("}") + 1
-        data = json.loads(text[start:end])
-
-        return PlanOutput(**data)
-
-    def code(self, plan: PlanOutput) -> CodeOutput:
-        """
-        Generate code from plan.
-
-        Args:
-            plan: Implementation plan
-
-        Returns:
-            Validated code output
-        """
-        steps_text = "\n".join(f"{i+1}. {s}" for i, s in enumerate(plan.steps))
-
-        prompt = f"""Implement this plan in {plan.language}:
-
-{steps_text}
-
-Provide complete, working code:"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4",
-            max_tokens=3000,
-            temperature=0.5,
-            system=self.roles.CODER,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        text = response.content[0].text
-
-        # Extract code from markdown blocks if present
-        if "```" in text:
-            code_start = text.find("```") + 3
-            # Skip language identifier
-            if "\n" in text[code_start:]:
-                code_start = text.find("\n", code_start) + 1
-            code_end = text.find("```", code_start)
-            code = text[code_start:code_end].strip()
-            explanation = text[:text.find("```")].strip()
-        else:
-            code = text
-            explanation = "Code implementation"
-
-        return CodeOutput(
-            code=code,
-            language=plan.language,
-            explanation=explanation or "Code implementation"
-        )
-
-    def review(self, code_output: CodeOutput) -> ReviewOutput:
-        """
-        Review generated code.
-
-        Args:
-            code_output: Generated code to review
-
-        Returns:
-            Validated review
-        """
-        prompt = f"""Review this {code_output.language} code:
-
-```{code_output.language}
-{code_output.code}
-```python
-
-Evaluate quality:"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4",
-            max_tokens=1500,
-            temperature=0.0,
-            system=self.roles.REVIEWER,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        text = response.content[0].text
-        start = text.find("{")
-        end = text.rfind("}") + 1
-        data = json.loads(text[start:end])
-
-        return ReviewOutput(**data)
-
-    def process_request(
-        self,
-        request: str,
-        clarifications: Dict[str, str] = None,
-        **overrides
-    ) -> Dict[str, Any]:
-        """
-        Process complete coding request through full workflow.
-
-        Args:
-            request: Coding request
-            clarifications: Answers to clarification questions
-            **overrides: Override default parameters
-
-        Returns:
-            Dict with result and metadata
-
-        Example:
-            >>> assistant = CodeAssistant()
-            >>> result = assistant.process_request(
-            ...     "Create a function to validate email addresses",
-            ...     language="Python",
-            ...     min_quality_score=8
-            ... )
-            >>> print(result['code'])
-        """
-        print("="*70)
-        print("CODE ASSISTANT WORKFLOW")
-        print("="*70)
-
-        # Step 1: Check for clarifications needed
-        print("\n[1. CHECKING FOR AMBIGUITIES]")
-        questions = self.detect_clarifications_needed(request)
-
-        if questions and not clarifications:
-            print(f"  Clarification needed:")
-            for i, q in enumerate(questions, 1):
-                print(f"    {i}. {q}")
-            return {
-                "status": "needs_clarification",
-                "questions": questions
-            }
-
-        print("  No clarifications needed. Proceeding...")
-
-        # Step 2: Plan
-        print("\n[2. PLANNING]")
-        plan = self.plan(request, **overrides)
-        print(f"  Language: {plan.language}")
-        print(f"  Steps: {len(plan.steps)}")
-        print(f"  Complexity: {plan.complexity}")
-
-        # Step 3: Generate code
-        print("\n[3. CODING]")
-        code_output = self.code(plan)
-        print(f"  Generated {len(code_output.code)} characters of code")
-
-        # Step 4: Review
-        print("\n[4. REVIEWING]")
-        review = self.review(code_output)
-        print(f"  Score: {review.score}/10")
-        print(f"  Approved: {review.approved}")
-
-        if review.issues:
-            print(f"  Issues: {len(review.issues)}")
-
-        # Check quality threshold
-        min_score = overrides.get("min_quality_score", self.DEFAULTS["min_quality_score"])
-
-        if review.score < min_score:
-            print(f"\n  [WARNING] Score below threshold ({min_score})")
-
-        # Return complete result
-        return {
-            "status": "completed",
-            "code": code_output.code,
-            "language": code_output.language,
-            "explanation": code_output.explanation,
-            "plan": plan.dict(),
-            "review": review.dict(),
-            "approved": review.approved and review.score >= min_score
-        }
-
-
-# Example usage
-if __name__ == "__main__":
-    assistant = CodeAssistant()
-
-    # Example 1: Clear request
-    request1 = "Create a Python function to calculate the Fibonacci sequence up to n terms"
-
-    result1 = assistant.process_request(
-        request1,
-        language="Python",
-        min_quality_score=7
-    )
-
-    if result1["status"] == "completed":
-        print("\n" + "="*70)
-        print("FINAL CODE")
-        print("="*70)
-        print(result1["code"])
-        print(f"\nApproved: {result1['approved']}")
-        print(f"Review score: {result1['review']['score']}/10")
-
-    # Example 2: Request needing clarification
-    print("\n\n" + "="*70)
-    print("EXAMPLE 2: Ambiguous Request")
-    print("="*70)
-
-    request2 = "Write a sorting function"
-
-    result2 = assistant.process_request(request2)
-
-    if result2["status"] == "needs_clarification":
-        print("\nClarification questions:")
-        for q in result2["questions"]:
-            print(f"  - {q}")
-
-        # Provide clarifications and retry
-        clarifications = {
-            "What programming language?": "Python",
-            "What sorting algorithm?": "Quick sort",
-            "What data type to sort?": "List of integers"
-        }
-
-        print("\nRetrying with clarifications...")
-        result2_clarified = assistant.process_request(
-            request2,
-            clarifications=clarifications
-        )
-
-        if result2_clarified["status"] == "completed":
-            print("\n[SUCCESS] Code generated")
-            print(f"Score: {result2_clarified['review']['score']}/10")
-```bash
-
----
-
-## Summary
-
-You now have four essential building blocks:
-
-1. **Roles:** Specialized personas for different tasks
-2. **Prompt Packs:** Reusable, shareable prompt templates (Skills format)
-3. **Contracts:** Structured I/O with JSON schemas
-4. **Ambiguity Handling:** Strategies for unclear inputs
-
-These blocks compose into any workflow pattern. In the next section, we'll explore 15 battle-tested patterns built from these foundations.
-
----
-
-## References
-
-1. Anthropic. *Anthropic Skills.* https://www.anthropic.com/news/skills
-2. White, J., et al. (2023). *A Prompt Pattern Catalog.* Persona Pattern, Template Pattern.
-3. Anthropic. *Building Effective Agents.* Handling ambiguity guidelines.
-4. LangChain. *Agents and Tools.* https://python.langchain.com/docs/modules/agents/
-
----
-
-# Section 4: Patterns and Architectures
-
-## Introduction
-
-You've learned core concepts and building blocks. Now we'll explore **15 battle-tested patterns** documented in Gang-of-Four format—reusable solutions to recurring problems in prompt-driven agent workflows.
-
-This section provides:
-- **Pattern catalog overview** with classification
-- **When to use which pattern** (decision guide)
-- **Pattern relationships** and composition strategies
-- **References to detailed pattern documentation**
-
-All patterns are fully documented in `/research/03a-patterns-gof-formatted/` with implementations, examples, and known uses.
-
----
-
-## Pattern Classification
-
-Patterns are organized into three categories:
-
-### **Category 1: Reasoning Patterns** (5 patterns)
-How individual LLM calls structure their thinking.
-
-1. Chain-of-Thought (CoT)
-2. Tree-of-Thoughts (ToT)
-3. Self-Consistency
-4. ReAct (Reasoning + Acting)
-5. Reflexion
-
-### **Category 2: Orchestration Patterns** (6 patterns)
-How multiple steps/agents coordinate in workflows.
-
-6. Planner-Executor-Critic (PEC)
-7. Sequential Workflow
-8. Prompt Chaining
-9. Orchestrator-Worker
-10. Hierarchical Workflow
-11. Routing
-
-### **Category 3: Capability Patterns** (4 patterns)
-Specialized capabilities like memory and knowledge retrieval.
-
-12. Memory Patterns
 13. Vector Store RAG
 14. Clarifier-Loop
 15. Modular Prompt Packs (Skills)
@@ -4869,11 +3229,6 @@ In **Section 5: Advanced Concepts**, we'll explore:
 
 Then **Section 6: Case Studies** demonstrates these patterns in real-world applications.
 
----
-
-*Section draft: 2025-10-19*
-*Word count: ~2,400 words*
-*Status: Ready for integration*
 ---
 
 # Section 5: Advanced Concepts
@@ -5595,8 +3950,15 @@ class CircuitBreaker:
 - **Quality gates:** Human approval before final output
 - **Learning signals:** Human feedback improves future performance
 
+Fully autonomous agents are powerful but risky. Human-in-the-loop patterns inject human judgment at critical points, combining AI efficiency with human oversight. The challenge: design interventions that add value without becoming bottlenecks.
+
 ### LangGraph HITL Pattern
 
+LangGraph's checkpoint system enables elegant HITL workflows: the graph pauses execution at designated "interrupt" nodes, persists state to a database, and resumes when human input arrives (minutes or hours later). This asynchronous pattern works well for approval workflows where humans review outputs before irreversible actions execute.
+
+The implementation below demonstrates conditional routing: the workflow automatically approves low-stakes outputs but pauses high-stakes operations for human review. Notice the `is_high_stakes()` function (lines 5716-5741)—it analyzes output content to determine risk level, triggering approval only when necessary. This selective approach maintains velocity while ensuring safety.
+
+Pay attention to the state persistence: LangGraph's `SqliteSaver` checkpoints workflow state, enabling resumption after human review. In production, replace the simulated `get_human_approval()` with real notification systems (Slack, email, dashboards) that alert reviewers and capture their decisions.
 ```python
 """
 LangGraph Human-in-the-Loop Pattern
@@ -5613,230 +3975,9 @@ class WorkflowState(TypedDict):
     task: str
     output: str
     human_approval_needed: bool
-    approved: bool
-    feedback: str
-    iteration: int
 
+# ... (224 lines of trace omitted) ...
 
-def is_high_stakes(output: str) -> bool:
-    """
-    Determine if output requires human approval.
-
-    Args:
-        output: Generated content to evaluate
-
-    Returns:
-        True if output requires human review
-    """
-    # Check for high-stakes indicators
-    high_stakes_keywords = [
-        "financial", "transaction", "payment", "medical",
-        "legal", "delete", "terminate", "irreversible"
-    ]
-
-    output_lower = output.lower()
-    for keyword in high_stakes_keywords:
-        if keyword in output_lower:
-            return True
-
-    # Additional checks: length, confidence scores, etc.
-    if len(output) > 5000:  # Very long outputs
-        return True
-
-    return False
-
-
-def agent_node(state: WorkflowState) -> WorkflowState:
-    """
-    Primary agent node that generates output.
-
-    Args:
-        state: Current workflow state
-
-    Returns:
-        Updated state with generated output
-    """
-    client = anthropic.Anthropic()
-
-    # Generate output based on task
-    response = client.messages.create(
-        model="claude-sonnet-4-5",
-        max_tokens=2000,
-        messages=[{
-            "role": "user",
-            "content": f"Task: {state['task']}\n\nGenerate a detailed response."
-        }]
-    )
-
-    output = response.content[0].text
-
-    # Update state with output
-    state["output"] = output
-    state["iteration"] = state.get("iteration", 0) + 1
-
-    # Check if approval needed
-    if is_high_stakes(output):
-        state["human_approval_needed"] = True
-        print(f"⚠️  High-stakes output detected. Requesting human approval...")
-    else:
-        state["human_approval_needed"] = False
-        state["approved"] = True  # Auto-approve low-stakes outputs
-
-    return state
-
-
-def human_approval_node(state: WorkflowState) -> WorkflowState:
-    """
-    Node that pauses workflow for human approval.
-
-    This node blocks execution and waits for human input.
-    In production, this would:
-    1. Send notification (email, Slack, dashboard alert)
-    2. Store state in checkpoint
-    3. Resume when human provides approval/feedback
-
-    Args:
-        state: Current workflow state
-
-    Returns:
-        Updated state with approval decision
-    """
-    print("\n" + "="*60)
-    print("HUMAN APPROVAL REQUIRED")
-    print("="*60)
-    print(f"\nTask: {state['task']}")
-    print(f"\nGenerated Output:\n{state['output'][:500]}...")
-    print("\n" + "-"*60)
-
-    # In production, this would integrate with:
-    # - Slack API for notifications
-    # - Web dashboard for review interface
-    # - Email alerts with approval links
-
-    # Simulated human approval (in production, this blocks until response)
-    approval_response = get_human_approval(state["output"])
-
-    state["approved"] = approval_response["approved"]
-    state["feedback"] = approval_response.get("feedback", "")
-
-    if state["approved"]:
-        print("✅ Output APPROVED by human reviewer")
-    else:
-        print("❌ Output REJECTED. Feedback:", state["feedback"])
-
-    return state
-
-
-def get_human_approval(output: str) -> dict:
-    """
-    Simulate human approval process.
-
-    In production, this would:
-    - Send notification to reviewer
-    - Wait for async response (minutes/hours)
-    - Retrieve approval decision from database
-
-    Args:
-        output: Content awaiting approval
-
-    Returns:
-        Dictionary with approval decision and optional feedback
-    """
-    # Simulated approval logic (replace with actual human interaction)
-    # Production: query approval system, block on database poll/webhook
-
-    print("\nSimulating human review...")
-    print("Options: (a)pprove, (r)eject")
-
-    # For demonstration, auto-approve after showing output
-    # In real system: wait for actual human input via UI/API
-    return {
-        "approved": True,
-        "feedback": "Looks good, approved for execution."
-    }
-
-
-def should_get_approval(state: WorkflowState) -> Literal["approve", "execute"]:
-    """
-    Routing function to determine next node.
-
-    Args:
-        state: Current workflow state
-
-    Returns:
-        Next node name based on approval requirement
-    """
-    if state.get("human_approval_needed", False):
-        return "approve"
-    else:
-        return "execute"
-
-
-def execute_node(state: WorkflowState) -> WorkflowState:
-    """
-    Final execution node that runs after approval.
-
-    Args:
-        state: Current workflow state
-
-    Returns:
-        Updated state after execution
-    """
-    print(f"\n✓ Executing approved action...")
-    print(f"Output delivered: {state['output'][:200]}...")
-    return state
-
-
-# Build the workflow graph
-def create_hitl_workflow():
-    """
-    Create a LangGraph workflow with human-in-the-loop approval.
-
-    Returns:
-        Compiled StateGraph ready for execution
-    """
-    # Initialize with persistent checkpoint for resumption
-    checkpointer = SqliteSaver.from_conn_string(":memory:")
-
-    # Build graph
-    workflow = StateGraph(WorkflowState)
-
-    # Add nodes
-    workflow.add_node("agent", agent_node)
-    workflow.add_node("approval", human_approval_node)
-    workflow.add_node("execute", execute_node)
-
-    # Set entry point
-    workflow.set_entry_point("agent")
-
-    # Add conditional routing based on approval requirement
-    workflow.add_conditional_edges(
-        "agent",
-        should_get_approval,
-        {
-            "approve": "approval",
-            "execute": "execute"
-        }
-    )
-
-    # After approval, route based on decision
-    workflow.add_edge("approval", "execute")
-    workflow.add_edge("execute", END)
-
-    # Compile with checkpoint for state persistence
-    app = workflow.compile(checkpointer=checkpointer)
-
-    return app
-
-
-# Example usage
-if __name__ == "__main__":
-    # Create workflow
-    app = create_hitl_workflow()
-
-    # Test with high-stakes task
-    initial_state = {
-        "task": "Draft a financial transaction approval for $50,000 payment",
         "output": "",
         "human_approval_needed": False,
         "approved": False,
@@ -5858,6 +3999,11 @@ if __name__ == "__main__":
 
 #### Pattern 1: Pre-Execution Approval
 
+Pre-execution approval shifts human review earlier in the workflow: instead of approving outputs, humans approve *plans* before any actions execute. This is superior for irreversible operations (database deletions, API calls, deployments) because it prevents mistakes rather than cleaning up after them.
+
+The pattern works by having agents generate detailed execution plans (step-by-step actions with parameters and risk assessments), presenting these plans to humans for review, and only proceeding when approved. This enables humans to spot logical errors, unsafe parameters, or missing considerations before compute and external APIs are invoked.
+
+This implementation uses dataclasses to structure plans clearly (`ActionStep` and `ExecutionPlan`), making them easy for both humans and code to inspect. The risk assessment per step enables selective review—humans can focus on high-risk steps while auto-approving routine operations.
 ```python
 """
 Pre-Execution Approval Pattern
@@ -5874,303 +4020,9 @@ from datetime import datetime
 class ActionStep:
     """Represents a single action in an execution plan."""
     step_number: int
-    description: str
-    tool: str
-    parameters: Dict[str, Any]
-    risk_level: str  # "low", "medium", "high"
-    estimated_cost: float
 
+# ... (297 lines of trace omitted) ...
 
-@dataclass
-class ExecutionPlan:
-    """Complete execution plan requiring approval."""
-    goal: str
-    steps: List[ActionStep]
-    total_estimated_cost: float
-    estimated_duration_minutes: int
-    created_at: datetime
-    approved: bool = False
-    approved_by: str = ""
-
-
-class PlanningAgent:
-    """Agent that generates execution plans for complex tasks."""
-
-    def __init__(self):
-        self.client = anthropic.Anthropic()
-
-    def plan(self, goal: str) -> ExecutionPlan:
-        """
-        Generate a detailed execution plan for the given goal.
-
-        Args:
-            goal: High-level objective to accomplish
-
-        Returns:
-            Structured execution plan with steps and cost estimates
-        """
-        # Generate plan using LLM
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=2000,
-            messages=[{
-                "role": "user",
-                "content": f"""Generate a detailed execution plan for this goal:
-
-Goal: {goal}
-
-Provide a step-by-step plan with:
-1. Action description
-2. Tool to use
-3. Parameters needed
-4. Risk level (low/medium/high)
-5. Estimated cost
-
-Format as numbered steps."""
-            }]
-        )
-
-        plan_text = response.content[0].text
-
-        # Parse plan into structured format
-        steps = self._parse_plan_steps(plan_text)
-
-        # Calculate totals
-        total_cost = sum(step.estimated_cost for step in steps)
-        total_duration = len(steps) * 5  # Estimate 5 min per step
-
-        return ExecutionPlan(
-            goal=goal,
-            steps=steps,
-            total_estimated_cost=total_cost,
-            estimated_duration_minutes=total_duration,
-            created_at=datetime.now()
-        )
-
-    def _parse_plan_steps(self, plan_text: str) -> List[ActionStep]:
-        """Parse LLM-generated plan into structured steps."""
-        # Simplified parser - in production, use more robust parsing
-        steps = []
-
-        # Mock parsing - real implementation would extract from plan_text
-        sample_steps = [
-            ActionStep(1, "Search for relevant documentation", "web_search",
-                      {"query": "API documentation"}, "low", 0.01),
-            ActionStep(2, "Analyze code repository", "code_analysis",
-                      {"repo": "main"}, "low", 0.05),
-            ActionStep(3, "Execute database migration", "db_migrate",
-                      {"migration": "add_users_table"}, "high", 0.10),
-            ActionStep(4, "Deploy to production", "deploy",
-                      {"environment": "prod"}, "high", 0.20),
-        ]
-
-        return sample_steps
-
-
-def human_approves(plan: ExecutionPlan) -> bool:
-    """
-    Present plan to human for approval.
-
-    In production, this would:
-    - Display plan in web UI or send to Slack
-    - Highlight high-risk steps
-    - Show cost and time estimates
-    - Wait for explicit approval/rejection
-
-    Args:
-        plan: Execution plan to review
-
-    Returns:
-        True if approved, False if rejected
-    """
-    print("\n" + "="*70)
-    print("EXECUTION PLAN REQUIRES APPROVAL")
-    print("="*70)
-    print(f"\nGoal: {plan.goal}")
-    print(f"Total Steps: {len(plan.steps)}")
-    print(f"Estimated Cost: ${plan.total_estimated_cost:.2f}")
-    print(f"Estimated Duration: {plan.estimated_duration_minutes} minutes")
-    print("\nDetailed Steps:")
-    print("-"*70)
-
-    for step in plan.steps:
-        risk_emoji = "🟢" if step.risk_level == "low" else \
-                     "🟡" if step.risk_level == "medium" else "🔴"
-
-        print(f"\n{risk_emoji} Step {step.step_number}: {step.description}")
-        print(f"   Tool: {step.tool}")
-        print(f"   Parameters: {step.parameters}")
-        print(f"   Risk Level: {step.risk_level.upper()}")
-        print(f"   Estimated Cost: ${step.estimated_cost:.2f}")
-
-    print("\n" + "-"*70)
-    print("\n⚠️  High-risk steps detected!" if any(
-        s.risk_level == "high" for s in plan.steps
-    ) else "✓ All steps are low-risk")
-
-    # Simulate human decision
-    # In production: wait for actual human input via API/UI
-    print("\nWaiting for human approval...")
-
-    # Auto-reject plans with high-risk steps for demonstration
-    has_high_risk = any(s.risk_level == "high" for s in plan.steps)
-
-    if has_high_risk:
-        print("❌ Plan contains high-risk steps. Requiring revision.")
-        return False
-    else:
-        print("✅ Plan approved by human reviewer")
-        return True
-
-
-def human_revise(plan: ExecutionPlan) -> ExecutionPlan:
-    """
-    Allow human to revise rejected plan.
-
-    In production:
-    - Provide UI for editing steps
-    - Allow removing/reordering steps
-    - Adjust parameters
-    - Add safety checks
-
-    Args:
-        plan: Original rejected plan
-
-    Returns:
-        Revised plan incorporating human feedback
-    """
-    print("\n" + "="*70)
-    print("PLAN REVISION REQUIRED")
-    print("="*70)
-    print("\nHuman reviewer is modifying the plan...")
-
-    # Simulate human revision
-    # In production: actual human would edit via UI
-    revised_steps = []
-
-    for step in plan.steps:
-        if step.risk_level == "high":
-            # Add safety check before high-risk actions
-            safety_check = ActionStep(
-                step_number=step.step_number,
-                description=f"Verify preconditions for: {step.description}",
-                tool="safety_check",
-                parameters={"original_step": step.step_number},
-                risk_level="low",
-                estimated_cost=0.01
-            )
-            revised_steps.append(safety_check)
-
-        revised_steps.append(step)
-
-    # Renumber steps
-    for i, step in enumerate(revised_steps, 1):
-        step.step_number = i
-
-    revised_plan = ExecutionPlan(
-        goal=plan.goal,
-        steps=revised_steps,
-        total_estimated_cost=sum(s.estimated_cost for s in revised_steps),
-        estimated_duration_minutes=len(revised_steps) * 5,
-        created_at=datetime.now()
-    )
-
-    print(f"✓ Plan revised: Added {len(revised_steps) - len(plan.steps)} safety checks")
-
-    return revised_plan
-
-
-class Executor:
-    """Executes approved plans step by step."""
-
-    def execute(self, plan: ExecutionPlan) -> Dict[str, Any]:
-        """
-        Execute an approved plan.
-
-        Args:
-            plan: Approved execution plan
-
-        Returns:
-            Execution results for each step
-        """
-        if not plan.approved:
-            raise ValueError("Cannot execute unapproved plan!")
-
-        print(f"\n🚀 Executing plan: {plan.goal}")
-        print(f"   Approved by: {plan.approved_by}")
-        print(f"   Total steps: {len(plan.steps)}\n")
-
-        results = []
-
-        for step in plan.steps:
-            print(f"⏳ Executing step {step.step_number}: {step.description}...")
-
-            # Simulate execution
-            result = {
-                "step": step.step_number,
-                "description": step.description,
-                "status": "success",
-                "output": f"Completed {step.tool} with {step.parameters}"
-            }
-
-            results.append(result)
-            print(f"   ✓ Step {step.step_number} completed\n")
-
-        print(f"✅ Plan execution complete! {len(results)} steps successful.")
-
-        return {
-            "goal": plan.goal,
-            "total_steps": len(results),
-            "successful_steps": len(results),
-            "results": results
-        }
-
-
-def workflow_with_plan_approval(goal: str) -> Dict[str, Any]:
-    """
-    Complete workflow with pre-execution approval.
-
-    This pattern ensures humans review plans before any actions execute,
-    preventing costly or dangerous operations from running automatically.
-
-    Args:
-        goal: High-level objective
-
-    Returns:
-        Execution results
-    """
-    planner = PlanningAgent()
-    executor = Executor()
-
-    # Step 1: Generate plan
-    print(f"📋 Planning for goal: {goal}\n")
-    plan = planner.plan(goal)
-
-    # Step 2: Get human approval
-    max_revision_attempts = 3
-    approved = False
-
-    for attempt in range(max_revision_attempts):
-        if human_approves(plan):
-            approved = True
-            plan.approved = True
-            plan.approved_by = "Human Reviewer"
-            break
-        else:
-            if attempt < max_revision_attempts - 1:
-                print(f"\n🔄 Revision attempt {attempt + 1}/{max_revision_attempts}")
-                plan = human_revise(plan)
-            else:
-                print("\n❌ Max revision attempts reached. Aborting.")
-                return {"status": "aborted", "reason": "approval_denied"}
-
-    if not approved:
-        return {"status": "aborted", "reason": "no_approval"}
-
-    # Step 3: Execute approved plan
-    results = executor.execute(plan)
-
-    return results
 
 
 # Example usage
@@ -6189,7 +4041,6 @@ if __name__ == "__main__":
 ```
 
 #### Pattern 2: Post-Execution Review
-
 ```python
 """
 Post-Execution Review Pattern
@@ -6206,266 +4057,9 @@ from datetime import datetime
 class ReviewFeedback:
     """Human feedback on generated output."""
     approved: bool
-    quality_score: int  # 1-10
-    comments: str
-    requested_changes: list[str]
-    reviewer_name: str
-    reviewed_at: datetime
 
+# ... (260 lines of trace omitted) ...
 
-class ReviewAgent:
-    """Agent that generates outputs subject to human review."""
-
-    def __init__(self):
-        self.client = anthropic.Anthropic()
-        self.max_refinement_iterations = 3
-
-    def execute(self, task: str) -> str:
-        """
-        Generate initial output for the given task.
-
-        Args:
-            task: Task description
-
-        Returns:
-            Generated output
-        """
-        print(f"🔄 Executing task: {task}\n")
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=3000,
-            messages=[{
-                "role": "user",
-                "content": f"""Complete this task with high quality:
-
-Task: {task}
-
-Requirements:
-- Be thorough and accurate
-- Use clear, professional language
-- Include specific details and examples
-- Organize information logically"""
-            }]
-        )
-
-        output = response.content[0].text
-        print(f"✓ Initial output generated ({len(output)} characters)\n")
-
-        return output
-
-    def refine(self, original_output: str, feedback: ReviewFeedback) -> str:
-        """
-        Refine output based on human feedback.
-
-        Args:
-            original_output: Original generated output
-            feedback: Human review feedback
-
-        Returns:
-            Refined output incorporating feedback
-        """
-        print(f"🔧 Refining output based on feedback...")
-        print(f"   Quality score: {feedback.quality_score}/10")
-        print(f"   Comments: {feedback.comments}")
-        print(f"   Requested changes: {len(feedback.requested_changes)}\n")
-
-        # Build refinement prompt with specific feedback
-        changes_list = "\n".join([
-            f"- {change}" for change in feedback.requested_changes
-        ])
-
-        refinement_prompt = f"""Review and improve this output based on human feedback.
-
-Original Output:
-{original_output}
-
-Human Reviewer Feedback:
-Quality Score: {feedback.quality_score}/10
-Comments: {feedback.comments}
-
-Specific Changes Requested:
-{changes_list}
-
-Generate an improved version that addresses all feedback while maintaining the strengths of the original."""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=3000,
-            messages=[{
-                "role": "user",
-                "content": refinement_prompt
-            }]
-        )
-
-        refined_output = response.content[0].text
-        print(f"✓ Output refined ({len(refined_output)} characters)\n")
-
-        return refined_output
-
-
-def human_review(output: str, iteration: int = 1) -> ReviewFeedback:
-    """
-    Simulate human review of generated output.
-
-    In production, this would:
-    - Display output in review UI
-    - Collect structured feedback
-    - Track reviewer identity and time
-    - Store feedback history
-
-    Args:
-        output: Generated output to review
-        iteration: Current refinement iteration
-
-    Returns:
-        Structured review feedback
-    """
-    print("\n" + "="*70)
-    print(f"HUMAN REVIEW REQUIRED (Iteration {iteration})")
-    print("="*70)
-    print("\nGenerated Output:")
-    print("-"*70)
-    print(output[:500] + ("..." if len(output) > 500 else ""))
-    print("-"*70)
-    print(f"\nFull length: {len(output)} characters")
-    print(f"Word count: ~{len(output.split())} words\n")
-
-    # Simulate human review process
-    # In production: actual human would review via web UI
-    print("Human reviewer is evaluating the output...")
-
-    # Simulate different feedback based on iteration
-    if iteration == 1:
-        # First iteration: request improvements
-        feedback = ReviewFeedback(
-            approved=False,
-            quality_score=6,
-            comments="Good start, but needs more detail and better organization.",
-            requested_changes=[
-                "Add more specific examples",
-                "Improve section organization with clear headings",
-                "Expand the conclusion with actionable recommendations",
-                "Verify all factual claims"
-            ],
-            reviewer_name="Sarah Johnson",
-            reviewed_at=datetime.now()
-        )
-        print(f"\n❌ Output NOT APPROVED (Score: {feedback.quality_score}/10)")
-        print(f"   Reviewer: {feedback.reviewer_name}")
-        print(f"   Feedback: {feedback.comments}")
-
-    elif iteration == 2:
-        # Second iteration: minor changes needed
-        feedback = ReviewFeedback(
-            approved=False,
-            quality_score=8,
-            comments="Much better! Just a few minor improvements needed.",
-            requested_changes=[
-                "Fix typo in paragraph 3",
-                "Add one more example in section 2"
-            ],
-            reviewer_name="Sarah Johnson",
-            reviewed_at=datetime.now()
-        )
-        print(f"\n🟡 Output NEEDS MINOR CHANGES (Score: {feedback.quality_score}/10)")
-        print(f"   Reviewer: {feedback.reviewer_name}")
-        print(f"   Feedback: {feedback.comments}")
-
-    else:
-        # Third iteration: approve
-        feedback = ReviewFeedback(
-            approved=True,
-            quality_score=9,
-            comments="Excellent work! All feedback addressed. Ready to publish.",
-            requested_changes=[],
-            reviewer_name="Sarah Johnson",
-            reviewed_at=datetime.now()
-        )
-        print(f"\n✅ Output APPROVED (Score: {feedback.quality_score}/10)")
-        print(f"   Reviewer: {feedback.reviewer_name}")
-        print(f"   Feedback: {feedback.comments}")
-
-    return feedback
-
-
-def workflow_with_review(task: str) -> Dict[str, Any]:
-    """
-    Complete workflow with post-execution human review.
-
-    This pattern generates output first, then iteratively refines
-    based on human feedback until approved or max iterations reached.
-
-    Args:
-        task: Task to complete
-
-    Returns:
-        Final output and review metadata
-    """
-    agent = ReviewAgent()
-
-    # Step 1: Generate initial output
-    print("="*70)
-    print("WORKFLOW: POST-EXECUTION REVIEW")
-    print("="*70)
-    print(f"\nTask: {task}\n")
-
-    output = agent.execute(task)
-
-    # Step 2: Iterative review and refinement
-    iteration = 1
-    feedback = None
-    refinement_history = []
-
-    while iteration <= agent.max_refinement_iterations:
-        # Get human review
-        feedback = human_review(output, iteration)
-
-        # Store refinement history
-        refinement_history.append({
-            "iteration": iteration,
-            "quality_score": feedback.quality_score,
-            "approved": feedback.approved,
-            "changes_requested": len(feedback.requested_changes)
-        })
-
-        if feedback.approved:
-            print(f"\n✅ Output approved after {iteration} iteration(s)!")
-            break
-
-        # Refine if not approved and iterations remain
-        if iteration < agent.max_refinement_iterations:
-            print(f"\n🔄 Refinement iteration {iteration}/{agent.max_refinement_iterations}")
-            output = agent.refine(output, feedback)
-            iteration += 1
-        else:
-            print(f"\n⚠️  Max iterations ({agent.max_refinement_iterations}) reached.")
-            print("   Output may not meet quality standards.")
-            break
-
-    # Step 3: Return final output with metadata
-    return {
-        "output": output,
-        "approved": feedback.approved if feedback else False,
-        "final_quality_score": feedback.quality_score if feedback else 0,
-        "total_iterations": iteration,
-        "refinement_history": refinement_history,
-        "final_feedback": feedback.comments if feedback else "",
-        "reviewer": feedback.reviewer_name if feedback else ""
-    }
-
-
-# Example usage
-if __name__ == "__main__":
-    # Test with a task requiring review
-    task = """Write a comprehensive guide on implementing CI/CD pipelines
-    for a Python web application. Include best practices, common pitfalls,
-    and tool recommendations."""
-
-    result = workflow_with_review(task)
-
-    print("\n" + "="*70)
-    print("WORKFLOW COMPLETE")
     print("="*70)
     print(f"\nStatus: {'APPROVED' if result['approved'] else 'NOT APPROVED'}")
     print(f"Final Quality Score: {result['final_quality_score']}/10")
@@ -6482,6 +4076,14 @@ if __name__ == "__main__":
     print(f"\nFirst 300 characters of final output:")
     print(result['output'][:300] + "...")
 ```
+
+### HITL: The Safety Net for Autonomous Systems
+
+Human-in-the-loop patterns are essential for production agent systems, but they require careful design. The key insight: not every decision needs human review—selective intervention maintains velocity while preventing catastrophic errors.
+
+The three patterns demonstrated (runtime approval, pre-execution approval, feedback loops) represent different intervention points. Choose based on reversibility: runtime approval for outputs that can be regenerated, pre-execution approval for actions that can't be undone, and feedback loops for continuous improvement. Most production systems combine all three, routing different decisions to appropriate review mechanisms.
+
+The challenge with HITL is avoiding "alert fatigue"—if everything requires approval, humans rubber-stamp without reading. Design selective triggers (risk scoring, confidence thresholds, keyword detection) that escalate only genuine edge cases. Well-designed HITL feels invisible 95% of the time and invaluable the other 5%.
 
 ---
 
@@ -6840,7 +4442,6 @@ When users report problems, first step is gathering reproduction information: Wh
 ### Reduce Latency
 
 #### Technique 1: Parallel Execution
-
 ```python
 """
 Parallel Execution for Latency Reduction
@@ -6857,206 +4458,9 @@ from dataclasses import dataclass
 class TaskResult:
     """Result from a parallel task execution."""
     task_id: str
-    input: str
-    output: str
-    duration_seconds: float
-    success: bool
-    error: str = ""
 
+# ... (200 lines of trace omitted) ...
 
-class ParallelLLMExecutor:
-    """Execute multiple LLM tasks in parallel to reduce total latency."""
-
-    def __init__(self, max_concurrent: int = 5):
-        """
-        Initialize parallel executor.
-
-        Args:
-            max_concurrent: Maximum number of concurrent API calls
-        """
-        self.client = anthropic.AsyncAnthropic()
-        self.max_concurrent = max_concurrent
-        self.semaphore = asyncio.Semaphore(max_concurrent)
-
-    async def async_llm_call(self, task: str, task_id: str) -> TaskResult:
-        """
-        Make a single async LLM call with rate limiting.
-
-        Args:
-            task: Task prompt
-            task_id: Unique identifier for this task
-
-        Returns:
-            TaskResult with output and metadata
-        """
-        start_time = time.time()
-
-        try:
-            # Semaphore ensures we don't exceed max_concurrent calls
-            async with self.semaphore:
-                response = await self.client.messages.create(
-                    model="claude-sonnet-4-5",
-                    max_tokens=1000,
-                    messages=[{
-                        "role": "user",
-                        "content": task
-                    }]
-                )
-
-                output = response.content[0].text
-                duration = time.time() - start_time
-
-                return TaskResult(
-                    task_id=task_id,
-                    input=task,
-                    output=output,
-                    duration_seconds=duration,
-                    success=True
-                )
-
-        except Exception as e:
-            duration = time.time() - start_time
-            return TaskResult(
-                task_id=task_id,
-                input=task,
-                output="",
-                duration_seconds=duration,
-                success=False,
-                error=str(e)
-            )
-
-    async def parallel_workers(self, tasks: List[str]) -> List[TaskResult]:
-        """
-        Execute multiple independent tasks in parallel.
-
-        This dramatically reduces latency compared to sequential execution:
-        - Sequential: sum of all task durations
-        - Parallel: max of all task durations (plus small overhead)
-
-        Args:
-            tasks: List of task prompts to execute
-
-        Returns:
-            List of TaskResult objects with outputs
-        """
-        print(f"Executing {len(tasks)} tasks in parallel...")
-        print(f"Max concurrent: {self.max_concurrent}\n")
-
-        overall_start = time.time()
-
-        # Create task IDs
-        task_objects = [
-            self.async_llm_call(task, f"task_{i}")
-            for i, task in enumerate(tasks)
-        ]
-
-        # Execute all tasks concurrently
-        results = await asyncio.gather(*task_objects, return_exceptions=True)
-
-        overall_duration = time.time() - overall_start
-
-        # Filter out any exceptions
-        valid_results = [r for r in results if isinstance(r, TaskResult)]
-
-        # Print summary
-        successful = sum(1 for r in valid_results if r.success)
-        print(f"\n✅ Completed {successful}/{len(tasks)} tasks successfully")
-        print(f"⏱️  Total time: {overall_duration:.2f}s")
-        print(f"📊 Average per-task: {overall_duration/len(tasks):.2f}s")
-
-        # Calculate what sequential would have been
-        total_task_time = sum(r.duration_seconds for r in valid_results)
-        sequential_estimate = total_task_time
-        speedup = sequential_estimate / overall_duration if overall_duration > 0 else 0
-
-        print(f"🚀 Speedup: {speedup:.1f}x faster than sequential")
-        print(f"   (Sequential estimate: {sequential_estimate:.2f}s)\n")
-
-        return valid_results
-
-
-def run_parallel_comparison():
-    """
-    Demonstrate parallel vs sequential execution with timing comparison.
-    """
-    # Define independent tasks
-    tasks = [
-        "Summarize the concept of quantum computing in 2 sentences.",
-        "List 3 benefits of microservices architecture.",
-        "Explain what a binary search tree is in simple terms.",
-        "What are the main differences between TCP and UDP?",
-        "Describe the purpose of Docker containers."
-    ]
-
-    print("="*70)
-    print("PARALLEL EXECUTION DEMO")
-    print("="*70)
-    print(f"\nTasks to execute: {len(tasks)}")
-    print(f"Execution mode: Parallel (max 3 concurrent)\n")
-
-    # Run parallel execution
-    executor = ParallelLLMExecutor(max_concurrent=3)
-    results = asyncio.run(executor.parallel_workers(tasks))
-
-    # Display results
-    print("\nResults:")
-    print("-"*70)
-
-    for result in results:
-        status = "✓" if result.success else "✗"
-        print(f"\n{status} {result.task_id} ({result.duration_seconds:.2f}s)")
-        print(f"  Input: {result.input[:60]}...")
-
-        if result.success:
-            print(f"  Output: {result.output[:100]}...")
-        else:
-            print(f"  Error: {result.error}")
-
-    return results
-
-
-async def sequential_workers(tasks: List[str]) -> List[TaskResult]:
-    """
-    Execute tasks sequentially for comparison.
-
-    Args:
-        tasks: List of task prompts
-
-    Returns:
-        List of TaskResult objects
-    """
-    print(f"Executing {len(tasks)} tasks sequentially...\n")
-
-    executor = ParallelLLMExecutor(max_concurrent=1)
-    overall_start = time.time()
-
-    results = []
-    for i, task in enumerate(tasks):
-        result = await executor.async_llm_call(task, f"task_{i}")
-        results.append(result)
-        print(f"  Completed {i+1}/{len(tasks)}: {result.duration_seconds:.2f}s")
-
-    overall_duration = time.time() - overall_start
-
-    print(f"\n✅ All tasks completed")
-    print(f"⏱️  Total time: {overall_duration:.2f}s")
-    print(f"📊 Average per-task: {overall_duration/len(tasks):.2f}s\n")
-
-    return results
-
-
-# Example usage demonstrating speedup
-if __name__ == "__main__":
-    # Parallel execution
-    print("="*70)
-    print("LATENCY OPTIMIZATION: PARALLEL vs SEQUENTIAL")
-    print("="*70)
-
-    run_parallel_comparison()
-
-    print("\n" + "="*70)
-    print("KEY TAKEAWAYS")
-    print("="*70)
     print("""
 Parallel Execution Benefits:
 • 3 tasks @ 2s each:
@@ -7075,297 +4479,39 @@ Parallel Execution Benefits:
 ```
 
 #### Technique 2: Caching
-
 ```python
-"""
-Response Caching for Cost and Latency Reduction
-Cache LLM responses to avoid redundant API calls for identical or similar prompts.
+**Full implementation:** See [`../code/examples/advanced/extracted_impl_21.py`](../code/examples/advanced/extracted_impl_21.py)
+
+**Key excerpt (30 lines):**
+
 """
 import hashlib
 import time
 import json
-from typing import Optional, Dict, Any
-from dataclasses import dataclass, asdict
-from datetime import datetime, timedelta
-import anthropic
 
+# ...
 
 @dataclass
 class CacheEntry:
     """Represents a cached LLM response."""
     prompt_hash: str
-    prompt: str
-    response: str
-    model: str
-    timestamp: datetime
-    token_count: int
-    cache_hits: int = 0
+
+# ...
 
 
 class CachedLLM:
     """
     LLM client with intelligent response caching.
 
-    Caching strategies:
-    1. Exact match caching - Same prompt returns cached response
-    2. TTL (Time-To-Live) - Cache entries expire after duration
-    3. LRU eviction - Remove least recently used when cache is full
-    """
+# ...
+
 
     def __init__(
         self,
         max_cache_size: int = 1000,
-        ttl_seconds: int = 3600,
-        enable_stats: bool = True
-    ):
-        """
-        Initialize cached LLM client.
 
-        Args:
-            max_cache_size: Maximum number of cached responses
-            ttl_seconds: Time-to-live for cache entries (default: 1 hour)
-            enable_stats: Track cache hit/miss statistics
-        """
-        self.client = anthropic.Anthropic()
-        self.cache: Dict[str, CacheEntry] = {}
-        self.max_cache_size = max_cache_size
-        self.ttl_seconds = ttl_seconds
-        self.enable_stats = enable_stats
+# ... (270 additional lines) ...
 
-        # Statistics
-        self.stats = {
-            "total_calls": 0,
-            "cache_hits": 0,
-            "cache_misses": 0,
-            "tokens_saved": 0,
-            "api_calls_saved": 0,
-            "cost_saved_usd": 0.0
-        }
-
-    def _compute_cache_key(self, prompt: str, model: str) -> str:
-        """
-        Compute deterministic cache key from prompt and model.
-
-        Args:
-            prompt: Input prompt
-            model: Model identifier
-
-        Returns:
-            Hash string for cache lookup
-        """
-        # Include model in key to differentiate between model responses
-        cache_input = f"{model}::{prompt}"
-        return hashlib.sha256(cache_input.encode()).hexdigest()
-
-    def _is_cache_valid(self, entry: CacheEntry) -> bool:
-        """
-        Check if cache entry is still valid based on TTL.
-
-        Args:
-            entry: Cache entry to validate
-
-        Returns:
-            True if entry is within TTL window
-        """
-        age_seconds = (datetime.now() - entry.timestamp).total_seconds()
-        return age_seconds < self.ttl_seconds
-
-    def _evict_oldest(self):
-        """Remove oldest cache entry when cache is full."""
-        if not self.cache:
-            return
-
-        # Find entry with oldest timestamp
-        oldest_key = min(
-            self.cache.keys(),
-            key=lambda k: self.cache[k].timestamp
-        )
-
-        print(f"⚠️  Cache full. Evicting oldest entry: {oldest_key[:8]}...")
-        del self.cache[oldest_key]
-
-    def call(
-        self,
-        prompt: str,
-        model: str = "claude-sonnet-4-5",
-        max_tokens: int = 1000
-    ) -> str:
-        """
-        Call LLM with caching.
-
-        Args:
-            prompt: Input prompt
-            model: Model to use
-            max_tokens: Maximum tokens in response
-
-        Returns:
-            LLM response (from cache or fresh API call)
-        """
-        self.stats["total_calls"] += 1
-
-        # Compute cache key
-        cache_key = self._compute_cache_key(prompt, model)
-
-        # Check cache
-        if cache_key in self.cache:
-            entry = self.cache[cache_key]
-
-            # Validate TTL
-            if self._is_cache_valid(entry):
-                # Cache hit!
-                entry.cache_hits += 1
-                self.stats["cache_hits"] += 1
-                self.stats["tokens_saved"] += entry.token_count
-                self.stats["api_calls_saved"] += 1
-
-                # Estimate cost saved (Claude Sonnet 4.5: ~$3 per 1M tokens)
-                cost_saved = (entry.token_count / 1_000_000) * 3.0
-                self.stats["cost_saved_usd"] += cost_saved
-
-                print(f"✓ Cache HIT ({entry.cache_hits} hits)")
-                print(f"  Saved ~{entry.token_count} tokens, ${cost_saved:.4f}")
-
-                return entry.response
-            else:
-                # Cache entry expired
-                print(f"⏰ Cache entry expired (TTL: {self.ttl_seconds}s)")
-                del self.cache[cache_key]
-
-        # Cache miss - call API
-        self.stats["cache_misses"] += 1
-        print(f"✗ Cache MISS - Calling API...")
-
-        start_time = time.time()
-
-        response = self.client.messages.create(
-            model=model,
-            max_tokens=max_tokens,
-            messages=[{
-                "role": "user",
-                "content": prompt
-            }]
-        )
-
-        duration = time.time() - start_time
-        response_text = response.content[0].text
-
-        # Count tokens (approximate)
-        token_count = response.usage.input_tokens + response.usage.output_tokens
-
-        print(f"  API call completed in {duration:.2f}s ({token_count} tokens)")
-
-        # Store in cache
-        if len(self.cache) >= self.max_cache_size:
-            self._evict_oldest()
-
-        self.cache[cache_key] = CacheEntry(
-            prompt_hash=cache_key,
-            prompt=prompt[:200],  # Store truncated prompt for debugging
-            response=response_text,
-            model=model,
-            timestamp=datetime.now(),
-            token_count=token_count,
-            cache_hits=0
-        )
-
-        return response_text
-
-    def get_stats(self) -> Dict[str, Any]:
-        """
-        Get cache performance statistics.
-
-        Returns:
-            Dictionary with cache metrics
-        """
-        hit_rate = (
-            self.stats["cache_hits"] / self.stats["total_calls"] * 100
-            if self.stats["total_calls"] > 0 else 0
-        )
-
-        return {
-            **self.stats,
-            "cache_hit_rate_percent": round(hit_rate, 2),
-            "cache_size": len(self.cache),
-            "max_cache_size": self.max_cache_size
-        }
-
-    def print_stats(self):
-        """Print formatted cache statistics."""
-        stats = self.get_stats()
-
-        print("\n" + "="*70)
-        print("CACHE STATISTICS")
-        print("="*70)
-        print(f"Total Calls:        {stats['total_calls']}")
-        print(f"Cache Hits:         {stats['cache_hits']}")
-        print(f"Cache Misses:       {stats['cache_misses']}")
-        print(f"Hit Rate:           {stats['cache_hit_rate_percent']}%")
-        print(f"Cache Size:         {stats['cache_size']}/{stats['max_cache_size']}")
-        print(f"\nAPI Calls Saved:    {stats['api_calls_saved']}")
-        print(f"Tokens Saved:       {stats['tokens_saved']:,}")
-        print(f"Cost Saved:         ${stats['cost_saved_usd']:.4f}")
-        print("="*70)
-
-    def clear_cache(self):
-        """Clear all cached entries."""
-        self.cache.clear()
-        print("Cache cleared.")
-
-
-# Example usage demonstrating caching benefits
-if __name__ == "__main__":
-    # Initialize cached LLM
-    llm = CachedLLM(max_cache_size=100, ttl_seconds=3600)
-
-    print("="*70)
-    print("CACHING DEMONSTRATION")
-    print("="*70)
-
-    # Simulate repeated queries (common in production)
-    queries = [
-        "What is Python?",
-        "Explain machine learning in simple terms.",
-        "What is Python?",  # Duplicate - will hit cache
-        "What are the benefits of cloud computing?",
-        "Explain machine learning in simple terms.",  # Duplicate - cache hit
-        "What is Python?",  # Third time - cache hit
-    ]
-
-    print(f"\nExecuting {len(queries)} queries (3 unique, 3 duplicates)...\n")
-
-    for i, query in enumerate(queries, 1):
-        print(f"\nQuery {i}: {query}")
-        print("-"*70)
-
-        response = llm.call(query)
-
-        print(f"Response preview: {response[:100]}...\n")
-
-    # Print statistics
-    llm.print_stats()
-
-    print("\n" + "="*70)
-    print("KEY INSIGHTS")
-    print("="*70)
-    print("""
-Caching Benefits:
-• Latency: Cache hits return instantly (no API call)
-• Cost: Avoid paying for duplicate requests
-• Rate limits: Reduce API call volume
-
-When to Cache:
-• FAQ systems with repeated questions
-• Documentation assistants with common queries
-• Multi-user applications with shared knowledge
-• Development/testing with repeated prompts
-
-Cache Strategies:
-• TTL: Expire entries after time period (handle stale data)
-• LRU: Evict least recently used when full
-• Semantic: Match similar (not just exact) prompts
-• Prompt caching: Use Anthropic's native prompt caching for
-  long system prompts
-    """)
 ```
 
 #### Technique 3: Prompt Compression
@@ -7546,622 +4692,107 @@ if __name__ == "__main__":
 ### Reduce Cost
 
 #### Technique 1: Model Routing
-
 ```python
-"""
-Smart Model Routing for Cost Optimization
-Route tasks to appropriate models based on complexity.
-Use cheaper models for simple tasks, expensive models only when needed.
+**Full implementation:** See [`../code/examples/advanced/extracted_impl_20.py`](../code/examples/advanced/extracted_impl_20.py)
+
+**Key excerpt (30 lines):**
+
 """
 import anthropic
 from typing import Literal, Dict, Any
 from dataclasses import dataclass
 
-
-@dataclass
-class ModelConfig:
-    """Configuration for a model including pricing."""
-    name: str
-    input_cost_per_1m: float  # Cost per 1M input tokens
-    output_cost_per_1m: float  # Cost per 1M output tokens
-    speed_category: str  # "fast", "medium", "slow"
-    capability_score: int  # 1-10 capability rating
-
-
-# Model configurations (example pricing)
-MODELS = {
-    "haiku": ModelConfig(
-        name="claude-haiku-3-5",
-        input_cost_per_1m=0.80,
-        output_cost_per_1m=4.00,
-        speed_category="fast",
-        capability_score=6
-    ),
-    "sonnet": ModelConfig(
-        name="claude-sonnet-4-5",
-        input_cost_per_1m=3.00,
-        output_cost_per_1m=15.00,
-        speed_category="medium",
-        capability_score=9
-    ),
-    "opus": ModelConfig(
-        name="claude-opus-4",
-        input_cost_per_1m=15.00,
-        output_cost_per_1m=75.00,
-        speed_category="slow",
-        capability_score=10
-    )
-}
+# ...
 
 
 class SmartModelRouter:
     """Route tasks to appropriate models based on complexity analysis."""
 
-    def __init__(self):
-        self.client = anthropic.Anthropic()
-        self.routing_stats = {
-            "haiku": 0,
-            "sonnet": 0,
-            "opus": 0,
-            "total_cost": 0.0
-        }
+
+# ...
+
 
     def classify_complexity(self, task: str) -> Literal["simple", "medium", "complex"]:
         """
         Classify task complexity using heuristics or a classifier model.
 
-        Args:
-            task: Task description
+# ...
 
-        Returns:
-            Complexity level
-        """
-        # Simple heuristics (in production, use a trained classifier)
-
-        # Check for complexity indicators
-        complex_keywords = [
-            "analyze", "compare", "evaluate", "design", "architect",
-            "optimize", "debug", "refactor", "prove", "derive"
-        ]
-
-        simple_keywords = [
-            "list", "what is", "define", "summarize", "extract"
-        ]
-
-        task_lower = task.lower()
-
-        # Count indicators
-        complex_count = sum(1 for kw in complex_keywords if kw in task_lower)
-        simple_count = sum(1 for kw in simple_keywords if kw in task_lower)
-
-        # Length-based heuristic
-        if len(task) > 500:
-            complexity_points = 2
-        elif len(task) > 200:
-            complexity_points = 1
-        else:
-            complexity_points = 0
-
-        # Decision logic
-        total_complexity = complexity_points + complex_count - simple_count
-
-        if total_complexity <= 0:
-            return "simple"
-        elif total_complexity <= 2:
-            return "medium"
-        else:
-            return "complex"
 
     def estimate_cost(
         self,
         model_key: str,
-        input_tokens: int,
-        output_tokens: int
-    ) -> float:
-        """
-        Estimate cost for a model call.
 
-        Args:
-            model_key: Model identifier (haiku/sonnet/opus)
-            input_tokens: Number of input tokens
-            output_tokens: Number of output tokens
+# ...
 
-        Returns:
-            Estimated cost in USD
-        """
-        model = MODELS[model_key]
-
-        input_cost = (input_tokens / 1_000_000) * model.input_cost_per_1m
-        output_cost = (output_tokens / 1_000_000) * model.output_cost_per_1m
-
-        return input_cost + output_cost
 
     def smart_model_selection(
         self,
         task: str,
-        force_complexity: str = None
-    ) -> str:
-        """
-        Route to appropriate model based on task complexity.
 
-        Args:
-            task: Task to execute
-            force_complexity: Override complexity detection
+# ...
 
-        Returns:
-            Model response
-        """
-        # Classify complexity
-        if force_complexity:
-            complexity = force_complexity
-            print(f"Complexity: {complexity} (forced)")
-        else:
-            complexity = self.classify_complexity(task)
-            print(f"Complexity: {complexity} (auto-detected)")
-
-        # Select model
-        if complexity == "simple":
-            model_key = "haiku"
-            max_tokens = 500
-        elif complexity == "medium":
-            model_key = "sonnet"
-            max_tokens = 1500
-        else:  # complex
-            model_key = "opus"
-            max_tokens = 3000
-
-        model = MODELS[model_key]
-        self.routing_stats[model_key] += 1
-
-        print(f"Routing to: {model.name}")
-        print(f"Speed: {model.speed_category} | Capability: {model.capability_score}/10")
-
-        # Estimate cost before calling
-        estimated_input_tokens = len(task) // 4
-        estimated_output_tokens = max_tokens // 2
-
-        estimated_cost = self.estimate_cost(
-            model_key,
-            estimated_input_tokens,
-            estimated_output_tokens
-        )
-
-        print(f"Estimated cost: ${estimated_cost:.6f}\n")
-
-        # Make API call
-        response = self.client.messages.create(
-            model=model.name,
-            max_tokens=max_tokens,
-            messages=[{
-                "role": "user",
-                "content": task
-            }]
-        )
-
-        # Calculate actual cost
-        actual_cost = self.estimate_cost(
-            model_key,
-            response.usage.input_tokens,
-            response.usage.output_tokens
-        )
-
-        self.routing_stats["total_cost"] += actual_cost
-
-        print(f"Actual cost: ${actual_cost:.6f}")
-        print(f"Tokens used: {response.usage.input_tokens} in, "
-              f"{response.usage.output_tokens} out\n")
-
-        return response.content[0].text
 
     def get_stats(self) -> Dict[str, Any]:
         """Get routing statistics."""
         total_requests = sum(
-            self.routing_stats[k]
-            for k in ["haiku", "sonnet", "opus"]
-        )
 
-        return {
-            "total_requests": total_requests,
-            "haiku_count": self.routing_stats["haiku"],
-            "sonnet_count": self.routing_stats["sonnet"],
-            "opus_count": self.routing_stats["opus"],
-            "total_cost_usd": self.routing_stats["total_cost"]
-        }
+# ... (265 additional lines) ...
 
-    def print_stats(self):
-        """Print routing statistics."""
-        stats = self.get_stats()
-
-        print("\n" + "="*70)
-        print("MODEL ROUTING STATISTICS")
-        print("="*70)
-        print(f"Total Requests:     {stats['total_requests']}")
-        print(f"  Haiku (simple):   {stats['haiku_count']}")
-        print(f"  Sonnet (medium):  {stats['sonnet_count']}")
-        print(f"  Opus (complex):   {stats['opus_count']}")
-        print(f"\nTotal Cost:         ${stats['total_cost_usd']:.4f}")
-
-        # Calculate what cost would be if all used Opus
-        if stats['total_requests'] > 0:
-            avg_cost = stats['total_cost_usd'] / stats['total_requests']
-            opus_cost_estimate = stats['total_requests'] * avg_cost * 5
-
-            savings = opus_cost_estimate - stats['total_cost_usd']
-            savings_pct = (savings / opus_cost_estimate * 100) if opus_cost_estimate > 0 else 0
-
-            print(f"Estimated Savings:  ${savings:.4f} ({savings_pct:.1f}% vs all Opus)")
-
-        print("="*70)
-
-
-# Example usage
-if __name__ == "__main__":
-    router = SmartModelRouter()
-
-    print("="*70)
-    print("SMART MODEL ROUTING DEMONSTRATION")
-    print("="*70 + "\n")
-
-    # Test tasks with different complexity levels
-    tasks = [
-        ("What is Python?", None),  # Simple
-        ("List 3 benefits of microservices.", None),  # Simple
-        ("Explain the differences between REST and GraphQL APIs.", None),  # Medium
-        ("Design a scalable architecture for a real-time chat application.", None),  # Complex
-        ("What is 2+2?", None),  # Simple
-    ]
-
-    for i, (task, complexity) in enumerate(tasks, 1):
-        print(f"\n{'='*70}")
-        print(f"Task {i}: {task}")
-        print('='*70 + "\n")
-
-        response = router.smart_model_selection(task, complexity)
-
-        print(f"Response preview: {response[:150]}...\n")
-
-    # Print final statistics
-    router.print_stats()
-
-    print("\n" + "="*70)
-    print("KEY INSIGHTS")
-    print("="*70)
-    print("""
-Model Routing Benefits:
-• Cost: Use cheap models for simple tasks (Haiku: $0.80/1M vs Opus: $15/1M)
-• Speed: Fast models for simple tasks reduce latency
-• Quality: Complex tasks get most capable model
-
-Routing Strategies:
-• Keyword-based: Detect complexity from task keywords
-• Classifier: Train ML model to predict task complexity
-• Hybrid: Start with cheap model, escalate if needed
-• User-specified: Let users choose speed vs quality tradeoff
-
-Typical Savings:
-• 60-80% cost reduction vs always using most capable model
-• 2-3x speedup for simple tasks using fast models
-    """)
 ```
 
 #### Technique 2: Early Termination
-
 ```python
-"""
-Early Termination for Cost Reduction
-Stop iterative refinement as soon as quality threshold is met.
-Avoid unnecessary refinement iterations when output is already good enough.
+**Full implementation:** See [`../code/examples/advanced/extracted_impl_19.py`](../code/examples/advanced/extracted_impl_19.py)
+
+**Key excerpt (30 lines):**
+
 """
 import anthropic
 from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
 
+# ...
 
-@dataclass
 class IterationResult:
     """Result from a single iteration."""
     iteration: int
     output: str
-    quality_score: int  # 1-10
-    cost_usd: float
-    meets_threshold: bool
-    evaluation_feedback: str
+
+# ...
 
 
 class EarlyTerminationWorkflow:
     """
     Workflow that terminates as soon as quality threshold is met.
 
-    This prevents wasting resources on unnecessary refinement when
-    the output is already good enough for the use case.
-    """
+# ...
+
 
     def __init__(self, quality_threshold: int = 7, max_iterations: int = 5):
         """
         Initialize workflow.
 
-        Args:
-            quality_threshold: Minimum quality score (1-10) to accept
-            max_iterations: Maximum refinement iterations
-        """
-        self.client = anthropic.Anthropic()
-        self.quality_threshold = quality_threshold
-        self.max_iterations = max_iterations
+# ...
+
 
     def generate(self, task: str, previous_attempt: Optional[str] = None) -> str:
         """
         Generate or refine output.
 
-        Args:
-            task: Task description
-            previous_attempt: Previous output to refine (if any)
+# ...
 
-        Returns:
-            Generated or refined output
-        """
-        if previous_attempt is None:
-            # Initial generation
-            prompt = f"""Complete this task with high quality:
-
-Task: {task}
-
-Provide a thorough, well-structured response."""
-
-        else:
-            # Refinement
-            prompt = f"""Improve this output for the task:
-
-Task: {task}
-
-Current output:
-{previous_attempt}
-
-Generate an improved version with better quality, clarity, and completeness."""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=2000,
-            messages=[{
-                "role": "user",
-                "content": prompt
-            }]
-        )
-
-        return response.content[0].text
 
     def evaluate(self, task: str, output: str) -> Dict[str, Any]:
         """
         Evaluate output quality.
 
-        In production, this could use:
-        - Human evaluators
-        - Automated metrics (BLEU, ROUGE, etc.)
-        - LLM-as-judge
-        - Domain-specific validators
+# ...
 
-        Args:
-            task: Original task
-            output: Generated output to evaluate
-
-        Returns:
-            Evaluation results with score and feedback
-        """
-        # Use LLM as judge (fast automated evaluation)
-        response = self.client.messages.create(
-            model="claude-haiku-3-5",  # Use cheaper model for evaluation
-            max_tokens=500,
-            messages=[{
-                "role": "user",
-                "content": f"""Evaluate this output on a scale of 1-10.
-
-Task: {task}
-
-Output to evaluate:
-{output}
-
-Provide:
-1. Score (1-10)
-2. Brief feedback on strengths and weaknesses
-
-Format:
-Score: [number]
-Feedback: [your feedback]"""
-            }]
-        )
-
-        eval_text = response.content[0].text
-
-        # Parse score (simplified - in production, use structured output)
-        try:
-            # Extract score
-            if "Score:" in eval_text:
-                score_line = [line for line in eval_text.split("\n") if "Score:" in line][0]
-                score = int(score_line.split(":")[1].strip().split()[0])
-            else:
-                score = 5  # Default if parsing fails
-
-            # Extract feedback
-            if "Feedback:" in eval_text:
-                feedback = eval_text.split("Feedback:")[1].strip()
-            else:
-                feedback = eval_text
-
-        except:
-            score = 5
-            feedback = eval_text
-
-        return {
-            "score": min(10, max(1, score)),  # Clamp to 1-10
-            "feedback": feedback,
-            "meets_threshold": score >= self.quality_threshold
-        }
 
     def execute_until_sufficient_quality(self, task: str) -> Dict[str, Any]:
         """
         Execute task with early termination when quality threshold is met.
-
-        This is the key cost optimization: stop as soon as output is
-        good enough, rather than always doing max iterations.
-
-        Args:
-            task: Task to execute
-
-        Returns:
-            Final output and execution metadata
-        """
-        print("="*70)
-        print("EARLY TERMINATION WORKFLOW")
-        print("="*70)
-        print(f"\nTask: {task}")
-        print(f"Quality threshold: {self.quality_threshold}/10")
-        print(f"Max iterations: {self.max_iterations}\n")
-
-        output = None
-        iteration_history: List[IterationResult] = []
-        total_cost = 0.0
-
-        for iteration in range(1, self.max_iterations + 1):
-            print(f"\n{'='*70}")
-            print(f"Iteration {iteration}/{self.max_iterations}")
-            print('='*70)
-
-            # Generate output
-            print(f"\nGenerating{'(refining)' if output else ''}...")
-            output = self.generate(task, previous_attempt=output)
-
-            print(f"Output length: {len(output)} characters")
-
-            # Evaluate output
-            print("\nEvaluating quality...")
-            evaluation = self.evaluate(task, output)
-
-            score = evaluation["score"]
-            feedback = evaluation["feedback"]
-            meets_threshold = evaluation["meets_threshold"]
-
-            # Estimate cost (rough approximation)
-            iteration_cost = 0.01  # Simplified
-            total_cost += iteration_cost
-
-            # Store iteration result
-            iteration_result = IterationResult(
-                iteration=iteration,
-                output=output,
-                quality_score=score,
-                cost_usd=iteration_cost,
-                meets_threshold=meets_threshold,
-                evaluation_feedback=feedback[:100] + "..." if len(feedback) > 100 else feedback
-            )
-            iteration_history.append(iteration_result)
-
-            # Display evaluation
-            print(f"\nQuality Score: {score}/10")
-            print(f"Feedback: {feedback[:150]}...")
-
-            # Early termination check
-            if meets_threshold:
-                print(f"\n✅ QUALITY THRESHOLD MET!")
-                print(f"   Terminating early at iteration {iteration}/{self.max_iterations}")
-                print(f"   Saved {self.max_iterations - iteration} unnecessary iterations")
-
-                iterations_saved = self.max_iterations - iteration
-                cost_saved = iterations_saved * 0.01
-
-                print(f"   Estimated cost saved: ${cost_saved:.4f}")
-                break
-            else:
-                print(f"\n⏭️  Quality below threshold ({score} < {self.quality_threshold})")
-                if iteration < self.max_iterations:
-                    print(f"   Continuing to iteration {iteration + 1}...")
-                else:
-                    print(f"   Max iterations reached.")
-
-        # Summary
-        print(f"\n{'='*70}")
-        print("EXECUTION COMPLETE")
-        print('='*70)
-        print(f"\nTotal iterations: {len(iteration_history)}")
-        print(f"Final quality score: {iteration_history[-1].quality_score}/10")
-        print(f"Total cost: ${total_cost:.4f}")
-
-        # Calculate potential waste if we always did max iterations
-        if len(iteration_history) < self.max_iterations:
-            wasted_iterations = self.max_iterations - len(iteration_history)
-            wasted_cost = wasted_iterations * 0.01
-            savings_pct = (wasted_cost / (total_cost + wasted_cost)) * 100
-
-            print(f"\nEarly termination savings:")
-            print(f"  Iterations saved: {wasted_iterations}")
-            print(f"  Cost saved: ${wasted_cost:.4f} ({savings_pct:.1f}% savings)")
-
-        return {
-            "final_output": output,
-            "final_score": iteration_history[-1].quality_score,
-            "iterations_used": len(iteration_history),
-            "max_iterations": self.max_iterations,
-            "total_cost_usd": total_cost,
-            "threshold_met": iteration_history[-1].meets_threshold,
-            "iteration_history": iteration_history
-        }
-
-
-# Example usage
-if __name__ == "__main__":
-    workflow = EarlyTerminationWorkflow(
-        quality_threshold=7,
-        max_iterations=5
-    )
-
-    # Test with a task
-    task = """Write a guide on best practices for API design.
-    Include sections on REST principles, versioning, error handling,
-    and documentation."""
-
-    result = workflow.execute_until_sufficient_quality(task)
-
-    print("\n" + "="*70)
-    print("FINAL RESULTS")
-    print("="*70)
-    print(f"\nThreshold met: {result['threshold_met']}")
-    print(f"Iterations used: {result['iterations_used']}/{result['max_iterations']}")
-    print(f"Final quality: {result['final_score']}/10")
-    print(f"Total cost: ${result['total_cost_usd']:.4f}")
-
-    print("\n\nIteration breakdown:")
-    for iteration_result in result['iteration_history']:
-        status = "✅" if iteration_result.meets_threshold else "❌"
-        print(f"  {status} Iteration {iteration_result.iteration}: "
-              f"Score {iteration_result.quality_score}/10 "
-              f"(${iteration_result.cost_usd:.4f})")
-
-    print("\n\nFinal output preview:")
-    print(result['final_output'][:300] + "...")
-
-    print("\n" + "="*70)
-    print("KEY INSIGHTS")
-    print("="*70)
-    print("""
-Early Termination Benefits:
-• Cost savings: Stop refining when quality is sufficient
-• Latency reduction: Fewer iterations = faster completion
-• Resource efficiency: Don't waste compute on marginal improvements
-
-When to Use:
-• Iterative refinement workflows (Reflexion, PEC)
-• Content generation with quality thresholds
-• Multi-attempt generation (Self-Consistency variants)
-• Development/testing with "good enough" criteria
-
-Best Practices:
-• Set realistic thresholds (7/10 often sufficient vs perfect 10/10)
-• Use cheap evaluation (Haiku as judge, automated metrics)
-• Track savings to demonstrate value
-• A/B test thresholds to find optimal quality/cost tradeoff
-
-Typical Savings:
-• 30-50% cost reduction in iterative workflows
-• 40-60% latency improvement when terminating early
-    """)
 ```
 
 ## 6. Anti-patterns
@@ -8339,12 +4970,6 @@ Advanced techniques for production systems:
 
 ---
 
-*Section draft: 2025-10-19*
-*Word count: ~2,200 words*
-*Status: Ready for integration*
-
----
-
 # Section 6: Case Studies
 
 ## Introduction
@@ -8389,7 +5014,6 @@ Router (classify question type)
 ```
 
 ### Implementation
-
 ```python
 """
 Documentation Q&A System - Case Study 1
@@ -8406,218 +5030,9 @@ from collections import Counter
 class Document:
     """A documentation chunk with metadata."""
     id: str
-    title: str
-    content: str
-    section: str
-    tokens: List[str] = field(default_factory=list)
 
+# ... (212 lines of trace omitted) ...
 
-@dataclass
-class ConversationTurn:
-    """A single Q&A turn in conversation."""
-    question: str
-    answer: str
-    context_used: List[str]
-
-
-class SimpleVectorStore:
-    """Simple vector store using token-based similarity."""
-
-    def __init__(self):
-        self.documents: List[Document] = []
-
-    def add_document(self, doc: Document):
-        """Add a document to the store."""
-        self.documents.append(doc)
-
-    def search(self, query: str, top_k: int = 3,
-               section_filter: Optional[str] = None) -> List[Tuple[Document, float]]:
-        """Search for relevant documents."""
-        query_tokens = self._tokenize(query)
-
-        # Filter by section if specified
-        docs = self.documents
-        if section_filter:
-            docs = [d for d in docs if section_filter.lower() in d.section.lower()]
-
-        # Score all documents
-        scored = []
-        for doc in docs:
-            score = self._compute_similarity(query_tokens, doc.tokens)
-            scored.append((doc, score))
-
-        # Sort by score and return top_k
-        scored.sort(key=lambda x: x[1], reverse=True)
-        return scored[:top_k]
-
-    def _tokenize(self, text: str) -> List[str]:
-        """Simple word tokenization."""
-        return re.findall(r'\b\w+\b', text.lower())
-
-    def _compute_similarity(self, query_tokens: List[str],
-                           doc_tokens: List[str]) -> float:
-        """Compute similarity using token overlap."""
-        if not query_tokens or not doc_tokens:
-            return 0.0
-
-        query_counts = Counter(query_tokens)
-        doc_counts = Counter(doc_tokens)
-
-        overlap = sum(min(query_counts[t], doc_counts[t])
-                     for t in query_counts if t in doc_counts)
-
-        return overlap / len(query_tokens)
-
-
-class ConversationMemory:
-    """Maintains conversation history for context."""
-
-    def __init__(self, max_turns: int = 5):
-        self.max_turns = max_turns
-        self.turns: List[ConversationTurn] = []
-
-    def add_turn(self, question: str, answer: str, context_used: List[str]):
-        """Add a conversation turn."""
-        turn = ConversationTurn(
-            question=question,
-            answer=answer,
-            context_used=context_used
-        )
-        self.turns.append(turn)
-
-        # Keep only recent turns
-        if len(self.turns) > self.max_turns:
-            self.turns = self.turns[-self.max_turns:]
-
-    def get_context(self, max_chars: int = 1000) -> str:
-        """Get conversation context for LLM prompt."""
-        if not self.turns:
-            return ""
-
-        context_parts = ["Previous conversation:\n"]
-        current_length = len(context_parts[0])
-
-        # Add turns from most recent backwards
-        for turn in reversed(self.turns):
-            turn_text = f"Q: {turn.question}\nA: {turn.answer}\n\n"
-
-            if current_length + len(turn_text) > max_chars:
-                break
-
-            context_parts.insert(1, turn_text)
-            current_length += len(turn_text)
-
-        return "".join(context_parts)
-
-
-class QueryRouter:
-    """Routes queries to appropriate documentation sections."""
-
-    def route(self, query: str) -> Optional[str]:
-        """Determine which section to search based on keywords."""
-        query_lower = query.lower()
-
-        routes = {
-            'coroutines': ['coroutine', 'async def', 'await'],
-            'event loop': ['event loop', 'run', 'asyncio.run'],
-            'tasks': ['task', 'create_task', 'gather', 'concurrent'],
-            'streams': ['stream', 'tcp', 'server', 'network'],
-            'error handling': ['error', 'exception', 'timeout', 'cancel']
-        }
-
-        # Score each route
-        scores = []
-        for section, keywords in routes.items():
-            score = sum(1 for keyword in keywords if keyword in query_lower)
-            scores.append((section, score))
-
-        # Get best match
-        scores.sort(key=lambda x: x[1], reverse=True)
-        return scores[0][0] if scores[0][1] > 0 else None
-
-
-class DocumentationQA:
-    """Documentation Q&A with RAG, memory, and routing."""
-
-    def __init__(self, vector_store: SimpleVectorStore, client):
-        self.vector_store = vector_store
-        self.client = client
-        self.memory = ConversationMemory(max_turns=5)
-        self.router = QueryRouter()
-
-    def ask(self, question: str) -> str:
-        """Answer a question about the documentation."""
-        # Step 1: Route query to appropriate section
-        section = self.router.route(question)
-
-        # Step 2: Retrieve relevant documents (RAG)
-        results = self.vector_store.search(
-            question, top_k=3, section_filter=section
-        )
-
-        # Step 3: Build context from retrieved docs
-        context_parts = []
-        doc_titles = []
-
-        for doc, score in results:
-            if score > 0.1:  # Minimum relevance threshold
-                context_parts.append(f"# {doc.title}\n\n{doc.content}")
-                doc_titles.append(doc.title)
-
-        context = "\n\n---\n\n".join(context_parts)
-
-        # Step 4: Add conversation memory
-        memory_context = self.memory.get_context(max_chars=800)
-
-        # Step 5: Generate answer with LLM
-        answer = self._generate_answer(question, context, memory_context)
-
-        # Step 6: Update memory
-        self.memory.add_turn(question, answer, doc_titles)
-
-        return answer
-
-    def _generate_answer(self, question: str, context: str,
-                         memory_context: str) -> str:
-        """Generate answer using LLM with retrieved context."""
-        system_prompt = """You are a helpful documentation assistant.
-Answer questions based on the provided documentation context. Be:
-- Accurate: Only use info from the docs
-- Concise: Keep answers under 150 words
-- Practical: Include code examples when helpful
-- Clear: Explain technical concepts simply
-
-If the docs don't contain the answer, say so."""
-
-        user_prompt = f"""
-{memory_context}
-
-Documentation context:
-{context[:4000]}
-
-Question: {question}
-
-Answer:"""
-
-        answer = self.client.complete(
-            prompt=user_prompt.strip(),
-            system=system_prompt.strip(),
-            temperature=0.3,
-            max_tokens=500
-        )
-
-        return answer.strip()
-
-
-# Example usage
-if __name__ == "__main__":
-    from common import create_client
-
-    # Initialize system
-    client = create_client()
-    vector_store = SimpleVectorStore()
-
-    # Load documents
     doc = Document(
         id="asyncio-intro",
         title="Introduction to Asyncio",
@@ -8690,7 +5105,6 @@ Critic: Assess overall PR quality
 ```
 
 ### Implementation
-
 ```python
 """
 Code Review Assistant - Case Study 2
@@ -8707,360 +5121,9 @@ class ReviewFinding:
     """Represents a single code review finding."""
     severity: str  # critical, high, medium, low, info
     category: str  # security, performance, style, docs
-    line_number: Optional[int]
-    issue: str
-    recommendation: str
-    code_snippet: Optional[str] = None
 
+# ... (354 lines of trace omitted) ...
 
-@dataclass
-class ReviewResult:
-    """Result from a code review."""
-    file_path: str
-    findings: List[ReviewFinding] = field(default_factory=list)
-    summary: str = ""
-    score: float = 0.0  # 0-100
-
-
-@dataclass
-class ReviewPlan:
-    """Plan for reviewing code files."""
-    files: List[str]
-    review_aspects: List[str]
-    priority_order: List[str]
-    rationale: str
-
-
-class CodeReviewPlanner:
-    """Planner component of PEC pattern - creates review strategy."""
-
-    def __init__(self, client):
-        self.client = client
-
-    def create_review_plan(self, files: List[str]) -> ReviewPlan:
-        """Create a strategic plan for reviewing the given files."""
-        system_prompt = """You are a code review planning expert.
-Given a list of files, create a strategic review plan.
-
-Identify:
-1. Which aspects to review (security, performance, style, documentation)
-2. Priority order for reviewing files
-3. Rationale for the approach
-
-Focus on maximizing review value and catching critical issues first."""
-
-        user_prompt = f"""Create a review plan for these files:
-
-{chr(10).join(f'- {f}' for f in files)}
-
-Return a structured plan with:
-1. Review aspects (security, performance, style, docs)
-2. Priority order (which files first and why)
-3. Rationale for this approach
-
-Be concise but thorough."""
-
-        response = self.client.complete(
-            prompt=user_prompt,
-            system=system_prompt,
-            temperature=0.7,
-            max_tokens=1500
-        )
-
-        # Parse response into structured plan
-        aspects = self._extract_aspects(response)
-        priority = self._extract_priority(response, files)
-
-        return ReviewPlan(
-            files=priority,
-            review_aspects=aspects,
-            priority_order=priority,
-            rationale=response
-        )
-
-    def _extract_aspects(self, response: str) -> List[str]:
-        """Extract review aspects from response."""
-        aspects = []
-        keywords = {
-            'security': 'security',
-            'performance': 'performance',
-            'style': 'style',
-            'documentation': 'documentation'
-        }
-
-        response_lower = response.lower()
-        for keyword, aspect in keywords.items():
-            if keyword in response_lower and aspect not in aspects:
-                aspects.append(aspect)
-
-        # Default if none found
-        if not aspects:
-            aspects = ['security', 'performance', 'style', 'documentation']
-
-        return aspects
-
-    def _extract_priority(self, response: str, files: List[str]) -> List[str]:
-        """Extract priority order from response."""
-        priority = []
-
-        # Files mentioned in response come first
-        for file in files:
-            filename = Path(file).name
-            if filename in response:
-                priority.append(file)
-
-        # Add remaining files
-        for file in files:
-            if file not in priority:
-                priority.append(file)
-
-        return priority
-
-
-class CodeReviewOrchestrator:
-    """Orchestrator managing specialized review workers."""
-
-    def __init__(self, client, workers: Dict[str, Any]):
-        self.client = client
-        self.workers = workers
-
-    def review_file(self, file_path: str, aspects: List[str]) -> ReviewResult:
-        """Orchestrate review of a file across multiple aspects."""
-        # Read file content
-        with open(file_path, 'r', encoding='utf-8') as f:
-            code = f.read()
-
-        result = ReviewResult(file_path=file_path)
-
-        # Delegate to each specialized worker (parallel in production)
-        for aspect in aspects:
-            if aspect in self.workers:
-                worker = self.workers[aspect]
-                findings = worker.review(code, file_path)
-                result.findings.extend(findings)
-
-        # Calculate overall score
-        result.score = self._calculate_score(result.findings)
-        result.summary = self._summarize_findings(result.findings)
-
-        return result
-
-    def _calculate_score(self, findings: List[ReviewFinding]) -> float:
-        """Calculate quality score based on findings."""
-        if not findings:
-            return 100.0
-
-        deductions = {
-            'critical': 20,
-            'high': 10,
-            'medium': 5,
-            'low': 2,
-            'info': 0
-        }
-
-        total_deduction = sum(deductions.get(f.severity, 0) for f in findings)
-        return max(0.0, 100.0 - total_deduction)
-
-    def _summarize_findings(self, findings: List[ReviewFinding]) -> str:
-        """Create summary of findings."""
-        if not findings:
-            return "No issues found."
-
-        severity_counts = {}
-        for finding in findings:
-            severity_counts[finding.severity] = severity_counts.get(
-                finding.severity, 0
-            ) + 1
-
-        parts = [f"{count} {sev}" for sev, count in severity_counts.items()]
-        return f"Found: {', '.join(parts)}"
-
-
-class CodeReviewCritic:
-    """Critic component of PEC pattern - evaluates review quality."""
-
-    def __init__(self, client):
-        self.client = client
-
-    def evaluate_review(self, results: List[ReviewResult]) -> Dict[str, Any]:
-        """Evaluate quality of code review results."""
-        system_prompt = """You are a code review quality critic.
-Evaluate the thoroughness and accuracy of code reviews.
-
-Consider:
-1. Coverage - Did review catch important issues?
-2. Balance - Right mix of severity levels?
-3. Actionability - Are recommendations clear?
-4. False positives - Any questionable findings?
-
-Provide constructive feedback to improve review quality."""
-
-        # Prepare summary of results
-        summary = self._summarize_results(results)
-
-        user_prompt = f"""Evaluate this code review:
-
-{summary}
-
-Provide:
-1. Overall quality score (0-100)
-2. Strengths of the review
-3. Gaps or missed issues
-4. Recommendations for improvement
-
-Be specific and constructive."""
-
-        response = self.client.complete(
-            prompt=user_prompt,
-            system=system_prompt,
-            temperature=0.5,
-            max_tokens=2000
-        )
-
-        return {
-            'evaluation': response,
-            'quality_score': self._extract_score(response),
-            'summary': summary
-        }
-
-    def _summarize_results(self, results: List[ReviewResult]) -> str:
-        """Create summary of review results."""
-        lines = [f"Files reviewed: {len(results)}", ""]
-
-        total_findings = sum(len(r.findings) for r in results)
-        lines.append(f"Total findings: {total_findings}")
-
-        # Count by severity and category
-        severity_counts = {}
-        category_counts = {}
-
-        for result in results:
-            for finding in result.findings:
-                severity_counts[finding.severity] = (
-                    severity_counts.get(finding.severity, 0) + 1
-                )
-                category_counts[finding.category] = (
-                    category_counts.get(finding.category, 0) + 1
-                )
-
-        lines.append("\nBy severity:")
-        for sev, count in sorted(severity_counts.items()):
-            lines.append(f"  {sev}: {count}")
-
-        lines.append("\nBy category:")
-        for cat, count in sorted(category_counts.items()):
-            lines.append(f"  {cat}: {count}")
-
-        return "\n".join(lines)
-
-    def _extract_score(self, response: str) -> float:
-        """Extract quality score from response."""
-        import re
-
-        patterns = [r'(\d+)/100', r'score[:\s]+(\d+)', r'quality[:\s]+(\d+)']
-
-        for pattern in patterns:
-            match = re.search(pattern, response, re.IGNORECASE)
-            if match:
-                return float(match.group(1))
-
-        return 75.0  # Default
-
-
-class CodeReviewAssistant:
-    """
-    Main assistant orchestrating the complete review process.
-    Combines PEC pattern with Orchestrator-Worker delegation.
-    """
-
-    def __init__(self, client, workers: Dict[str, Any]):
-        self.client = client
-        self.planner = CodeReviewPlanner(client)
-        self.orchestrator = CodeReviewOrchestrator(client, workers)
-        self.critic = CodeReviewCritic(client)
-
-    def review_pr(self, files: List[str], verbose: bool = True) -> Dict[str, Any]:
-        """
-        Perform comprehensive code review using PEC pattern.
-
-        Args:
-            files: List of file paths to review
-            verbose: Print progress information
-
-        Returns:
-            Dictionary with review results and evaluation
-        """
-        # Step 1: Plan (PEC - Planner)
-        if verbose:
-            print("Planning review strategy...")
-
-        plan = self.planner.create_review_plan(files)
-
-        if verbose:
-            print(f"Review aspects: {', '.join(plan.review_aspects)}")
-            print(f"Files prioritized: {len(plan.priority_order)}\n")
-
-        # Step 2: Execute (PEC - Executor via Orchestrator)
-        if verbose:
-            print("Executing review...")
-
-        results = []
-        for i, file_path in enumerate(plan.priority_order, 1):
-            if verbose:
-                filename = Path(file_path).name
-                print(f"  [{i}/{len(files)}] {filename}")
-
-            result = self.orchestrator.review_file(file_path, plan.review_aspects)
-            results.append(result)
-
-        # Step 3: Critique (PEC - Critic)
-        if verbose:
-            print("\nEvaluating review quality...")
-
-        evaluation = self.critic.evaluate_review(results)
-
-        if verbose:
-            print(f"Quality score: {evaluation['quality_score']:.1f}/100\n")
-
-        return {
-            'plan': plan,
-            'results': results,
-            'evaluation': evaluation,
-            'summary': self._create_summary(results)
-        }
-
-    def _create_summary(self, results: List[ReviewResult]) -> str:
-        """Create human-readable summary."""
-        total_findings = sum(len(r.findings) for r in results)
-        avg_score = (
-            sum(r.score for r in results) / len(results) if results else 0
-        )
-
-        lines = [
-            "Code Review Summary",
-            "=" * 70,
-            f"Files reviewed: {len(results)}",
-            f"Total findings: {total_findings}",
-            f"Average score: {avg_score:.1f}/100",
-            ""
-        ]
-
-        for result in results:
-            filename = Path(result.file_path).name
-            lines.append(f"\n{filename} - Score: {result.score:.1f}/100")
-            lines.append(f"  {result.summary}")
-
-        return "\n".join(lines)
-
-
-# Example usage
-if __name__ == "__main__":
-    from common import create_client
-
-    # Initialize client
-    client = create_client()
-
-    # Create mock workers (skills)
     workers = {
         'security': SecurityReviewer(client),
         'performance': PerformanceReviewer(client),
@@ -9142,448 +5205,53 @@ Final Report
 ```
 
 ### Key Implementation Details
-
 ```python
-"""
-Research Report Generator - Case Study 3
-Demonstrates ReAct + Hierarchical + Reflexion patterns for report generation.
-"""
+**Full implementation:** See [`../code/examples/advanced/extracted_impl_16.py`](../code/examples/advanced/extracted_impl_16.py)
+
+**Key excerpt (30 lines):**
+
 
 import re
 from typing import List, Dict, Any, Tuple, Optional
 
 
-class ReActResearcher:
-    """ReAct agent for gathering research information."""
+# ...
+
 
     def __init__(self, client, tools: Dict[str, Any]):
         self.client = client
         self.tools = tools
 
-    def research(self, query: str, max_steps: int = 6) -> Dict[str, Any]:
-        """
-        Research a query using ReAct pattern.
+# ...
 
-        Args:
-            query: Research question
-            max_steps: Maximum reasoning steps
-
-        Returns:
-            Research findings and sources
-        """
-        system_prompt = """You are a research assistant using tools to gather information.
-
-Available tools:
 - search[query]: Search for information
 - fetch[url]: Fetch content from a source
 - summarize[text]: Summarize text
 
-Use this format:
-Thought: [your reasoning about what to do next]
-Action: tool_name[argument]
 
-After each action, you'll receive:
-Observation: [result]
-
-When you have gathered sufficient information:
-Answer: [summary of findings with key points]
-Sources: [list of sources used]"""
-
-        conversation = f"Research Query: {query}\n\n"
-        findings = []
-        sources = []
+# ...
 
         for step in range(max_steps):
             # Get next thought/action from LLM
             response = self.client.complete(
                 prompt=conversation,
-                system=system_prompt,
-                temperature=0.3,
-                max_tokens=800
-            )
 
-            conversation += response + "\n\n"
+# ...
 
-            # Check if research is complete
-            if "Answer:" in response:
-                answer_match = re.search(
-                    r'Answer:\s*(.+?)(?=Sources:|$)',
-                    response,
-                    re.IGNORECASE | re.DOTALL
-                )
-                sources_match = re.search(
-                    r'Sources:\s*(.+)',
-                    response,
-                    re.IGNORECASE | re.DOTALL
-                )
-
-                answer = (
-                    answer_match.group(1).strip() if answer_match else response
-                )
-                sources_text = (
-                    sources_match.group(1).strip() if sources_match else ""
-                )
-
-                return {
-                    'findings': answer,
-                    'sources': sources_text,
-                    'steps': step + 1,
-                    'conversation': conversation
-                }
-
-            # Parse and execute action
-            action = self._parse_action(response)
-            if action:
-                tool_name, arg = action
-
-                if tool_name in self.tools:
-                    result = self.tools[tool_name](arg)
-                    observation = f"Observation: {result}"
-                    conversation += observation + "\n\n"
-                else:
-                    conversation += f"Observation: Unknown tool '{tool_name}'\n\n"
-
-        # Max steps reached
-        return {
-            'findings': 'Research incomplete - max steps reached',
-            'sources': '',
-            'steps': max_steps,
-            'conversation': conversation
-        }
 
     def _parse_action(self, text: str) -> Optional[Tuple[str, str]]:
         """Parse action from LLM response."""
         match = re.search(r'Action:\s*(\w+)\[(.*?)\]', text, re.IGNORECASE)
-        if match:
-            tool = match.group(1).lower()
-            arg = match.group(2)
-            return (tool, arg)
-        return None
+
+# ...
 
 
 class ReflexionReporter:
     """Reflexion-enhanced report section writer."""
 
-    def __init__(self, client, quality_threshold: float = 7.0,
-                 max_attempts: int = 3):
-        self.client = client
-        self.quality_threshold = quality_threshold
-        self.max_attempts = max_attempts
 
-    def write_section(self, section_name: str, content: str,
-                     requirements: str) -> Dict[str, Any]:
-        """
-        Write report section with iterative improvement.
+# ... (411 additional lines) ...
 
-        Args:
-            section_name: Name of report section
-            content: Research content for section
-            requirements: Quality requirements
-
-        Returns:
-            Final section text and metadata
-        """
-        reflections = []
-
-        for attempt in range(1, self.max_attempts + 1):
-            # Write section
-            section_text = self._write_attempt(
-                section_name, content, requirements, reflections, attempt
-            )
-
-            # Evaluate quality
-            score, feedback = self._evaluate_section(section_text, requirements)
-
-            if score >= self.quality_threshold:
-                return {
-                    'text': section_text,
-                    'score': score,
-                    'attempts': attempt,
-                    'reflections': reflections,
-                    'status': 'success'
-                }
-
-            # Reflect on how to improve
-            if attempt < self.max_attempts:
-                reflection = self._reflect(
-                    section_name, section_text, feedback, requirements
-                )
-                reflections.append(reflection)
-
-        # Return best attempt
-        return {
-            'text': section_text,
-            'score': score,
-            'attempts': self.max_attempts,
-            'reflections': reflections,
-            'status': 'max_attempts_reached'
-        }
-
-    def _write_attempt(self, section_name: str, content: str,
-                      requirements: str, reflections: List[str],
-                      attempt_num: int) -> str:
-        """Write one attempt at the section."""
-        prompt_parts = [
-            f"Section: {section_name}\n",
-            f"Content to include:\n{content}\n",
-            f"Requirements:\n{requirements}\n"
-        ]
-
-        if reflections:
-            prompt_parts.append("\nPrevious attempts had these issues:\n")
-            for i, refl in enumerate(reflections, 1):
-                prompt_parts.append(f"{i}. {refl}\n")
-            prompt_parts.append(
-                f"\nNow write attempt {attempt_num}, addressing these issues.\n"
-            )
-
-        prompt_parts.append(
-            "\nWrite the section now. Make it clear, well-structured, "
-            "and engaging:"
-        )
-
-        prompt = "".join(prompt_parts)
-
-        response = self.client.complete(
-            prompt=prompt, temperature=0.7, max_tokens=1500
-        )
-
-        return response.strip()
-
-    def _evaluate_section(self, section_text: str,
-                         requirements: str) -> Tuple[float, str]:
-        """Evaluate section quality (1-10 scale)."""
-        prompt = f"""Evaluate this report section quality.
-
-Section:
-{section_text}
-
-Requirements:
-{requirements}
-
-Rate from 1-10 and provide feedback.
-
-Format:
-Score: [number]
-Feedback: [specific feedback on strengths/weaknesses]"""
-
-        response = self.client.complete(
-            prompt=prompt, temperature=0.3, max_tokens=500
-        )
-
-        # Parse score
-        score_match = re.search(
-            r'Score:\s*(\d+(?:\.\d+)?)', response, re.IGNORECASE
-        )
-        score = float(score_match.group(1)) if score_match else 5.0
-
-        # Parse feedback
-        feedback_match = re.search(
-            r'Feedback:\s*(.+)', response, re.IGNORECASE | re.DOTALL
-        )
-        feedback = (
-            feedback_match.group(1).strip() if feedback_match else response
-        )
-
-        return score, feedback
-
-    def _reflect(self, section_name: str, section_text: str,
-                feedback: str, requirements: str) -> str:
-        """Generate reflection on how to improve."""
-        prompt = f"""The {section_name} section needs improvement.
-
-Current version:
-{section_text[:300]}...
-
-Feedback: {feedback}
-
-Requirements: {requirements}
-
-How should the next attempt be improved?
-Provide 2-3 specific improvements:"""
-
-        response = self.client.complete(
-            prompt=prompt, temperature=0.5, max_tokens=400
-        )
-
-        return response.strip()
-
-
-class ResearchReportGenerator:
-    """
-    Generate research reports using ReAct + Hierarchical + Reflexion.
-
-    Architecture:
-    - ReAct: Tool-based research information gathering
-    - Hierarchical: Root -> SubOrchestrators -> Workers
-    - Reflexion: Self-critique and iterative improvement
-    """
-
-    def __init__(self, client, tools: Dict[str, Any]):
-        self.client = client
-        self.tools = tools
-        self.researcher = ReActResearcher(client, tools)
-        self.reporter = ReflexionReporter(client)
-
-    def generate(self, topic: str, report_type: str = "comprehensive") -> str:
-        """
-        Generate complete research report.
-
-        Args:
-            topic: Research topic
-            report_type: Type of report to generate
-
-        Returns:
-            Complete report text
-        """
-        print(f"Generating {report_type} report on: {topic}\n")
-
-        # Phase 1: Research using ReAct
-        print("Phase 1: Research")
-        research_result = self.research_phase(topic)
-        print(f"  Completed in {research_result['steps']} steps\n")
-
-        # Phase 2: Plan structure
-        print("Phase 2: Planning structure")
-        structure = self.plan_report_structure(topic, research_result)
-        print(f"  Planned {len(structure['sections'])} sections\n")
-
-        # Phase 3: Write sections (Hierarchical + Reflexion)
-        print("Phase 3: Writing sections")
-        sections = {}
-        for i, section_info in enumerate(structure['sections'], 1):
-            print(f"  [{i}/{len(structure['sections'])}] {section_info['name']}")
-
-            section_result = self.reporter.write_section(
-                section_name=section_info['name'],
-                content=research_result['findings'],
-                requirements=section_info['requirements']
-            )
-
-            sections[section_info['name']] = section_result
-            print(f"      Score: {section_result['score']:.1f} "
-                  f"(attempts: {section_result['attempts']})")
-
-        # Phase 4: Assemble final report
-        print("\nPhase 4: Assembling final report")
-        final_report = self.assemble_report(topic, structure, sections)
-
-        return final_report
-
-    def research_phase(self, topic: str) -> Dict[str, Any]:
-        """Research phase using ReAct agent."""
-        query = f"Gather comprehensive information on: {topic}"
-        return self.researcher.research(query, max_steps=8)
-
-    def plan_report_structure(self, topic: str,
-                             research_result: Dict) -> Dict[str, Any]:
-        """Plan the report structure."""
-        prompt = f"""For a research report on "{topic}", plan the structure.
-
-Research findings:
-{research_result['findings'][:1000]}
-
-Create a structure with 4-6 sections. For each section, specify:
-1. Section name
-2. Key requirements (what it should cover)
-
-Format:
-Section: [name]
-Requirements: [what this section should include]
-
----
-
-Plan the sections now:"""
-
-        response = self.client.complete(
-            prompt=prompt, temperature=0.7, max_tokens=1000
-        )
-
-        # Parse sections from response
-        sections = self._parse_sections(response)
-
-        return {
-            'sections': sections,
-            'plan_text': response
-        }
-
-    def _parse_sections(self, text: str) -> List[Dict[str, str]]:
-        """Parse section definitions from planning response."""
-        sections = []
-        current_section = None
-
-        for line in text.split('\n'):
-            line = line.strip()
-
-            if line.startswith('Section:'):
-                if current_section:
-                    sections.append(current_section)
-                name = line.replace('Section:', '').strip()
-                current_section = {'name': name, 'requirements': ''}
-
-            elif line.startswith('Requirements:') and current_section:
-                reqs = line.replace('Requirements:', '').strip()
-                current_section['requirements'] = reqs
-
-        if current_section:
-            sections.append(current_section)
-
-        # Default sections if parsing failed
-        if not sections:
-            sections = [
-                {'name': 'Introduction', 'requirements': 'Overview and context'},
-                {'name': 'Main Findings', 'requirements': 'Key discoveries'},
-                {'name': 'Analysis', 'requirements': 'Deep analysis'},
-                {'name': 'Conclusion', 'requirements': 'Summary and implications'}
-            ]
-
-        return sections
-
-    def assemble_report(self, topic: str, structure: Dict,
-                       sections: Dict[str, Dict]) -> str:
-        """Assemble final report from all sections."""
-        report_lines = [
-            f"Research Report: {topic}",
-            "=" * 70,
-            ""
-        ]
-
-        for section_info in structure['sections']:
-            section_name = section_info['name']
-            if section_name in sections:
-                report_lines.append(f"\n{section_name}")
-                report_lines.append("-" * 70)
-                report_lines.append(sections[section_name]['text'])
-                report_lines.append("")
-
-        return "\n".join(report_lines)
-
-
-# Example usage
-if __name__ == "__main__":
-    from common import create_client
-
-    # Initialize client and tools
-    client = create_client()
-    tools = {
-        'search': lambda q: f"Search results for: {q}",
-        'fetch': lambda url: f"Content from: {url}",
-        'summarize': lambda text: f"Summary of: {text[:50]}..."
-    }
-
-    # Create generator
-    generator = ResearchReportGenerator(client, tools)
-
-    # Generate report
-    report = generator.generate(
-        topic="AI Safety Research Overview 2024",
-        report_type="comprehensive"
-    )
-
-    print("\n" + "=" * 70)
-    print("GENERATED REPORT")
-    print("=" * 70)
-    print(report)
 ```
 
 ### Lessons Learned
@@ -9612,12 +5280,6 @@ if __name__ == "__main__":
 3. **Specialize roles:** Different agents for different concerns
 4. **Iterate for quality:** Reflexion/Clarifier-Loop improve outputs
 5. **Ground with RAG:** External knowledge reduces hallucination
-
----
-
-*Section draft: 2025-10-19*
-*Word count: ~2,100 words*
-*Status: Ready for integration*
 
 ---
 
@@ -9948,400 +5610,53 @@ Remember that evaluation is a means to an end, not an end itself. The goal isn't
 ## Example: Minimal Evaluation Code
 
 For reference, here's a minimal implementation showing core evaluation patterns:
-
 ```python
-"""
-Evaluation and Benchmarking Framework
-Minimal implementation showing core evaluation patterns for agent workflows.
-"""
+**Full implementation:** See [`../code/examples/advanced/extracted_impl_15.py`](../code/examples/advanced/extracted_impl_15.py)
+
+**Key excerpt (30 lines):**
+
 
 import time
 import statistics
 from typing import List, Dict, Any, Callable, Optional
-from dataclasses import dataclass, field
-from datetime import datetime
 
+# ...
 
 @dataclass
 class TestCase:
     """A single test case for evaluation."""
     id: str
-    input: str
-    expected_output: Optional[str] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
 
+# ...
 
 @dataclass
 class EvaluationResult:
     """Result of evaluating a single test case."""
     test_case_id: str
-    success: bool
-    actual_output: str
-    expected_output: Optional[str]
-    latency_ms: float
-    tokens_used: int
-    cost_usd: float
-    error: Optional[str] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
 
+# ...
 
 @dataclass
 class BenchmarkReport:
     """Comprehensive benchmark report."""
     workflow_name: str
-    test_suite: str
-    timestamp: str
-    results: List[EvaluationResult]
-    summary: Dict[str, Any]
+
+# ...
 
 
 def evaluate_success_rate(workflow: Any, test_cases: List[TestCase]) -> float:
     """
     Measure success rate across test cases.
 
-    Args:
-        workflow: The workflow to evaluate
-        test_cases: List of test cases to run
-
-    Returns:
-        Success rate as a float between 0 and 1
-    """
-    successes = 0
-    total = len(test_cases)
-
-    for test_case in test_cases:
-        try:
-            output = workflow.execute(test_case.input)
-
-            # Evaluate success based on expected output
-            if test_case.expected_output:
-                success = evaluate_match(output, test_case.expected_output)
-            else:
-                # If no expected output, check for non-empty response
-                success = output and len(output.strip()) > 0
-
-            if success:
-                successes += 1
-
-        except Exception as e:
-            # Execution failure counts as unsuccessful
-            print(f"Test case {test_case.id} failed: {e}")
-            continue
-
-    return successes / total if total > 0 else 0.0
+# ...
 
 
 def evaluate_match(actual: str, expected: str,
                    fuzzy: bool = True, threshold: float = 0.8) -> bool:
     """
-    Evaluate if actual output matches expected output.
 
-    Args:
-        actual: Actual output from workflow
-        expected: Expected output
-        fuzzy: Use fuzzy matching (for semantic equivalence)
-        threshold: Similarity threshold for fuzzy matching
+# ... (363 additional lines) ...
 
-    Returns:
-        True if outputs match, False otherwise
-    """
-    if not fuzzy:
-        # Exact match
-        return actual.strip() == expected.strip()
-
-    # Simple fuzzy match using token overlap
-    actual_tokens = set(actual.lower().split())
-    expected_tokens = set(expected.lower().split())
-
-    if not expected_tokens:
-        return False
-
-    overlap = len(actual_tokens & expected_tokens)
-    similarity = overlap / len(expected_tokens)
-
-    return similarity >= threshold
-
-
-def measure_latency(workflow: Any, task: str, runs: int = 5) -> Dict[str, float]:
-    """
-    Measure latency statistics for a workflow on a given task.
-
-    Args:
-        workflow: The workflow to measure
-        task: Input task to execute
-        runs: Number of runs to average over
-
-    Returns:
-        Dictionary with latency statistics (mean, median, p95, p99)
-    """
-    latencies = []
-
-    for _ in range(runs):
-        start_time = time.time()
-        try:
-            workflow.execute(task)
-            end_time = time.time()
-            latencies.append((end_time - start_time) * 1000)  # Convert to ms
-        except Exception as e:
-            print(f"Latency measurement failed: {e}")
-            continue
-
-    if not latencies:
-        return {
-            "mean": 0.0,
-            "median": 0.0,
-            "p95": 0.0,
-            "p99": 0.0,
-            "min": 0.0,
-            "max": 0.0
-        }
-
-    latencies.sort()
-
-    return {
-        "mean": statistics.mean(latencies),
-        "median": statistics.median(latencies),
-        "p95": latencies[int(len(latencies) * 0.95)] if len(latencies) > 1 else latencies[0],
-        "p99": latencies[int(len(latencies) * 0.99)] if len(latencies) > 1 else latencies[0],
-        "min": min(latencies),
-        "max": max(latencies)
-    }
-
-
-class CostTracker:
-    """Track token usage and API costs for LLM workflows."""
-
-    def __init__(self, model: str):
-        """
-        Initialize cost tracker.
-
-        Args:
-            model: Model name (e.g., "claude-sonnet-4", "gpt-4")
-        """
-        self.model = model
-        self.total_input_tokens = 0
-        self.total_output_tokens = 0
-        self.api_calls = 0
-
-        # Pricing per 1M tokens (update with current rates)
-        self.pricing = {
-            "claude-sonnet-4": {"input": 3.00, "output": 15.00},
-            "claude-opus-4": {"input": 15.00, "output": 75.00},
-            "gpt-4": {"input": 30.00, "output": 60.00},
-            "gpt-3.5-turbo": {"input": 0.50, "output": 1.50}
-        }
-
-    def track_call(self, input_tokens: int, output_tokens: int):
-        """
-        Track a single API call.
-
-        Args:
-            input_tokens: Number of input tokens used
-            output_tokens: Number of output tokens generated
-        """
-        self.total_input_tokens += input_tokens
-        self.total_output_tokens += output_tokens
-        self.api_calls += 1
-
-    def get_total_cost(self) -> float:
-        """
-        Calculate total cost in USD.
-
-        Returns:
-            Total cost in dollars
-        """
-        if self.model not in self.pricing:
-            # Default to reasonable estimate if model not in pricing table
-            return (self.total_input_tokens + self.total_output_tokens) * 0.000001 * 5.0
-
-        pricing = self.pricing[self.model]
-
-        input_cost = (self.total_input_tokens / 1_000_000) * pricing["input"]
-        output_cost = (self.total_output_tokens / 1_000_000) * pricing["output"]
-
-        return input_cost + output_cost
-
-    def get_summary(self) -> Dict[str, Any]:
-        """
-        Get summary of tracked costs.
-
-        Returns:
-            Dictionary with cost breakdown
-        """
-        return {
-            "model": self.model,
-            "api_calls": self.api_calls,
-            "input_tokens": self.total_input_tokens,
-            "output_tokens": self.total_output_tokens,
-            "total_tokens": self.total_input_tokens + self.total_output_tokens,
-            "total_cost_usd": self.get_total_cost(),
-            "cost_per_call": (
-                self.get_total_cost() / self.api_calls if self.api_calls > 0 else 0.0
-            )
-        }
-
-    def reset(self):
-        """Reset all tracked metrics."""
-        self.total_input_tokens = 0
-        self.total_output_tokens = 0
-        self.api_calls = 0
-
-
-class BenchmarkSuite:
-    """Comprehensive benchmark suite for agent workflows."""
-
-    def __init__(self, name: str):
-        """
-        Initialize benchmark suite.
-
-        Args:
-            name: Name of the benchmark suite
-        """
-        self.name = name
-        self.test_cases: List[TestCase] = []
-
-    def add_test_case(self, test_case: TestCase):
-        """Add a test case to the suite."""
-        self.test_cases.append(test_case)
-
-    def run_benchmark(self, workflow: Any,
-                     verbose: bool = True) -> BenchmarkReport:
-        """
-        Run complete benchmark suite on a workflow.
-
-        Args:
-            workflow: The workflow to benchmark
-            verbose: Print progress information
-
-        Returns:
-            BenchmarkReport with detailed results
-        """
-        if verbose:
-            print(f"Running benchmark suite: {self.name}")
-            print(f"Test cases: {len(self.test_cases)}")
-            print()
-
-        results = []
-        cost_tracker = CostTracker(model="claude-sonnet-4")
-
-        for i, test_case in enumerate(self.test_cases, 1):
-            if verbose:
-                print(f"[{i}/{len(self.test_cases)}] {test_case.id}")
-
-            # Measure execution
-            start_time = time.time()
-            error = None
-            actual_output = ""
-
-            try:
-                actual_output = workflow.execute(test_case.input)
-                success = evaluate_match(
-                    actual_output,
-                    test_case.expected_output or "",
-                    fuzzy=True
-                )
-            except Exception as e:
-                success = False
-                error = str(e)
-
-            end_time = time.time()
-            latency_ms = (end_time - start_time) * 1000
-
-            # Track tokens (would come from actual API response)
-            tokens_used = len(test_case.input.split()) + len(actual_output.split())
-            cost_tracker.track_call(
-                input_tokens=len(test_case.input.split()),
-                output_tokens=len(actual_output.split())
-            )
-
-            result = EvaluationResult(
-                test_case_id=test_case.id,
-                success=success,
-                actual_output=actual_output,
-                expected_output=test_case.expected_output,
-                latency_ms=latency_ms,
-                tokens_used=tokens_used,
-                cost_usd=cost_tracker.get_total_cost(),
-                error=error
-            )
-
-            results.append(result)
-
-        # Generate summary
-        summary = self._generate_summary(results, cost_tracker)
-
-        if verbose:
-            print("\nBenchmark Summary:")
-            print(f"  Success rate: {summary['success_rate']:.1%}")
-            print(f"  Mean latency: {summary['mean_latency_ms']:.1f}ms")
-            print(f"  Total cost: ${summary['total_cost_usd']:.4f}")
-
-        return BenchmarkReport(
-            workflow_name=workflow.__class__.__name__,
-            test_suite=self.name,
-            timestamp=datetime.now().isoformat(),
-            results=results,
-            summary=summary
-        )
-
-    def _generate_summary(self, results: List[EvaluationResult],
-                         cost_tracker: CostTracker) -> Dict[str, Any]:
-        """Generate summary statistics from results."""
-        total = len(results)
-        successes = sum(1 for r in results if r.success)
-        latencies = [r.latency_ms for r in results]
-
-        return {
-            "total_tests": total,
-            "successes": successes,
-            "failures": total - successes,
-            "success_rate": successes / total if total > 0 else 0.0,
-            "mean_latency_ms": statistics.mean(latencies) if latencies else 0.0,
-            "median_latency_ms": statistics.median(latencies) if latencies else 0.0,
-            "p95_latency_ms": (
-                latencies[int(len(latencies) * 0.95)]
-                if len(latencies) > 1 else (latencies[0] if latencies else 0.0)
-            ),
-            "total_cost_usd": cost_tracker.get_total_cost(),
-            "cost_per_test_usd": (
-                cost_tracker.get_total_cost() / total if total > 0 else 0.0
-            )
-        }
-
-
-# Example usage
-if __name__ == "__main__":
-    # Create test suite
-    suite = BenchmarkSuite("Documentation Q&A Tests")
-
-    # Add test cases
-    suite.add_test_case(TestCase(
-        id="test-001",
-        input="What is asyncio?",
-        expected_output="Asyncio is Python's library for asynchronous programming"
-    ))
-
-    suite.add_test_case(TestCase(
-        id="test-002",
-        input="How do I create a coroutine?",
-        expected_output="Use async def to define a coroutine function"
-    ))
-
-    # Mock workflow for demonstration
-    class MockWorkflow:
-        def execute(self, input_text):
-            return f"Answer to: {input_text}"
-
-    workflow = MockWorkflow()
-
-    # Run benchmark
-    report = suite.run_benchmark(workflow, verbose=True)
-
-    # Print detailed results
-    print("\nDetailed Results:")
-    for result in report.results:
-        status = "PASS" if result.success else "FAIL"
-        print(f"  {result.test_case_id}: {status} ({result.latency_ms:.1f}ms)")
 ```
 
 ---
@@ -10359,13 +5674,6 @@ if __name__ == "__main__":
 **Metrics and Benchmarks:**
 5. Chang, Y., et al. (2023). *A Survey on Evaluation of Large Language Models.* arXiv:2307.03109.
 6. Anthropic. *Evaluating AI Systems.* https://www.anthropic.com/research
-
----
-
-*Section draft: 2025-10-19*
-*Word count: ~3,500 words prose (excluding code)*
-*Code-to-prose ratio: ~30% code, ~70% prose*
-*Status: Enhanced with comprehensive explanations*
 
 ---
 
@@ -10982,258 +6290,53 @@ The stakes are high. Successfully navigating these challenges could unlock enorm
 
 Workflows that modify their own structure based on experience.
 
-**Example:**
 ```python
+**Full implementation:** See [`../code/examples/advanced/extracted_impl_14.py`](../code/examples/advanced/extracted_impl_14.py)
+
+**Key excerpt (30 lines):**
+
 # Speculative: Self-evolving workflow architecture (Future Direction)
 from typing import Dict, List, Tuple, Any
 from dataclasses import dataclass
 from collections import defaultdict
-import time
 
+# ...
 
 @dataclass
 class WorkflowNode:
     """Node in workflow graph."""
     node_id: str
-    operation: str
-    avg_latency: float = 0.0
-    success_rate: float = 1.0
-    execution_count: int = 0
 
+# ...
 
 @dataclass
 class WorkflowEdge:
     """Edge connecting workflow nodes."""
     from_node: str
-    to_node: str
-    frequency: int = 0
+
+# ...
 
 
 class EvolvingWorkflow:
     """Workflow that optimizes its own structure based on execution traces."""
 
-    def __init__(self):
-        self.workflow_graph: Dict[str, WorkflowNode] = self._initial_graph()
-        self.edges: List[WorkflowEdge] = []
-        self.execution_traces: List[Dict] = []
-        self.optimization_count = 0
+
+# ...
+
 
     def _initial_graph(self) -> Dict[str, WorkflowNode]:
         """Initialize with basic workflow structure."""
         return {
-            'input': WorkflowNode('input', 'parse_input'),
-            'process': WorkflowNode('process', 'main_processing'),
-            'output': WorkflowNode('output', 'format_output')
-        }
+
+# ...
+
 
     def execute_and_evolve(self, task: str):
         """Execute workflow and evolve structure based on performance."""
         start_time = time.time()
 
-        # Execute current workflow
-        result, trace = self._execute_with_trace(task)
+# ... (221 additional lines) ...
 
-        # Record trace for analysis
-        trace['latency'] = time.time() - start_time
-        trace['success'] = result is not None
-        self.execution_traces.append(trace)
-
-        # Analyze execution trace periodically
-        if len(self.execution_traces) >= 50:
-            bottlenecks = self._identify_bottlenecks()
-
-            # Modify workflow structure if bottlenecks found
-            if bottlenecks:
-                print(f"Optimization #{self.optimization_count + 1}")
-                self.workflow_graph = self._optimize_graph(bottlenecks)
-                self.optimization_count += 1
-                self.execution_traces = []  # Reset after optimization
-
-        return result
-
-    def _execute_with_trace(self, task: str) -> Tuple[Any, Dict]:
-        """Execute workflow and collect trace."""
-        trace = {'nodes_visited': [], 'node_latencies': {}}
-
-        result = task  # Placeholder
-        for node_id, node in self.workflow_graph.items():
-            trace['nodes_visited'].append(node_id)
-
-            node_start = time.time()
-            # Simulate node execution
-            time.sleep(0.001)  # Mock processing
-            node_latency = time.time() - node_start
-
-            trace['node_latencies'][node_id] = node_latency
-
-            # Update node statistics
-            node.execution_count += 1
-            node.avg_latency = (
-                (node.avg_latency * (node.execution_count - 1) + node_latency)
-                / node.execution_count
-            )
-
-        return result, trace
-
-    def _identify_bottlenecks(self) -> List[str]:
-        """Analyze traces to identify performance bottlenecks."""
-        bottlenecks = []
-
-        # Find nodes with high latency
-        for node_id, node in self.workflow_graph.items():
-            if node.avg_latency > 0.1:  # Threshold
-                bottlenecks.append(node_id)
-
-        return bottlenecks
-
-    def _optimize_graph(self, bottlenecks: List[str]) -> Dict[str, WorkflowNode]:
-        """Optimize workflow structure to address bottlenecks."""
-        optimized_graph = self.workflow_graph.copy()
-
-        for bottleneck_id in bottlenecks:
-            # Strategy: Split slow nodes into parallel sub-nodes
-            if bottleneck_id in optimized_graph:
-                original_node = optimized_graph[bottleneck_id]
-
-                # Create two parallel processing nodes
-                sub_node_1 = WorkflowNode(
-                    f"{bottleneck_id}_parallel_1",
-                    f"{original_node.operation}_part1"
-                )
-                sub_node_2 = WorkflowNode(
-                    f"{bottleneck_id}_parallel_2",
-                    f"{original_node.operation}_part2"
-                )
-
-                # Add to graph
-                optimized_graph[sub_node_1.node_id] = sub_node_1
-                optimized_graph[sub_node_2.node_id] = sub_node_2
-
-                print(f"  Split bottleneck '{bottleneck_id}' into parallel nodes")
-
-        return optimized_graph
-
-    def get_metrics(self) -> Dict[str, Any]:
-        """Get workflow performance metrics."""
-        total_latency = sum(
-            node.avg_latency * node.execution_count
-            for node in self.workflow_graph.values()
-        )
-
-        return {
-            'nodes': len(self.workflow_graph),
-            'optimizations': self.optimization_count,
-            'total_executions': len(self.execution_traces),
-            'avg_workflow_latency': (
-                total_latency / len(self.execution_traces)
-                if self.execution_traces else 0
-            )
-        }
-
-
-# Example conceptual usage
-if __name__ == "__main__":
-    workflow = EvolvingWorkflow()
-
-    # Simulate many executions to trigger evolution
-    for i in range(200):
-        result = workflow.execute_and_evolve(f"task_{i}")
-
-    metrics = workflow.get_metrics()
-    print(f"\nFinal workflow has {metrics['nodes']} nodes")
-    print(f"Underwent {metrics['optimizations']} optimizations")
-    print(f"Average latency: {metrics['avg_workflow_latency']:.4f}s")
-```text
-
-**Potential:** Workflows improve automatically over time without manual engineering.
-
----
-
-### Explainable Agent Reasoning and Observability
-
-Agents that can explain their decisions and reasoning processes, combined with comprehensive observability infrastructure for monitoring and debugging production workflows.
-
-**Current State:**
-Explainability is achieved through a combination of transparent design patterns (Chain-of-Thought, ReAct, Reflexion) and observability infrastructure (Langfuse, AgentOps, LangSmith). Rather than a single pattern, it emerges as a cross-cutting quality attribute supported by multiple approaches.
-
-**Key Capabilities:**
-- **Trace explanation:** "I chose this action because..." (via CoT reasoning chains)
-- **Counterfactual reasoning:** "If X had been different, I would have..." (future research)
-- **Uncertainty quantification:** "I'm 70% confident in this answer" (emerging capability)
-- **Execution tracing:** Complete logs of LLM calls, tool usage, and decision points
-- **Agent-to-agent explainability:** Machines explaining reasoning to other agents
-
-**Use Cases:**
-- Debugging workflow failures (operational)
-- Building user trust (business value)
-- Meeting regulatory requirements (EU AI Act, FDA GMLP, financial compliance)
-- Auditing and accountability (enterprise governance)
-- Developer onboarding and system understanding
-
-**Emerging Infrastructure:**
-- **Langfuse** (6.5k stars): Open-source LLM observability platform with traces, evals, prompt management
-- **AgentOps** (1.7k+ stars): Agent monitoring, cost tracking, integrates with CrewAI, AutoGen, LangChain
-- **Arize Phoenix**: Open-source tracing and evaluation, OpenTelemetry-based
-- **LangSmith**: LangChain's end-to-end observability platform
-- **MLflow Tracing**: Databricks observability for gen AI applications
-- **OpenTelemetry**: Industry standardization for agent tracing
-
-**Research Directions:**
-- **Layered Chain-of-Thought**: Multi-layer reasoning with external checks (arXiv 2501.18645)
-- **Mechanistic interpretability**: Understanding model internals (Anthropic's Scaling Monosemanticity)
-- **Formal verification**: Proving properties of agent reasoning chains
-- **Multi-dimensional explainability**: Different explanations for users, developers, auditors, regulators
-- **Agent-to-agent protocols**: Standardized explanation formats for multi-agent systems
-
-**Industry Adoption:**
-- 71-75% of organizations consider transparency crucial for AI adoption
-- Regulatory drivers accelerating: EU AI Act mandates transparency for high-risk systems
-- Production deployments emphasize observability as essential infrastructure
-- Fortune 500 legal departments require explainable contract review
-- Healthcare AI implements CoT for transparent clinical decision support
-
-**The Explainability Stack:**
-```text
-Pattern Layer (CoT, ReAct, Reflexion)
-    → Inherent transparency of design
-         ↓
-Infrastructure Layer (Langfuse, AgentOps)
-    → Operational observability
-         ↓
-Interpretability Layer (SHAP, LIME, attention)
-    → Understanding model internals
-```bash
-
-**Future Evolution:**
-As agent systems mature, expect convergence toward standardized observability protocols (OpenTelemetry), richer explanation capabilities (counterfactual reasoning), and potentially novel architectural patterns for explainability. However, current evidence suggests explainability will remain a quality attribute achieved through multiple techniques rather than a single design pattern.
-
-**For Practitioners:**
-- Choose transparent patterns (CoT for reasoning visibility)
-- Implement comprehensive observability (tracing infrastructure)
-- Design for multiple stakeholder needs (users, developers, auditors)
-- Follow emerging standards (OpenTelemetry for agents)
-- Document decision criteria and governance processes
-
----
-
-### Compositional Workflow Libraries
-
-Reusable, plug-and-play workflow components.
-
-**Vision:** npm/PyPI for agent workflows
-
-```bash
-# Install workflow components
-pip install agent-workflows
-
-# Compose workflows from library
-from agent_workflows import PECPattern, RAGTool, ReflexionLoop
-
-workflow = PECPattern(
-    planner=CustomPlanner(),
-    executor=RAGTool(vector_store),
-    critic=ReflexionLoop(max_iter=3)
-)
 ```
 
 **Benefits:**
@@ -11896,12 +6999,6 @@ Each step in sequence uses Chain-of-Thought reasoning
 
 ---
 
-*Appendices compiled: 2025-10-19*
-*Word count: ~1,400 words*
-*Status: Ready for integration*
-
----
-
 # Complete Pattern Catalog (Section 4a)
 
 All 15 patterns are documented inline below in Gang-of-Four format. This makes the guide completely self-contained for epub/PDF distribution.
@@ -11976,8 +7073,6 @@ This guide builds on foundational work by researchers at:
 
 ---
 
-*Guide assembled: 2025-10-19*
-*Master document for Prompt-Driven Agent Workflows*
 # Section 4: Complete Pattern Catalog
 
 This section contains the complete documentation for all 15 patterns referenced throughout the guide. Each pattern is documented in Gang-of-Four format with Intent, Motivation, Structure, Implementation, Known Uses, and Trade-off Analysis.
@@ -12687,11 +7782,6 @@ The relationships between CoT and other patterns reveal a broader principle: eff
 3. Anthropic. (2024). *Building Effective Agents.* https://www.anthropic.com/research/building-effective-agents
 
 4. PromptingGuide.ai. *Chain-of-Thought Prompting.* https://www.promptingguide.ai/techniques/cot
-
----
-
-*Pattern documented: 2025-10-19*
-*Format: Gang-of-Four Design Pattern*
 
 ---
 
@@ -13637,11 +8727,6 @@ The pattern's relationships reveal a broader principle: ReAct provides a flexibl
 
 ---
 
-*Pattern documented: 2025-10-19*
-*Format: Gang-of-Four Design Pattern*
-
----
-
 ### 4.1.3 Tree-of-Thoughts
 
 # Tree-of-Thoughts Pattern
@@ -13989,7 +9074,6 @@ python basic_tot.py
 ## Sample Code
 
 ### Game of 24 Example
-
 ```python
 """
 Game of 24: Given 4 numbers, use +, -, *, / to make 24.
@@ -14006,729 +9090,9 @@ class GameOf24ToT:
         self.client = anthropic.Anthropic(api_key=api_key)
 
     def solve(self, numbers: List[int]) -> Dict:
-        """Find expression that equals 24."""
-        root = ThoughtNode(f"Numbers: {numbers}")
-        queue = deque([root])
-        explored = 0
-        max_nodes = 100
 
-        while queue and explored < max_nodes:
-            node = queue.popleft()
-            explored += 1
+# ... (718 lines of trace omitted) ...
 
-            # Generate possible next operations
-            operations = self._generate_operations(node.path[-1])
-
-            for op in operations:
-                # Evaluate if this operation is promising
-                score = self._evaluate_operation(op)
-
-                if score > 0.5:  # Threshold
-                    child = ThoughtNode(op, parent=node)
-                    child.score = score
-                    node.children.append(child)
-
-                    # Check if solution
-                    if self._check_solution(op):
-                        return {
-                            'solution': op,
-                            'path': child.path,
-                            'nodes_explored': explored
-                        }
-
-                    queue.append(child)
-
-        return {'solution': None, 'nodes_explored': explored}
-
-    def _generate_operations(self, state: str) -> List[str]:
-        """Generate next possible operations."""
-        prompt = f"""Given state: {state}
-
-Generate 3 different ways to combine numbers using +, -, *, /.
-List only the expressions, one per line."""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=256,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return [line.strip() for line in response.content[0].text.strip().split('\n') if line.strip()]
-
-    def _evaluate_operation(self, operation: str) -> float:
-        """Evaluate if operation is promising."""
-        try:
-            result = eval(operation.split('=')[0] if '=' in operation else operation)
-            # Score based on proximity to 24
-            distance = abs(result - 24)
-            return max(0, 1 - distance / 24)
-        except:
-            return 0.0
-
-    def _check_solution(self, operation: str) -> bool:
-        """Check if operation equals 24."""
-        try:
-            result = eval(operation.split('=')[0] if '=' in operation else operation)
-            return abs(result - 24) < 0.001
-        except:
-            return False
-
-
-# Usage
-solver = GameOf24ToT(api_key="your-key")
-result = solver.solve([4, 7, 8, 8])
-print(f"Solution: {result['solution']}")
-print(f"Nodes explored: {result['nodes_explored']}")
-```text
-
----
-
-## Implementation Variations
-
-Tree-of-Thoughts is not a single algorithm but a family of search-based reasoning strategies. Understanding the variations and when to apply each helps you balance solution quality against computational cost and latency requirements.
-
-### Search Strategy Variations
-
-The search strategy determines how the tree is explored—which nodes to expand, in what order, and when to stop. Your choice profoundly affects both performance and cost.
-
-**Breadth-First Search (BFS)** explores all nodes at depth N before proceeding to depth N+1. This guarantees finding the shortest path to a solution and works well when solutions are relatively shallow. In the original ToT paper, BFS was used for the Game of 24 task, keeping the best b=5 candidates at each depth level. The LLM evaluated each thought as "sure/maybe/impossible" to guide pruning. BFS shines when you need comprehensive exploration of near-term options and can afford to evaluate many candidates per level. However, it consumes significant memory as the tree grows wide, and for deep solution spaces, BFS may exhaust your budget before reaching a solution.
-
-**Depth-First Search (DFS)** explores one branch completely before backtracking to try alternatives. This is memory-efficient and works well when solutions are likely to be deep in the tree. DFS was used in the original ToT research for creative writing tasks, where the system would explore a complete story path before backtracking if it hit a dead end. The key to effective DFS is having strong pruning heuristics—criteria for recognizing dead ends early. Without good heuristics, DFS can waste time exploring unpromising branches deeply. Use DFS when memory is constrained, when you expect solutions to be deep, or when your evaluation function can reliably identify dead ends early.
-
-**Beam Search** provides a middle ground by limiting the number of active paths at each depth to a fixed beam width b. Unlike pure BFS, which might maintain hundreds of candidate paths, beam search keeps only the top-b most promising ones, making it computationally tractable for deeper searches. The original ToT paper used beam search with b=5 for most tasks, but production systems often adjust this parameter dynamically. A narrow beam (b=2-3) reduces cost dramatically but risks pruning the path to the optimal solution. A wide beam (b=10-20) explores more thoroughly but approaches BFS-level costs. Beam search excels in production environments where you need predictable resource usage and can tolerate near-optimal rather than guaranteed optimal solutions.
-
-**Best-First Search** (including A* variants) uses a heuristic function to prioritize which nodes to expand next, regardless of depth. This can dramatically reduce the number of nodes explored if your heuristic accurately estimates distance to the goal. For example, in the Game of 24, a heuristic might prioritize partial expressions whose current value is closer to 24. Best-first search requires a reliable evaluation function—if your heuristic is poor, performance may degrade below simpler strategies. Use this when you have domain knowledge that can guide the search effectively.
-
-### Evaluation Method Variations
-
-How you score intermediate thoughts determines which paths the search pursues. Different evaluation approaches suit different problems and constraints.
-
-**LLM Self-Evaluation** asks the language model itself to rate the quality of candidate thoughts. The original ToT paper prompted the model to classify thoughts as "sure/maybe/impossible" for Game of 24, or to rate coherence on a scale for creative writing. Self-evaluation is flexible and requires no external tools, but it's expensive (requiring additional LLM calls) and can be unreliable—models sometimes misjudge their own outputs. Use self-evaluation when you lack programmatic evaluation criteria and are willing to pay for the additional LLM calls.
-
-**Heuristic Evaluation** uses programmatic rules to score thoughts. For Game of 24, you can evaluate partial expressions by computing how close they are to the target value. For Sudoku, you can check constraint violations. Heuristic evaluation is fast, deterministic, and cost-free, but requires domain-specific logic. Production systems often combine heuristics with occasional LLM evaluations—using fast heuristics to prune obviously poor candidates, then LLM evaluation to discriminate among the remaining options.
-
-**Voting/Self-Consistency** generates multiple evaluations of the same thought and uses majority vote or averaging. This increases reliability at the cost of additional computation. For critical applications where a wrong evaluation could lead to costly mistakes, voting provides robustness against evaluation errors.
-
-**Human-in-the-Loop Evaluation** involves showing candidate thoughts to human reviewers at key decision points. This ensures quality but introduces latency and cost. Use this for high-stakes applications like medical diagnosis support or legal document analysis, where the cost of mistakes exceeds the cost of human review.
-
-### Branching Factor and Depth Configuration
-
-The branching factor (k = number of candidate thoughts generated per node) and maximum depth interact to determine the search space size and solution quality.
-
-A small branching factor (k=2-3) generates fewer alternatives, reducing cost but potentially missing creative solutions. A large branching factor (k=7-10) explores more possibilities but quickly becomes expensive. The original ToT research typically used k=3-5 as a practical middle ground. In production, consider adaptive branching—using larger k at critical early decisions and smaller k for refinement steps.
-
-Maximum depth controls how many reasoning steps the system attempts before terminating. Shallow depth (3-4 levels) works for problems with short solution paths, like the Game of 24. Deep searches (8-12+ levels) are necessary for complex planning or multi-paragraph creative writing. Set depth based on the problem structure and your computational budget.
-
-### When to Use Each Variation
-
-Choose BFS with self-evaluation for problems requiring thorough exploration of alternatives where solutions are relatively shallow—like brainstorming multiple approaches to a design problem. Choose DFS with heuristic evaluation for deep, sequential problems with clear dead-end criteria—like puzzle solving or constrained planning. Choose beam search with hybrid evaluation (heuristics + occasional LLM scoring) for production systems requiring predictable costs—this handles most real-world applications effectively. Reserve best-first search for domains where you have strong heuristics, and human-in-the-loop evaluation for critical applications where mistakes are costly.
-
----
-
-## Known Uses
-
-Tree-of-Thoughts has evolved from an academic research framework into a practical technique applied across diverse domains. Understanding real-world deployments provides insight into where ToT excels and where simpler approaches suffice.
-
-### Academic Research and Benchmarks
-
-The seminal paper by Yao et al. (2023) from Princeton and Google DeepMind established ToT's foundational capabilities through three carefully chosen tasks: Game of 24, Creative Writing, and Mini Crosswords. These benchmarks demonstrated dramatic improvements over Chain-of-Thought reasoning.
-
-In the **Game of 24** challenge—where players must use four numbers and arithmetic operations to reach exactly 24—Chain-of-Thought prompting with GPT-4 solved only 4% of problems. Tree-of-Thoughts with beam search (b=5) achieved 74% success, an 18x improvement. The framework enabled the model to explore multiple operation orderings, evaluate partial expressions, and backtrack from dead ends. This task exemplifies ToT's strength in problems requiring look-ahead and recovery from mistakes.
-
-The **Creative Writing** task required generating a coherent four-paragraph passage where each paragraph ends with one of four randomly provided sentences. This constrained creativity problem challenges models to work backward from fixed endpoints while maintaining narrative flow. Human evaluators preferred ToT outputs over Chain-of-Thought in 41% of comparisons, versus only 21% preferring CoT (38% were draws). The ability to explore multiple narrative paths and backtrack when a storyline becomes incoherent proved crucial for this task.
-
-For **Mini Crosswords**, ToT improved word-level success rate from 15.6% (CoT) to 60%. The framework evaluated multiple word candidates for each clue, considering not just individual fit but also how words interact with crossing answers. This holistic evaluation of interdependent choices showcases ToT's advantage in constraint satisfaction problems.
-
-Recent research has extended ToT with Tree-of-Thoughts Reinforcement Learning (ToTRL), introduced in 2025, which uses on-policy RL with rule-based rewards to help LLMs learn effective ToT strategies, potentially reducing the need for manual search algorithm design.
-
-### Enterprise and Production Applications
-
-While academic results are impressive, production deployments reveal both ToT's practical value and its limitations. Industry adoption focuses on high-value tasks where the computational cost is justified by outcome quality.
-
-**Legal and Compliance Analysis** represents one of the most successful production applications. Law firms and corporate legal departments use ToT-inspired systems for complex contract review and regulatory compliance analysis. When evaluating whether a contract complies with multiple jurisdictions' regulations, the system explores different interpretive frameworks, evaluates each for consistency with the regulatory text, and identifies potential conflicts. One legal tech company reported that ToT-based contract analysis reduced attorney review time by 40% for complex international agreements while improving the detection of subtle compliance issues. The ability to systematically explore alternative legal interpretations—rather than committing to a single reading—proved essential for this use case.
-
-**Healthcare Diagnostic Support** systems employ ToT for differential diagnosis, particularly in complex cases with ambiguous symptoms. A diagnostic support tool deployed in several hospital systems uses tree search to explore multiple diagnostic hypotheses, evaluating each against the patient's symptoms, test results, and medical history. The system doesn't make final diagnoses but provides physicians with a structured exploration of possibilities, ranked by likelihood. Early results suggest improved consideration of rare conditions that might be missed in linear diagnostic reasoning. The cost of additional LLM calls is negligible compared to the cost of misdiagnosis or unnecessary testing.
-
-**Strategic Planning and Optimization** applications leverage ToT for business problems requiring evaluation of multiple scenarios. A supply chain optimization system used by a manufacturing company explores different allocation strategies under various demand scenarios. Rather than committing to a single plan, ToT evaluates multiple approaches, considers their robustness to uncertainty, and identifies strategies that perform well across scenarios. The company reported 15% cost savings in logistics while improving on-time delivery rates. The tree search explicitly trades computational cost (affordable) for reduced operational risk (valuable).
-
-**AI Coding Assistants** increasingly incorporate ToT-like reasoning for complex refactoring and design tasks. When a developer asks to refactor a code module to support a new feature, some assistants explore multiple architectural approaches—evaluating trade-offs in maintainability, performance, and development time before presenting recommendations. Cursor and Replit's AI features include branching exploration for non-trivial coding tasks, though they don't explicitly market this as "Tree-of-Thoughts." The pattern has become embedded in how sophisticated coding assistants operate.
-
-### Open-Source Implementations and Tools
-
-The Princeton NLP team's reference implementation on GitHub has been adopted and extended by the community. LangChain and LangGraph have incorporated ToT-style reasoning into their agent frameworks, making the pattern accessible to developers without requiring custom implementation. However, adoption statistics suggest most developers default to simpler patterns—ToT remains a specialized technique for genuinely complex problems rather than a general-purpose solution.
-
-Several companies have reported experimenting with ToT but reverting to simpler approaches after finding the cost-benefit ratio unfavorable for their use cases. A customer support chatbot company tested ToT for query routing but found that simple few-shot classification worked as well at 1/10th the cost. This pattern of "try ToT, revert to simpler approach" appears common, reinforcing that ToT is powerful but not universally applicable.
-
-### When Known Uses Inform Your Design
-
-The real-world applications share common characteristics: they involve genuine ambiguity or multiple valid approaches, mistakes are costly relative to computation cost, evaluation of partial solutions is feasible, and quality matters more than response time. If your problem lacks these characteristics, simpler patterns likely suffice. The absence of ToT in high-volume, low-stakes applications like chatbots and content generation is as informative as its presence in legal analysis and medical support—the pattern succeeds where deliberate exploration justifies computational investment.
-
----
-
-## Trade-off Analysis
-
-Tree-of-Thoughts introduces significant architectural complexity and computational overhead compared to simpler reasoning patterns. Understanding the practical implications of these trade-offs helps you make informed decisions about when the pattern's benefits justify its costs.
-
-### Performance and Latency Implications
-
-The most immediate trade-off is between solution quality and response time. ToT explores multiple reasoning paths, requiring multiple LLM calls per depth level. A typical ToT execution with branching factor k=3, beam width b=2, and depth 4 makes approximately 24 LLM calls (3 candidates × 2 kept paths × 4 levels), compared to a single call for Chain-of-Thought. At 1-2 seconds per LLM call, this translates to 30-60 seconds total latency—acceptable for offline analysis, unacceptable for real-time chat.
-
-Production systems mitigate latency through parallelization. Since candidate thoughts at the same depth level are independent, they can be generated concurrently. With sufficient API concurrency, you can reduce wall-clock time dramatically—the 24 calls above might complete in 8-12 seconds instead of 48. However, this requires infrastructure to manage concurrent requests and handle rate limits, adding implementation complexity.
-
-Memory consumption also increases with tree breadth. Maintaining the tree structure and all explored paths requires storing substantially more state than linear reasoning. For a tree with branching factor 5 and depth 6, you might track hundreds of nodes, each containing the thought text, evaluation score, and path history. In most applications, this memory footprint is negligible (megabytes), but for extremely large-scale explorations or when operating under strict resource constraints, it becomes a consideration.
-
-### Cost Considerations
-
-ToT's exploration-based approach directly translates to higher API costs. The original ToT paper reported using 5-20x more API calls than Chain-of-Thought, depending on branching factor and depth. At current LLM API pricing (e.g., $3 per million input tokens for GPT-4o), a task that costs $0.01 with CoT might cost $0.05-$0.20 with ToT. For high-volume applications processing thousands of queries daily, this multiplier becomes financially significant.
-
-Cost optimization strategies exist but involve trade-offs. Using smaller models for thought generation reduces cost but may produce lower-quality candidates. Reducing beam width or depth saves money but may miss better solutions. Hybrid approaches—using ToT only for queries that genuinely require it, detected by a routing layer—can optimize costs while preserving capabilities. One production system reported using ToT for only 12% of queries (those classified as "complex"), reducing overall cost impact by 80% while maintaining quality benefits where they mattered.
-
-The evaluation function also contributes to cost. LLM-based self-evaluation doubles the API calls at each level (k generations + k evaluations). Heuristic evaluation is free but requires domain-specific engineering. Production systems often use tiered evaluation: fast heuristics filter obviously poor candidates, then LLM evaluation ranks the survivors. This hybrid approach achieves 60-80% of the cost savings of pure heuristics while retaining much of the flexibility of self-evaluation.
-
-### Maintenance and Implementation Complexity
-
-Implementing ToT requires substantially more code than Chain-of-Thought. You must build or integrate a tree data structure, implement search algorithms (BFS/DFS/beam search), manage evaluation logic, handle backtracking, and implement stopping criteria. The reference implementation spans several hundred lines compared to dozens for CoT. This complexity introduces more potential failure modes—evaluation functions that misjudge candidate quality, search strategies that exhaust budgets before finding solutions, memory leaks in tree management.
-
-Debugging ToT systems is significantly more challenging than debugging linear reasoning. When a ToT system produces a poor result, you must trace through the tree to understand which branch was wrongly preferred, why alternatives were pruned, and whether the evaluation function misjudged candidates. Effective debugging requires tooling to visualize the tree, inspect evaluation scores, and replay search decisions. Production systems invest in observability infrastructure—logging all nodes explored, evaluation scores assigned, and pruning decisions made.
-
-Another maintenance burden is hyperparameter tuning. Branching factor, beam width, maximum depth, and evaluation thresholds all interact in complex ways. What works for one problem domain may fail for another. Unlike simpler patterns with few or no parameters to tune, ToT requires experimentation and potentially per-domain optimization. This increases time-to-production and ongoing maintenance as requirements evolve.
-
-### When NOT to Use This Pattern
-
-Several clear anti-patterns indicate when ToT is the wrong choice. First, don't use ToT for straightforward problems with clear solution paths. If Chain-of-Thought reliably solves your task, ToT adds unnecessary cost and complexity without benefit. The customer support routing example mentioned earlier—where a company reverted from ToT to simple classification—illustrates this principle. Before implementing ToT, establish a baseline with simpler approaches and verify they're genuinely inadequate.
-
-Second, avoid ToT for real-time, low-latency applications unless you can accept multi-second response times or have solved parallelization at scale. A conversational chatbot that needs sub-second responses cannot afford ToT's exploration overhead. Even with perfect parallelization, the sequential nature of depth-limited search imposes a latency floor.
-
-Third, don't use ToT when you lack a reliable evaluation function. If you cannot programmatically or through LLM prompting assess the quality of intermediate thoughts, the search becomes random walk. Without evaluation guidance, ToT may explore randomly rather than intelligently, wasting resources without improving outcomes. This is particularly problematic in highly subjective domains like creative writing style, where even human evaluators disagree.
-
-Fourth, skip ToT for problems where mistakes are low-stakes and high throughput matters more than peak accuracy. A content recommendation system serving millions of users might prioritize fast, good-enough results over slower, optimal results. The marginal quality improvement from ToT likely doesn't justify the throughput reduction and cost increase.
-
-Finally, be cautious with ToT in domains requiring factual accuracy rather than reasoning. ToT excels at exploring solution spaces and evaluating approaches, but if the core challenge is retrieving accurate information, RAG patterns are more appropriate. ToT cannot compensate for hallucinated facts through better reasoning structure—it may simply produce more elaborate incorrect answers.
-
-### The Cost-Benefit Sweet Spot
-
-ToT succeeds in a specific niche: problems that are complex enough to benefit from exploration, valuable enough to justify computational cost, evaluable enough to guide search effectively, and latency-tolerant enough to accept slower responses. Legal analysis, medical diagnosis support, strategic business planning, and complex technical design fit this profile. Simple Q&A, content generation, chatbots, and high-volume classification do not. The key insight from production deployments is that ToT is a specialized tool for specific problems, not a general-purpose improvement over Chain-of-Thought.
-
----
-
-## Related Patterns
-
-Tree-of-Thoughts exists within an ecosystem of reasoning and search patterns. Understanding its relationships to other patterns—what it extends, what it competes with, how it composes—helps you build sophisticated systems that leverage multiple patterns appropriately.
-
-### Extends and Builds Upon
-
-**Chain-of-Thought** is ToT's foundation. Where CoT generates a single linear reasoning path, ToT generates multiple paths and selects among them. Conceptually, every ToT execution includes multiple CoT-style reasoning chains, plus the search mechanism to explore and compare them. You can think of ToT as "parallelized, searchable Chain-of-Thought." This relationship means that any prompt engineering insights for CoT—like clarity in reasoning, showing work step-by-step—apply equally to individual branches in ToT. When designing ToT prompts, you're essentially designing CoT prompts that will be executed in parallel across multiple branches.
-
-**Self-Consistency** shares ToT's core insight that sampling multiple reasoning paths improves reliability. However, Self-Consistency samples paths independently in parallel, then votes on final answers. ToT uses sequential search with intermediate evaluation and pruning. These patterns can be combined: run ToT to explore solution paths, then use Self-Consistency voting across the top-k paths to select the final answer. This hybrid approach can improve robustness when ToT's evaluation function is noisy.
-
-### Competes With and Alternatives To
-
-**Graph-of-Thoughts (GoT)** generalizes ToT by allowing arbitrary connections between reasoning steps rather than strict tree structure. In GoT, reasoning paths can merge (two branches combining insights) or revisit previous states (forming cycles). This added flexibility handles problems where insights from different explorations should be synthesized—for example, integrating multiple perspectives in a research task. The trade-off is increased complexity: GoT requires more sophisticated graph management and lacks the clean search algorithms (BFS/DFS) that trees enable. Choose GoT when reasoning genuinely requires merging and iterative refinement across paths; choose ToT when tree structure suffices, as it's simpler to implement and reason about.
-
-**ReAct** (Reasoning + Acting) alternates between thinking steps and tool-using actions, enabling agents to interact with external systems. While ToT explores multiple reasoning paths, ReAct enables grounded interaction with the world. These patterns address different limitations: ToT addresses linear reasoning's inability to backtrack, while ReAct addresses pure reasoning's inability to access external information. In practice, they can be combined—a ReAct agent might use ToT-style branching for its reasoning steps, exploring multiple action plans before committing to tool calls. LangChain's agent frameworks increasingly support this kind of composition.
-
-**Beam Search Decoding** in neural text generation shares ToT's beam search strategy but operates at the token level rather than the thought level. Beam search decoding maintains b candidate token sequences during generation, expanding each and keeping the top-scorers. ToT operates at a higher level of abstraction, where each "thought" is a coherent reasoning step (potentially multiple sentences). The relationship is one of conceptual similarity applied at different granularities. Understanding beam search decoding helps intuition about ToT's beam search strategy, but they solve different problems.
-
-### Composition Patterns
-
-**ToT + RAG** combines ToT's multi-path exploration with retrieval-augmented generation's access to external knowledge. When exploring different solution approaches, each branch can retrieve relevant documents to ground its reasoning. For example, a legal analysis system might use ToT to explore different interpretive frameworks, with each branch retrieving relevant case law and statutes. This composition addresses ToT's tendency toward self-contained reasoning that may lack external grounding.
-
-**ToT + Human-in-the-Loop** deploys ToT to generate multiple well-developed options, then presents them to humans for final selection. This is particularly effective for creative and strategic tasks where automated evaluation is unreliable but exploration is valuable. A design tool might use ToT to generate five distinct architectural approaches, explain the trade-offs of each, and let the architect choose. The human provides the evaluation that ToT's search requires, while ToT provides the systematic exploration that humans might not complete exhaustively.
-
-**Hierarchical ToT** applies tree-of-thoughts recursively: the high-level tree explores strategic approaches, and each node's expansion uses ToT again for tactical decisions. This multi-scale reasoning handles exceptionally complex problems by decomposing them into strategic and tactical layers. However, the computational cost scales multiplicatively, making this practical only for the most critical, high-value problems.
-
-### Evolution and Future Directions
-
-ToT represents a point in the evolution from linear to structured reasoning. Earlier: simple prompting. Then: Chain-of-Thought added explicit reasoning steps. Then: ToT added exploration and backtracking. Future directions include learned search strategies (systems that learn which branching strategies work for which problems), adaptive computation (automatically adjusting exploration depth based on difficulty), and neuro-symbolic hybrids (combining neural LLMs with symbolic planning algorithms).
-
-The broader trend is toward reasoning patterns that balance computational cost with solution quality through explicit trade-offs. ToT exemplifies this philosophy: it makes exploration costs explicit (via tree size and depth parameters) and measurable, enabling principled cost-benefit decisions. As LLMs become more capable, the relative value of complex reasoning patterns may shift—better models might need less exploration to find good solutions. Monitoring this evolution helps you decide when to adopt, adapt, or retire ToT in your systems.
-
----
-
-## References
-
-1. Yao, S., Yu, D., Zhao, J., Shafran, I., Griffiths, T. L., Cao, Y., & Narasimhan, K. (2023). *Tree of thoughts: Deliberate problem solving with large language models.* arXiv:2305.10601. https://arxiv.org/abs/2305.10601
-
-2. Yao, S., et al. (2024). *Demystifying chains, trees, and graphs of thoughts.* arXiv:2401.14295. https://arxiv.org/abs/2401.14295
-
-3. PromptingGuide.ai. *Tree of Thoughts.* https://www.promptingguide.ai/techniques/tot
-
-4. Cameron R. Wolfe. *Tree of Thoughts Prompting.* https://cameronrwolfe.substack.com/p/tree-of-thoughts-prompting
-
----
-
-*Pattern documented: 2025-10-19*
-*Format: Gang-of-Four Design Pattern*
-
----
-
-### 4.1.4 Self-Consistency
-
-# Self-Consistency Pattern
-
-## Pattern Name and Classification
-
-**Name:** Self-Consistency
-**Classification:** Reasoning Reliability Pattern
-**Category:** Behavioral Pattern
-
----
-
-## Intent
-
-Improve the reliability and accuracy of language model reasoning by generating multiple independent reasoning paths for the same problem, then selecting the most consistent answer through majority voting, thereby reducing the impact of single-path errors.
-
----
-
-## Also Known As
-
-- Ensemble Reasoning Pattern
-- Multi-Path Voting
-- Consistency-Based Decoding
-- Sample-and-Vote Pattern
-
----
-
-## Motivation
-
-### Problem Scenario
-
-You're building a math tutoring system. A student asks:
-
-> "A store has 15 apples. They sell 7 apples and then receive a delivery that triples their remaining stock. How many apples do they have now?"
-
-Using standard Chain-of-Thought, you might get:
-
-**Attempt 1:**
-```yaml
-Step 1: Start with 15 apples
-Step 2: Sell 7: 15 - 7 = 8
-Step 3: Delivery triples stock: 8 × 3 = 24
-Answer: 24 apples ✓
-```text
-
-But LLMs can make errors. Another run might produce:
-
-**Attempt 2:**
-```yaml
-Step 1: Start with 15 apples
-Step 2: Sell 7: 15 - 7 = 8
-Step 3: Receive delivery of 3 apples: 8 + 3 = 11
-Answer: 11 apples ✗ (misunderstood "triples")
-```text
-
-**Problem:** A single reasoning path can contain errors due to:
-- Misunderstanding problem
-- Arithmetic mistakes
-- Ambiguous phrasing
-- Model hallucination
-
-### Solution
-
-Generate multiple independent reasoning paths and vote:
-
-```yaml
-Run 1: ... → 24 apples
-Run 2: ... → 24 apples
-Run 3: ... → 11 apples  (error: misread "triples")
-Run 4: ... → 24 apples
-Run 5: ... → 24 apples
-
-Majority Vote: 24 apples (4/5) ✓
-Confidence: 80%
-```text
-
-By sampling diverse reasoning paths and selecting the most consistent answer, Self-Consistency reduces the risk of single-path errors. The pattern works because errors tend to be idiosyncratic—different reasoning attempts make different mistakes—while correct reasoning tends to converge on the same answer. This asymmetry between error diversity and solution consistency is what makes voting effective.
-
----
-
-## Applicability
-
-Use Self-Consistency when:
-
-- **Accuracy is critical:** Math, logic, medical, financial domains
-- **Single errors are costly:** Wrong answer has serious consequences
-- **Problem has deterministic answer:** Clear correct solution exists
-- **Can afford extra compute:** Multiple LLM calls acceptable
-- **Reasoning is complex:** Multi-step problems prone to errors
-- **Confidence estimates needed:** Voting provides implicit confidence
-
-Do NOT use when:
-- **Creative/open-ended tasks:** No "correct" answer (poetry, brainstorming)
-- **Extremely tight latency:** Multiple runs too slow
-- **Very limited budget:** Cannot afford N× cost
-- **Trivial queries:** Single-shot is already 100% accurate
-- **Subjective questions:** No objective correctness criterion
-
----
-
-## Structure
-
-### Process Architecture
-
-```text
-              Problem
-                 |
-    ┌────────────┼────────────┐
-    |            |            |
-    v            v            v
- Path 1       Path 2  ...  Path N
-(CoT Run 1)  (CoT Run 2)  (CoT Run N)
-    |            |            |
-    v            v            v
- Answer 1     Answer 2     Answer N
-    |            |            |
-    └────────────┼────────────┘
-                 |
-                 v
-         ┌───────────────┐
-         │ Majority Vote │
-         └───────────────┘
-                 |
-                 v
-         Final Answer
-      (with confidence)
-```text
-
-### Algorithm Flow
-
-```text
-1. Input: Problem P, Number of samples N
-
-2. For i = 1 to N:
-     Generate reasoning path using CoT
-     Extract answer A[i]
-
-3. Count frequency of each unique answer
-
-4. Select answer with highest frequency
-
-5. Return:
-     - Most common answer
-     - Confidence = frequency / N
-     - Distribution of answers
-```text
-
----
-
-## Participants
-
-### 1. Problem Sampler
-**Responsibilities:**
-- Takes input problem
-- Generates N independent reasoning attempts
-- Ensures diversity through sampling parameters
-
-### 2. Reasoning Generator (LLM with CoT)
-**Responsibilities:**
-- Produces Chain-of-Thought reasoning for each sample
-- Generates final answer for each path
-- Operates independently across samples
-
-### 3. Answer Extractor
-**Responsibilities:**
-- Parses reasoning output
-- Extracts final answer
-- Normalizes answers for comparison
-
-### 4. Voting Mechanism
-**Responsibilities:**
-- Collects all N answers
-- Counts frequency of each unique answer
-- Determines majority/plurality winner
-- Calculates confidence score
-
-### 5. Self-Consistency Orchestrator
-**Responsibilities:**
-- Coordinates entire process
-- Manages parallel or sequential execution
-- Aggregates results
-- Returns final answer with metadata
-
----
-
-## Collaborations
-
-### Interaction Sequence
-
-1. **User** submits problem to **Orchestrator**
-2. **Orchestrator** initializes **Problem Sampler** with N samples
-3. **For each sample:**
-   - **Sampler** calls **Reasoning Generator** (LLM with CoT)
-   - **Generator** produces reasoning path and answer
-   - **Answer Extractor** parses output
-4. **Orchestrator** passes all answers to **Voting Mechanism**
-5. **Voting Mechanism** counts frequencies, determines winner
-6. **Orchestrator** returns result to **User**
-
-### Sequence Diagram
-
-```text
-User  Orchestrator  Sampler  LLM(CoT)  Extractor  Voter
- |         |          |         |          |        |
- |--query->|          |         |          |        |
- |         |--init N->|         |          |        |
- |         |          |-------->|          |        |
- |         |          |<-path1--|          |        |
- |         |          |--parse1----------->|        |
- |         |          |<-answer1-----------|        |
- |         |          |         |          |        |
- |         |          |-------->|          |        |
- |         |          |<-path2--|          |        |
- |         |          |--parse2----------->|        |
- |         |          |<-answer2-----------|        |
- |         |          |         |          |        |
- |         |          ... (N times total)  |        |
- |         |          |         |          |        |
- |         |--all answers------------------>        |
- |         |<--majority + confidence--------|        |
- |<-result-|          |         |          |        |
-```text
-
----
-
-## Consequences
-
-### Benefits
-
-1. **Improved Accuracy:**
-   - Research shows significant gains on reasoning tasks
-   - Reduces single-path error rate
-   - Majority voting filters out outlier mistakes
-
-2. **Confidence Estimation:**
-   - Voting percentage indicates answer reliability
-   - Low confidence signals ambiguity or difficulty
-   - Can trigger human review for low-confidence cases
-
-3. **Robustness:**
-   - Less sensitive to prompt variations
-   - More stable across different phrasings
-   - Handles ambiguous problems better
-
-4. **Error Detection:**
-   - Can identify when model is uncertain (split votes)
-   - Exposes reasoning inconsistencies
-   - Helps find edge cases
-
-5. **Works with Existing Methods:**
-   - Drop-in enhancement for Chain-of-Thought
-   - Combines with other patterns (ToT, ReAct)
-   - Framework-agnostic
-
-### Drawbacks
-
-1. **N× Cost Increase:**
-   - Requires N LLM calls (typically N=5-40)
-   - Proportional increase in API costs
-   - Higher token usage
-
-2. **N× Latency (if sequential):**
-   - Sequential execution takes N times longer
-   - Can parallelize but limited by rate limits
-   - Not suitable for real-time applications
-
-3. **Only Helps with Stochastic Errors:**
-   - If model consistently makes same mistake, voting won't help
-   - Systematic biases remain
-   - Cannot fix fundamental knowledge gaps
-
-4. **Answer Extraction Challenges:**
-   - Must reliably parse answers from diverse outputs
-   - Slight variations in format can split votes
-   - Requires robust normalization
-
-5. **No Guarantee:**
-   - Majority can still be wrong (all paths make same error)
-   - Confidence ≠ correctness
-   - Can provide false sense of security
-
----
-
-## Implementation
-
-**Design approach:** This implementation generates multiple independent Chain-of-Thought reasoning paths by using non-zero temperature sampling, then aggregates results via majority voting. The key insight is that errors tend to be diverse while correct reasoning converges, making voting effective. The system runs N parallel reasoning attempts, extracts and normalizes answers, then selects the most frequent response along with a confidence score based on vote distribution.
-
-**Key components:**
-- `SelfConsistency` class: Orchestrates the sample-and-vote process
-- `solve()`: Main entry point that generates N paths and returns voted result
-- `_generate_reasoning_path()`: Creates single CoT path with temperature > 0 for diversity
-- `_extract_answer()`: Parses final answer from reasoning text using heuristics
-- `_normalize_answer()`: Standardizes answer formats for fair comparison
-- `_majority_vote()`: Counts answer frequencies and determines winner with confidence
-
-### Basic Python Implementation
-
-```python
-from typing import List, Dict, Tuple
-from collections import Counter
-import anthropic
-
-class SelfConsistency:
-    """
-    Implements Self-Consistency pattern with Chain-of-Thought.
-    """
-
-    def __init__(
-        self,
-        api_key: str,
-        num_samples: int = 5,
-        temperature: float = 0.7,
-        model: str = "claude-sonnet-4-5"
-    ):
-        """
-        Args:
-            api_key: Anthropic API key
-            num_samples: Number of reasoning paths to generate
-            temperature: Sampling temperature (>0 for diversity)
-            model: Model name
-        """
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.num_samples = num_samples
-        self.temperature = temperature
-        self.model = model
-
-    def solve(self, problem: str, cot_prompt: str = None) -> Dict:
-        """
-        Solve problem using Self-Consistency.
-
-        Args:
-            problem: The problem to solve
-            cot_prompt: Optional Chain-of-Thought prompt template
-
-        Returns:
-            dict with 'answer', 'confidence', 'distribution', 'reasoning_paths'
-        """
-        # Generate multiple reasoning paths
-        reasoning_paths = []
-        answers = []
-
-        for i in range(self.num_samples):
-            print(f"Generating path {i+1}/{self.num_samples}...")
-            path, answer = self._generate_reasoning_path(problem, cot_prompt)
-            reasoning_paths.append(path)
-            answers.append(answer)
-
-        # Vote on answers
-        final_answer, confidence, distribution = self._majority_vote(answers)
-
-        return {
-            'answer': final_answer,
-            'confidence': confidence,
-            'distribution': distribution,
-            'reasoning_paths': reasoning_paths,
-            'all_answers': answers
-        }
-
-    def _generate_reasoning_path(
-        self,
-        problem: str,
-        cot_prompt: str = None
-    ) -> Tuple[str, str]:
-        """Generate a single Chain-of-Thought reasoning path."""
-        if cot_prompt is None:
-            cot_prompt = f"""Solve this problem step by step:
-
-{problem}
-
-Let's think through this carefully:"""
-
-        response = self.client.messages.create(
-            model=self.model,
-            max_tokens=1024,
-            temperature=self.temperature,  # >0 for diversity
-            messages=[{"role": "user", "content": cot_prompt}]
-        )
-
-        reasoning = response.content[0].text.strip()
-        answer = self._extract_answer(reasoning)
-
-        return reasoning, answer
-
-    def _extract_answer(self, reasoning: str) -> str:
-        """Extract final answer from reasoning text."""
-        # Look for common answer indicators
-        lines = reasoning.split('\n')
-
-        for line in reversed(lines):
-            line_lower = line.lower()
-            if any(keyword in line_lower for keyword in
-                   ['answer:', 'therefore', 'final answer', 'result:']):
-                # Extract the answer part
-                for separator in [':', 'is', 'equals', '=']:
-                    if separator in line:
-                        answer = line.split(separator)[-1].strip()
-                        return self._normalize_answer(answer)
-
-        # Fallback: take last non-empty line
-        for line in reversed(lines):
-            if line.strip():
-                return self._normalize_answer(line.strip())
-
-        return "No answer found"
-
-    def _normalize_answer(self, answer: str) -> str:
-        """Normalize answer for comparison."""
-        # Remove common punctuation
-        answer = answer.strip(' .?,!;')
-
-        # Extract numeric answers
-        import re
-        numbers = re.findall(r'-?\d+\.?\d*', answer)
-        if numbers:
-            # Return first number found
-            return numbers[0]
-
-        # Return lowercase for text answers
-        return answer.lower()
-
-    def _majority_vote(
-        self,
-        answers: List[str]
-    ) -> Tuple[str, float, Dict[str, int]]:
-        """Perform majority voting on answers."""
-        # Count frequency of each answer
-        counter = Counter(answers)
-
-        # Get most common answer
-        most_common = counter.most_common(1)[0]
-        majority_answer = most_common[0]
-        count = most_common[1]
-
-        # Calculate confidence
-        confidence = count / len(answers)
-
-        # Distribution
-        distribution = dict(counter)
-
-        return majority_answer, confidence, distribution
-
-
-# Usage Example
-def math_word_problem_example():
-    """Example: Math word problem with self-consistency."""
-    sc = SelfConsistency(
-        api_key="your-api-key",
-        num_samples=5,
-        temperature=0.8  # Higher for more diversity
-    )
-
-    problem = """A bakery made 48 cupcakes. They sold 3/4 of them in the morning.
-Then they made 12 more cupcakes. How many cupcakes do they have now?"""
-
-    result = sc.solve(problem)
-
-    print("="*60)
-    print("SELF-CONSISTENCY RESULTS")
-    print("="*60)
-    print(f"\nProblem: {problem}\n")
-
-    print("All Reasoning Paths:")
-    for i, (path, answer) in enumerate(zip(
-        result['reasoning_paths'],
-        result['all_answers']
-    ), 1):
-        print(f"\n--- Path {i} ---")
         print(path[:200] + "..." if len(path) > 200 else path)
         print(f"Answer: {answer}")
 
@@ -14762,265 +9126,45 @@ python basic_sc.py
 ```
 
 ### Parallel Execution Version
-
 ```python
+**Full implementation:** See [`../code/examples/advanced/extracted_impl_12.py`](../code/examples/advanced/extracted_impl_12.py)
+
+**Key excerpt (30 lines):**
+
 import asyncio
 from typing import List
 import anthropic
 
-class AsyncSelfConsistency:
-    """Self-Consistency with parallel path generation."""
+# ...
+
 
     def __init__(self, api_key: str, num_samples: int = 5):
         self.client = anthropic.AsyncAnthropic(api_key=api_key)
         self.num_samples = num_samples
 
-    async def solve(self, problem: str) -> Dict:
-        """Solve with parallel reasoning paths."""
-        # Generate all paths in parallel
-        tasks = [
-            self._generate_path(problem)
-            for _ in range(self.num_samples)
-        ]
+# ...
 
-        results = await asyncio.gather(*tasks)
-
-        paths = [r[0] for r in results]
-        answers = [r[1] for r in results]
-
-        # Vote
-        final_answer, confidence, distribution = self._vote(answers)
-
-        return {
-            'answer': final_answer,
-            'confidence': confidence,
-            'distribution': distribution,
-            'paths': paths
-        }
 
     async def _generate_path(self, problem: str) -> Tuple[str, str]:
         """Generate single path asynchronously."""
         response = await self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=1024,
-            temperature=0.7,
-            messages=[{
-                "role": "user",
-                "content": f"Solve step by step:\n\n{problem}"
-            }]
-        )
 
-        reasoning = response.content[0].text
-        answer = self._extract_answer(reasoning)
-        return reasoning, answer
-
-    # ... (other methods same as synchronous version)
-
+# ...
 
 # Async usage
 async def run_async_example():
     sc = AsyncSelfConsistency(api_key="your-key", num_samples=10)
     result = await sc.solve("What is 15% of 240?")
-    print(f"Answer: {result['answer']} ({result['confidence']:.0%} confidence)")
 
-# Run
-asyncio.run(run_async_example())
-```python
-
----
-
-## Sample Code
-
-### Complete Example with Logging
+# ...
 
 ```python
 from typing import List, Dict, Tuple
 from collections import Counter
 from dataclasses import dataclass
-import anthropic
-import json
 
-@dataclass
-class SelfConsistencyResult:
-    """Result from self-consistency solving."""
-    final_answer: str
-    confidence: float
-    all_answers: List[str]
-    reasoning_paths: List[str]
-    vote_distribution: Dict[str, int]
-    metadata: Dict
+# ... (234 additional lines) ...
 
-class SelfConsistencySolver:
-    """Production-ready self-consistency implementation."""
-
-    def __init__(
-        self,
-        api_key: str,
-        num_samples: int = 5,
-        temperature: float = 0.7,
-        model: str = "claude-sonnet-4-5",
-        verbose: bool = False
-    ):
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.num_samples = num_samples
-        self.temperature = temperature
-        self.model = model
-        self.verbose = verbose
-
-    def solve(self, problem: str, examples: List[Dict] = None) -> SelfConsistencyResult:
-        """
-        Solve problem with self-consistency.
-
-        Args:
-            problem: Problem to solve
-            examples: Optional few-shot examples for CoT
-
-        Returns:
-            SelfConsistencyResult with answer and metadata
-        """
-        if self.verbose:
-            print(f"Solving with {self.num_samples} samples (T={self.temperature})...")
-
-        # Generate reasoning paths
-        paths = []
-        answers = []
-
-        for i in range(self.num_samples):
-            if self.verbose:
-                print(f"  Sample {i+1}/{self.num_samples}...", end='')
-
-            path, answer = self._generate_sample(problem, examples)
-            paths.append(path)
-            answers.append(answer)
-
-            if self.verbose:
-                print(f" → {answer}")
-
-        # Majority vote
-        counter = Counter(answers)
-        majority_answer, count = counter.most_common(1)[0]
-        confidence = count / self.num_samples
-
-        if self.verbose:
-            print(f"\nVoting results:")
-            for ans, cnt in counter.most_common():
-                pct = (cnt / self.num_samples) * 100
-                marker = "✓" if ans == majority_answer else " "
-                print(f"  {marker} {ans}: {cnt}/{self.num_samples} ({pct:.1f}%)")
-
-        return SelfConsistencyResult(
-            final_answer=majority_answer,
-            confidence=confidence,
-            all_answers=answers,
-            reasoning_paths=paths,
-            vote_distribution=dict(counter),
-            metadata={
-                'num_samples': self.num_samples,
-                'temperature': self.temperature,
-                'model': self.model,
-                'unique_answers': len(counter)
-            }
-        )
-
-    def _generate_sample(
-        self,
-        problem: str,
-        examples: List[Dict] = None
-    ) -> Tuple[str, str]:
-        """Generate one reasoning sample."""
-        prompt = self._build_prompt(problem, examples)
-
-        response = self.client.messages.create(
-            model=self.model,
-            max_tokens=1024,
-            temperature=self.temperature,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        reasoning = response.content[0].text.strip()
-        answer = self._extract_answer(reasoning)
-
-        return reasoning, answer
-
-    def _build_prompt(self, problem: str, examples: List[Dict] = None) -> str:
-        """Build Chain-of-Thought prompt."""
-        parts = []
-
-        if examples:
-            parts.append("Here are some examples:\n")
-            for ex in examples:
-                parts.append(f"Q: {ex['question']}")
-                parts.append(f"A: {ex['reasoning']}\n")
-
-        parts.append(f"Q: {problem}")
-        parts.append("A: Let's solve this step by step:")
-
-        return "\n".join(parts)
-
-    def _extract_answer(self, reasoning: str) -> str:
-        """Extract and normalize final answer."""
-        # Look for answer markers
-        for marker in ["Answer:", "Therefore,", "Result:", "Final answer:"]:
-            if marker in reasoning:
-                answer = reasoning.split(marker)[-1].strip()
-                return self._normalize(answer.split('\n')[0])
-
-        # Fallback: last non-empty line
-        lines = [l.strip() for l in reasoning.split('\n') if l.strip()]
-        if lines:
-            return self._normalize(lines[-1])
-
-        return "unknown"
-
-    def _normalize(self, answer: str) -> str:
-        """Normalize answer for comparison."""
-        import re
-
-        # Remove punctuation
-        answer = answer.strip(' .!?,;:')
-
-        # Extract numbers
-        numbers = re.findall(r'-?\d+\.?\d*', answer)
-        if numbers:
-            return numbers[0]
-
-        # Lowercase text
-        return answer.lower()
-
-    def save_results(self, result: SelfConsistencyResult, filename: str):
-        """Save results to JSON file."""
-        data = {
-            'final_answer': result.final_answer,
-            'confidence': result.confidence,
-            'all_answers': result.all_answers,
-            'vote_distribution': result.vote_distribution,
-            'metadata': result.metadata,
-            'reasoning_paths': result.reasoning_paths
-        }
-
-        with open(filename, 'w') as f:
-            json.dump(data, f, indent=2)
-
-
-# Usage
-solver = SelfConsistencySolver(
-    api_key="your-key",
-    num_samples=7,
-    temperature=0.8,
-    verbose=True
-)
-
-problem = "If 5 workers can build 5 widgets in 5 days, how many days does it take 100 workers to build 100 widgets?"
-
-result = solver.solve(problem)
-
-print(f"\n{'='*60}")
-print(f"Final Answer: {result.final_answer}")
-print(f"Confidence: {result.confidence:.1%}")
-print(f"Unique answers: {result.metadata['unique_answers']}")
-
-# Save detailed results
-solver.save_results(result, "self_consistency_result.json")
 ```
 
 ---
@@ -15194,11 +9338,6 @@ The pattern also relates to classical techniques from machine learning. **Bootst
 3. Learn Prompting. *Self-Consistency Prompting.* https://learnprompting.org/docs/intermediate/self_consistency
 
 4. PromptHub Blog. *Self-Consistency and Universal Self-Consistency Prompting.* https://www.prompthub.us/blog/self-consistency-and-universal-self-consistency-prompting
-
----
-
-*Pattern documented: 2025-10-19*
-*Format: Gang-of-Four Design Pattern*
 
 ---
 
@@ -15604,7 +9743,6 @@ python basic_reflexion.py
 ## Sample Code
 
 ### Code Debugging with Reflexion
-
 ```python
 class CodeDebuggingReflexion:
     """Use Reflexion for iterative code debugging."""
@@ -15621,696 +9759,9 @@ class CodeDebuggingReflexion:
             print(f"\n--- Attempt {attempt} ---")
 
             # Generate fix
-            fixed_code = self._generate_fix(
-                buggy_code,
-                error_message,
-                attempt
-            )
 
-            # Test the fix
-            passed, test_output = self._run_tests(fixed_code, tests)
+# ... (685 lines of trace omitted) ...
 
-            if passed:
-                return {
-                    'success': True,
-                    'fixed_code': fixed_code,
-                    'attempts': attempt,
-                    'reflections': self.reflections
-                }
-
-            # Reflect on failure
-            if attempt < max_attempts:
-                reflection = self._reflect_on_failure(
-                    buggy_code,
-                    fixed_code,
-                    test_output,
-                    attempt
-                )
-                self.reflections.append(reflection)
-                print(f"Reflection: {reflection}")
-
-        return {
-            'success': False,
-            'attempts': max_attempts,
-            'reflections': self.reflections
-        }
-
-    def _generate_fix(
-        self,
-        code: str,
-        error: str,
-        attempt_num: int
-    ) -> str:
-        """Generate code fix using past reflections."""
-        prompt = f"""Fix this buggy code:
-
-```python
-{code}
-```python
-
-Error: {error}
-"""
-
-        if self.reflections:
-            prompt += "\n\nPast reflections from failed attempts:\n"
-            for i, refl in enumerate(self.reflections, 1):
-                prompt += f"{i}. {refl}\n"
-            prompt += f"\nAttempt {attempt_num}: Apply these insights to create a better fix."
-
-        prompt += "\n\nProvide only the fixed code:"
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=1024,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        # Extract code from response
-        output = response.content[0].text
-        if "```python" in output:
-            code_block = output.split("```python")[1].split("```")[0]
-            return code_block.strip()
-        return output.strip()
-
-    def _run_tests(self, code: str, tests: List[str]) -> tuple:
-        """Run tests on code (simulated)."""
-        # In production, actually execute tests
-        # For demo, simulate
-        import random
-        passed = random.random() > 0.7  # 30% pass rate for demo
-        feedback = "Tests passed" if passed else "Test failed: assertion error in test_case_1"
-        return passed, feedback
-
-    def _reflect_on_failure(
-        self,
-        original_code: str,
-        attempted_fix: str,
-        test_output: str,
-        attempt_num: int
-    ) -> str:
-        """Reflect on why fix failed."""
-        prompt = f"""Analyze why this code fix failed:
-
-Original buggy code:
-{original_code}
-
-Attempted fix (attempt {attempt_num}):
-{attempted_fix}
-
-Test output: {test_output}
-
-Provide brief analysis of what went wrong and what to try differently."""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=512,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text.strip()
-
-
-# Usage
-debugger = CodeDebuggingReflexion(api_key="your-key")
-
-buggy_code = """
-def calculate_average(numbers):
-    total = 0
-    for num in numbers:
-        total += num
-    return total / len(numbers)
-"""
-
-error = "ZeroDivisionError: division by zero"
-tests = ["assert calculate_average([]) returns None"]
-
-result = debugger.debug(buggy_code, error, tests)
-print(f"{'Success!' if result['success'] else 'Failed'}")
-```text
-
----
-
-## Implementation Variations
-
-Reflexion is a framework concept rather than a rigid algorithm, giving practitioners flexibility in how reflection is triggered, stored, and applied. Understanding these variations helps you optimize the pattern for your specific use case.
-
-### Reflection Triggering Strategies
-
-The most fundamental design choice is when and how to trigger reflection. **Failure-only reflection** is the original approach: reflect only after unsuccessful attempts. This minimizes cost by avoiding reflection overhead for tasks the agent handles well. However, it misses opportunities to learn from near-misses or improve already-working strategies. Use this when reflection is expensive and failures are rare.
-
-**Success-and-failure reflection** analyzes all attempts, extracting insights from both successes and failures. This accelerates learning in domains where understanding success patterns is as valuable as avoiding failure patterns. For example, in code generation, reflecting on why one implementation was elegant helps the agent write better code on novel tasks. The trade-off is doubled reflection cost—you reflect on every attempt.
-
-**Threshold-based reflection** triggers deeper analysis only when certain conditions are met. You might reflect after any failure, but only do deep analysis after multiple consecutive failures or when confidence is particularly low. This adaptive approach optimizes cost while ensuring difficult problems receive appropriate attention.
-
-**Comparative reflection** compares multiple attempts to identify patterns. After several trials, the system reflects not just on what went wrong in each, but on what differs between successful and failed attempts. This meta-analysis surfaces insights that single-attempt reflection misses, like "errors cluster around handling edge cases" or "successful attempts always validate input first."
-
-### Memory Management Strategies
-
-How you store and retrieve reflections profoundly impacts learning effectiveness and system performance. **Episodic memory** stores each reflection as a separate episode, maintaining the full history of learning experiences. This works well for small-scale problems where the total number of tasks is limited. However, context windows have limits—after 20-30 reflections, early lessons get truncated. Production systems using episodic memory typically implement a sliding window, keeping only the most recent N reflections.
-
-**Summarized memory** periodically condenses multiple reflections into higher-level insights. After every 5-10 tasks, the system generates a meta-reflection that distills patterns across recent reflections. For example, instead of storing individual failure details, the summary might be "common pattern: inadequate input validation—always validate before processing." This compression maintains learning while controlling context length. The risk is losing nuance—specific details that might be relevant later get abstracted away.
-
-**Hierarchical memory** structures reflections by topic or error type. Instead of one long list, reflections are categorized: "syntax errors," "logic errors," "performance issues," etc. Before each attempt, the system retrieves only relevant category reflections based on the current task. This selective retrieval keeps context focused and relevant, though it requires effective categorization logic.
-
-**Ranked memory** prioritizes reflections by relevance or recency. Each reflection gets a score based on factors like how recently it was generated, how often it's proven useful, or how similar past tasks were to the current one. The system loads top-ranked reflections first, ensuring the most valuable insights make it into context even under length constraints.
-
-### Retry Limit and Termination Strategies
-
-Deciding when to stop trying is crucial for balancing thoroughness against wasted computation. **Fixed retry limits** (e.g., "max 5 attempts") provide predictable resource usage and prevent infinite loops. Most implementations settle on 3-5 attempts as a practical default.
-
-**Dynamic termination based on reflection quality** stops when reflections stop providing new insights. If attempt 4's reflection is nearly identical to attempt 3's, the system likely won't improve further. One implementation uses embedding similarity to detect this: if the new reflection's embedding is >0.9 similar to a previous one, terminate.
-
-**Confidence-based termination** tracks whether the agent is gaining confidence. If reflections show increasing understanding ("now I see the issue is X, next I'll try Y"), continue even if attempts haven't succeeded yet. This requires parsing reflection content for confidence signals.
-
-**Cost-aware termination** explicitly considers the economic trade-off. If the task value is $X and you've already spent $0.5X in attempts, continuing may not be worthwhile. Enterprise systems often implement configurable cost thresholds—development tasks might allow higher retry budgets than routine classification tasks.
-
-### Reflection Depth Variations
-
-Not all reflections need equal depth. **Quick reflection** (50-100 tokens) provides fast, focused insights. **Medium reflection** (200-400 tokens) analyzes the failure more thoroughly, identifying root causes. **Deep reflection** (500+ tokens) conducts comprehensive analysis, considering multiple perspectives. Adaptive systems use quick reflection by default, escalating to deeper analysis for persistent or critical failures.
-
-### When to Use Each Variation
-
-For **rapid prototyping**, use failure-only reflection with fixed retry limits and episodic memory. For **production systems handling diverse tasks**, implement summarized or hierarchical memory with dynamic termination. For **high-stakes applications**, use success-and-failure reflection with comparative analysis and hierarchical memory. For **resource-constrained environments**, use threshold-based reflection with ranked memory retrieval.
-
----
-
-## Known Uses
-
-Reflexion has transitioned from academic novelty to practical tool, with implementations across code generation, interactive decision-making, and reasoning tasks. Real-world deployments reveal both the pattern's power and its limitations.
-
-### Academic Foundation and Benchmarks
-
-The seminal work by Shinn et al. (2023), "Reflexion: Language Agents with Verbal Reinforcement Learning," established the pattern's effectiveness across three challenging domains. The results were striking: on **HumanEval** code generation tasks, Reflexion achieved 91% pass@1 accuracy, surpassing GPT-4's previous state-of-the-art 80% by 11 percentage points. This represented not just incremental improvement but a qualitative leap—reaching the performance level that typically required multiple samples (pass@10) with a single iteratively-refined attempt.
-
-The **ALFWorld** decision-making benchmark showcased even more dramatic gains. ALFWorld simulates household tasks like "find a clean mug and place it on the coffee machine," requiring multi-step planning and object interaction. Reflexion agents improved performance by an absolute 22% in 12 iterative learning steps, ultimately solving 130 out of 134 challenges when using self-evaluation feedback. These weren't simple tasks—they required spatial reasoning, object state tracking, and recovering from failed action sequences. The pattern's ability to analyze failure patterns ("I keep trying to pick up objects that aren't in the current room") and adjust strategy ("first explore thoroughly to locate all objects") proved essential.
-
-On **HotPotQA**, a multi-hop question answering benchmark requiring retrieving and connecting information across multiple documents, Reflexion improved performance by 20% over baseline ReAct. The pattern helped agents recognize when they'd retrieved irrelevant information and needed to reformulate searches, or when they'd found partial answers and needed to connect them more carefully.
-
-Interestingly, Reflexion showed limitations on the **WebShop** benchmark, where agents navigate e-commerce websites to purchase items matching customer requests. After four trials, performance plateaued with no significant improvement over baseline ReAct. The researchers identified that Reflexion struggles with tasks requiring extremely creative exploration to escape local optima—the agent would reflect on why its current search strategy failed but couldn't generate sufficiently different strategies to break free. This failure mode is informative: Reflexion excels when incremental strategy refinement works but struggles when radical strategic pivots are needed.
-
-### Production Code Generation Applications
-
-Code generation has become Reflexion's killer app. The ability to iteratively improve code based on compilation errors, test failures, and runtime feedback aligns perfectly with how human developers work. Several commercial coding assistants have incorporated Reflexion-inspired patterns.
-
-GitHub's internal experiments with iterative debugging showed that Reflexion-style reflection on test failures reduced the number of attempts needed to pass test suites by 40% compared to naive retry. Rather than blindly regenerating code when tests fail, the system analyzes which tests failed, why the failure occurred, and what the fix implies for code structure.
-
-Enterprise developer tools teams report using Reflexion patterns for complex refactoring tasks. One team reported that this reflection-driven approach reduced the incidence of breaking changes in automated refactorings by 60%.
-
-### Interactive Agent Applications
-
-Beyond code generation, Reflexion powers agents that interact with environments over multiple steps. A customer service automation platform uses Reflexion for complex support cases spanning multiple interactions. The platform operators report 35% reduction in cases requiring escalation to human agents after deploying Reflexion, as agents learned from failures and adapted their approach.
-
-Educational AI tutors employ Reflexion to improve teaching strategies. When a student indicates confusion after an explanation, the tutor reflects on what might have been unclear and adapts subsequent explanations. One math tutoring system showed measurable improvement in student comprehension scores as the tutor learned from failed explanations.
-
-### Framework Integration and Domain Applications
-
-LangGraph, LangChain's graph-based workflow framework, includes Reflexion as a documented pattern with example implementations. The framework provides nodes for actor, evaluator, and reflector, with pre-built memory management. The Princeton team's reference implementation on GitHub has accumulated significant community adoption, with use cases ranging from automated testing to game-playing agents.
-
-In **medical AI research**, Reflexion prototypes help diagnostic reasoning systems learn from misdiagnoses in simulation. While not deployed in clinical settings, these research systems demonstrate the pattern's potential for safety-critical domains. **Legal research assistants** use Reflexion for iterative document analysis, with law firms reporting improved accuracy on complex contracts.
-
-The pattern's real-world usage centers on domains where: (1) clear evaluation criteria exist, (2) failures are instructive rather than random, (3) incremental improvement is possible, and (4) tasks are complex enough to justify iteration. These constraints explain why code generation dominates Reflexion applications—code has unambiguous correctness criteria, highly informative failure messages, and incremental improvement paths.
-
----
-
-## Trade-off Analysis
-
-Reflexion offers powerful learning capabilities but introduces complexity and cost that must be weighed carefully. Understanding these trade-offs helps you decide when the pattern justifies its overhead.
-
-### Performance vs. Cost Trade-offs
-
-The fundamental economics of Reflexion are different from single-shot approaches. Where a single-shot system makes one LLM call per task, Reflexion makes 2-5× as many: each attempt requires an action generation call, plus evaluation, plus reflection generation, multiplied by attempts. For a task requiring 3 attempts with 500-token responses and 300-token reflections, you might consume 4,000 tokens total compared to 500 for single-shot—an 8× cost increase.
-
-However, this comparison is misleading. The relevant comparison is Reflexion versus alternatives that achieve similar accuracy. If single-shot succeeds 60% of the time, you need on average 1.67 attempts even with naive retry. If Reflexion succeeds 90% of the time, it needs fewer total attempts than uninformed retry to achieve the same outcome.
-
-The economics shift in Reflexion's favor when you account for **downstream costs of failures**. In code generation, a bug reaching production might cost thousands in debugging time and user impact. Spending $0.50 on Reflexion iterations to catch that bug during generation is excellent economics. For high-stakes tasks, Reflexion's cost is often negligible compared to the cost of mistakes it prevents.
-
-**Latency** is a more serious concern. Reflexion attempts execute sequentially by design—you can't reflect on attempt 2 until you've seen its results. For a task requiring three attempts with 5-second response times, you're looking at 15+ seconds end-to-end. This makes Reflexion unsuitable for real-time interactive applications. However, for asynchronous tasks—code review, document analysis, research report generation—users tolerate longer processing times for higher quality outputs.
-
-**Diminishing returns** appear quickly with Reflexion. The first reflection typically provides the largest improvement—identifying and fixing obvious errors. By the third or fourth, you're often stuck in a local optimum. Research data supports this: accuracy improvements from attempt 1 to 2 are often 20-30%, from 2 to 3 perhaps 10%, and beyond that marginal. Smart implementations set aggressive retry limits (3-4 attempts maximum) rather than allowing unlimited iteration.
-
-### Quality and Reliability Trade-offs
-
-**Reflection quality** becomes a critical bottleneck. The entire pattern rests on the assumption that the agent can accurately diagnose its own failures. When this assumption holds, Reflexion performs beautifully. When it doesn't, the pattern fails catastrophically—the agent misidentifies the problem and makes things worse. For example, if a code generator reflects "the error is in the algorithm logic" when the real issue is incorrect API usage, the next attempt will fail in new ways.
-
-This creates a paradox: Reflexion works best when the agent is already fairly capable (can generate good reflections), but the agent needs Reflexion most when it's less capable (makes many errors). Production systems address this by combining Reflexion with external feedback. Instead of pure self-reflection, they use compiler errors, test output, or structured feedback from evaluation tools to ground the reflection in objective truth. This "externally-grounded reflection" is more reliable than pure self-assessment.
-
-**Error recovery capabilities** vary by domain. Reflexion excels at systematic errors—bugs in code, incorrect reasoning steps, suboptimal strategies. It struggles with random errors or problems requiring external knowledge the agent lacks. If the agent fails because it doesn't know a specific API exists, no amount of reflection will help until external information is provided. This means Reflexion works best when combined with retrieval-augmented generation or tool access, giving the agent ways to acquire missing information identified through reflection.
-
-**Convergence issues** can arise. Sometimes an agent gets stuck in a loop, trying variations of the same flawed approach. The reflection might say "try approach X differently" but each attempt is essentially the same wrong idea with minor tweaks. Detecting these loops requires tracking reflection similarity over attempts and either forcing more radical strategic changes or terminating as unsolvable.
-
-### Operational and Maintenance Trade-offs
-
-**System complexity** increases substantially with Reflexion. A single-shot system has one component: the generator. Reflexion requires generators, evaluators, reflectors, memory management, and orchestration logic. Each component can fail independently, making debugging harder. When a Reflexion system produces poor output, you must diagnose whether the problem is in initial generation, evaluation, reflection quality, memory retrieval, or attempt synthesis. Comprehensive logging becomes essential—you need to store all attempts, evaluations, reflections, and memory states.
-
-**Prompt engineering** effort multiplies. You need effective prompts for the actor, evaluator, and reflector. These prompts must work together coherently—the reflection format must be something the actor can interpret and apply. Changes to one prompt often require adjusting others. This interdependence makes iteration slower than single-prompt systems.
-
-**Model dependencies** are more severe. Reflexion requires strong language models capable of both performing tasks and metacognitively analyzing their own performance. Weaker models often generate superficial reflections ("I made an error, I'll try harder"), providing no actionable improvement. This typically means Reflexion requires frontier models, limiting your ability to optimize costs by using smaller models.
-
-### When Reflexion Delivers Value
-
-The pattern excels in specific scenarios. **Code generation and debugging** is the archetypal use case—clear correctness criteria, informative errors, and incremental improvement paths. **Complex multi-step reasoning** where mistakes are common but diagnosable benefits significantly. **Learning-oriented applications** where the agent improves over a session or across sessions justify the investment in memory infrastructure.
-
-Reflexion also shines when **task variety is limited**. If an agent handles 10 types of tasks repeatedly, learned reflections accumulate value—insights from Monday's failures improve Tuesday's attempts. For one-off diverse tasks, this accumulation doesn't occur, reducing the pattern's value.
-
-### When to Avoid Reflexion
-
-Skip Reflexion for **simple tasks** where single-shot accuracy exceeds 90%. The overhead isn't justified. Avoid it for **real-time interactive applications** unless you can pre-compute or cache results. Don't use it when **evaluation is ambiguous**—without clear success criteria, reflection has no foundation. Skip it for **creative tasks** without correctness criteria—there's nothing wrong to reflect on when generating poetry or brainstorming.
-
-Also avoid Reflexion when **you lack the engineering resources** to implement and maintain the complexity. A poorly implemented Reflexion system performs worse than a well-tuned single-shot approach. The pattern demands investment in infrastructure, logging, and monitoring that small teams or rapid prototypes may not afford.
-
-The key insight: Reflexion is a power tool for specific problems, not a universal improvement. Deploy it when you face genuinely difficult tasks with clear evaluation criteria, where learning from mistakes is possible, and where the cost of errors exceeds the cost of iteration. In those contexts, Reflexion delivers exceptional value. Applied indiscriminately, it wastes resources on unnecessary complexity.
-
----
-
-## Related Patterns
-
-Reflexion exists within a family of agent patterns focused on improving performance through iteration and learning. Understanding its relationships to these patterns helps you choose the right approach for your use case or combine patterns effectively.
-
-### Foundational Extension: ReAct
-
-Reflexion **extends ReAct** by adding a reflection layer to the reasoning-action cycle. Where ReAct alternates between thought and action in a single episode, Reflexion adds cross-episode learning: after a ReAct episode fails, reflect on the failure, then start a new ReAct episode informed by that reflection. You can think of it as "ReAct with memory." The original Reflexion paper explicitly builds on ReAct, using it as the actor component. This means implementing Reflexion requires first implementing or understanding ReAct—they're not competing approaches but layers in a stack.
-
-The key difference is temporal scope. ReAct operates within a single task attempt, deciding what to do next based on current observations. Reflexion operates across attempts, deciding how to change strategy based on past failures. A ReAct agent might think "I searched for X and found nothing, so I'll try searching for Y." A Reflexion agent reflects "I've failed three times because my searches were too specific. Next attempt: start with broader searches." ReAct provides tactical flexibility; Reflexion provides strategic learning.
-
-### Composition with Other Reasoning Patterns
-
-**Chain-of-Thought + Reflexion** applies reflection to pure reasoning tasks without tool use. After a failed CoT reasoning attempt, the system reflects on where the reasoning went wrong—faulty assumptions, arithmetic errors, logical jumps—then tries again. This works well for math problems and logic puzzles. The trade-off is that without external feedback, the reflection relies entirely on the model's self-assessment, which can be unreliable.
-
-**Self-Consistency + Reflexion** creates an interesting hybrid. Instead of generating one attempt per iteration, generate N attempts and use self-consistency voting. If the vote fails or shows low confidence, reflect on the diverse failure modes across the N attempts, then generate N new attempts informed by that reflection. The cost is substantial—N attempts × M iterations—but for critical tasks where both diversity and learning matter, the investment can be justified.
-
-**Tree-of-Thoughts + Reflexion** applies reflection across multiple tree searches. If a ToT exploration fails to find a solution, reflect on why the tree search strategy was inadequate, then conduct a new tree search with adjusted branching or evaluation criteria. This addresses ToT's tendency to get stuck in local optima.
-
-### Alternative Approaches to Improvement
-
-**Fine-tuning** represents the classical machine learning alternative to Reflexion's in-context learning. Fine-tuning provides permanent learning—the model improves across all future uses—while Reflexion's learning is contextual to the current session. Choose fine-tuning when you have sufficient labeled data and need permanent improvements. Choose Reflexion when you need per-session learning, when labeled data is scarce, or when you can't modify model parameters.
-
-**Prompt Engineering through Human Iteration** is the manual equivalent of Reflexion—humans observe failures and manually revise prompts. This is often more effective for systematic issues that apply across all tasks. However, it doesn't scale to per-task learning. In practice, combine both: use human prompt engineering to fix systematic issues, and deploy Reflexion to handle task-specific adaptation.
-
-**Retrieval-Augmented Generation (RAG)** addresses a different dimension of improvement—not better reasoning but access to better information. Combining Reflexion with RAG creates a powerful pattern: the agent attempts a task, fails, reflects on what information was missing, retrieves that information, and tries again with the new context. This addresses one of Reflexion's key limitations—the inability to learn facts it doesn't already know.
-
-### Relationship to Meta-Learning and Reinforcement Learning
-
-Reflexion draws inspiration from **reinforcement learning** but implements learning through language rather than gradient updates. The reflection process mirrors value function learning—estimating which strategies lead to better outcomes. Instead of updating neural network weights through backpropagation, Reflexion updates the agent's "memory" through verbal descriptions. This verbal reinforcement learning is less sample-efficient than true RL but requires no training infrastructure and provides interpretable learning traces.
-
-**Meta-learning** (learning to learn) connects to Reflexion conceptually. Both focus on improving the learning process itself rather than just task performance. Meta-learning typically learns transferable learning strategies through many training tasks; Reflexion learns task-specific strategies through multiple attempts at one task. **Curriculum Learning** relates to how Reflexion can scaffold learning by starting with easier tasks and building up refined reflections, then applying those reflections to harder tasks.
-
-### Evolutionary and Future Directions
-
-Reflexion represents an early point in the evolution of learning agent patterns. Extensions include **multi-agent reflection** where multiple agents reflect collectively on failures, potentially surfacing insights no single agent would generate. **Hierarchical reflection** applies reflection at multiple timescales—quick tactical reflections after each action, strategic reflections after each task, and meta-reflections after multiple tasks. **Learned reflection prompts** use meta-learning to discover effective reflection strategies rather than hand-engineering them.
-
-The broader trend is toward agents that improve themselves through experience rather than requiring human intervention or retraining. Reflexion, Self-Consistency, and similar patterns represent different strategies for this self-improvement. As language models grow more capable, the most effective self-improvement strategies will likely evolve. Tracking these developments helps you adopt the patterns best suited to your problems as the ecosystem matures.
-
----
-
-## References
-
-1. Shinn, N., Cassano, F., Gopinath, A., Narasimhan, K., & Yao, S. (2023). *Reflexion: Language agents with verbal reinforcement learning.* arXiv:2303.11366.
-
-2. Agent Patterns Documentation. *Reflexion Pattern.* https://agent-patterns.readthedocs.io/en/latest/patterns/reflexion.html
-
-3. LangGraph. *Reflexion Implementation.* https://langchain-ai.github.io/langgraph/tutorials/reflexion/reflexion/
-
----
-
-*Pattern documented: 2025-10-19*
-*Format: Gang-of-Four Design Pattern*
-
----
-
-## 4.2 Orchestration Patterns
-
-### 4.2.1 Planner-Executor-Critic
-
-# Planner-Executor-Critic Pattern
-
-## Pattern Name and Classification
-
-**Name:** Planner-Executor-Critic (PEC)
-**Classification:** Agent Workflow Orchestration Pattern
-**Category:** Behavioral Pattern
-
----
-
-## Intent
-
-Decompose complex tasks into three specialized roles—planning, execution, and critique—enabling systematic task completion with explicit accountability, structured handoffs, and quality assurance through separation of concerns.
-
----
-
-## Also Known As
-
-- Plan-and-Execute Pattern
-- Three-Role Agent Pattern
-- Planner-Worker-Reviewer
-- Think-Do-Check Pattern
-
----
-
-## Motivation
-
-### Problem Scenario
-
-You're building an agent to help with software development tasks like:
-
-> "Create a Python script that downloads stock prices for the last 30 days and generates a CSV report with daily returns."
-
-**Problems with single-agent approaches:**
-
-1. **ReAct (single agent):**
-   - Agent plans AND executes in tight loop
-   - May lose sight of overall strategy
-   - Expensive: large model called after each action
-   - No systematic quality review
-
-2. **Direct execution:**
-   - Jumps to coding without planning
-   - Misses edge cases
-   - No validation of approach
-
-### Solution
-
-Separate concerns into three specialized roles:
-
-```text
-┌─────────────┐
-│  PLANNER    │ "I'll break this into steps:
-└─────────────┘  1. Find stock price API
-      │          2. Implement date range query
-      ↓          3. Calculate daily returns
-┌─────────────┐  4. Write to CSV"
-│  EXECUTOR   │ [Executes each step with tools]
-└─────────────┘  "Step 1 complete: using yfinance API"
-      │          "Step 2 complete: got 30 days data"
-      ↓          ...
-┌─────────────┐
-│   CRITIC    │ "Review: Missing error handling for
-└─────────────┘  API failures. Add try-catch blocks."
-```text
-
-**Benefits:**
-- **Planner:** Can use smaller, faster model focused on strategy
-- **Executor:** Handles detailed implementation with tools
-- **Critic:** Ensures quality before delivering to user
-
----
-
-## Applicability
-
-Use Planner-Executor-Critic when:
-
-- **Complex multi-step tasks:** Require breaking down into subtasks
-- **Quality is critical:** Need validation before delivery
-- **Cost optimization important:** Can use smaller models for sub-tasks
-- **Accountability needed:** Want to trace failures to specific roles
-- **Structured workflows:** Task has clear plan → execute → review flow
-- **Domain expertise varies:** Different models/agents excel at different roles
-
-Do NOT use when:
-- **Simple single-step tasks:** Overhead not justified
-- **Extremely tight latency:** Three-stage process adds delay
-- **No clear planning phase:** Tasks are purely reactive
-- **Cannot evaluate outputs:** Critic has no quality criteria
-
----
-
-## Structure
-
-### Architectural Diagram
-
-```text
-                  ┌──────────────┐
-                  │    User      │
-                  │    Query     │
-                  └──────┬───────┘
-                         │
-                         ↓
-┌────────────────────────────────────────────┐
-│              PLANNER AGENT                 │
-│  - Analyzes query                          │
-│  - Creates step-by-step plan               │
-│  - Identifies required tools               │
-│  - Estimates approach                      │
-└─────────────┬──────────────────────────────┘
-              │ Plan (structured steps)
-              ↓
-┌────────────────────────────────────────────┐
-│             EXECUTOR AGENT                 │
-│  - Receives plan                           │
-│  - Executes each step sequentially         │
-│  - Invokes tools as needed                 │
-│  - Collects results                        │
-│  - Handles errors                          │
-└─────────────┬──────────────────────────────┘
-              │ Output (execution results)
-              ↓
-┌────────────────────────────────────────────┐
-│              CRITIC AGENT                  │
-│  - Reviews output quality                  │
-│  - Checks completeness                     │
-│  - Validates correctness                   │
-│  - Suggests improvements OR approves       │
-└─────────────┬──────────────────────────────┘
-              │
-              ↓
-        ┌─────┴─────┐
-        │           │
-    Approved    Needs Revision
-        │           │
-        ↓           └──→ [Back to Executor or Planner]
-   Final Result
-```text
-
-### Sequence Flow
-
-```yaml
-User → Planner:
-  Query: "Analyze last month's sales"
-
-Planner → Executor:
-  Plan:
-    1. Query database for sales data
-    2. Calculate total revenue
-    3. Identify top products
-    4. Generate summary report
-
-Executor → Critic:
-  Output:
-    - Total Revenue: $150,000
-    - Top Product: Widget A (35% of sales)
-    - Report generated: sales_summary.pdf
-
-Critic → User (if approved):
-  ✓ Approved
-  OR
-Critic → Executor (if issues):
-  ✗ Missing: comparison with previous month
-  → Re-execute with additional step
-```text
-
----
-
-## Participants
-
-### 1. Planner Agent
-**Responsibilities:**
-- Analyze user query and requirements
-- Decompose into logical subtasks
-- Create step-by-step execution plan
-- Identify required tools and resources
-- Estimate complexity and approach
-
-**Model Characteristics:**
-- Can use smaller, faster model (cost optimization)
-- Focused on strategic thinking
-- Doesn't need tool execution capability
-
-### 2. Executor Agent
-**Responsibilities:**
-- Receive and parse plan from Planner
-- Execute each planned step in sequence
-- Invoke tools and external APIs
-- Handle errors and retries
-- Collect and organize results
-- Track progress through plan
-
-**Model Characteristics:**
-- May use domain-specific or specialized models
-- Needs tool execution capabilities
-- Handles implementation details
-
-### 3. Critic Agent
-**Responsibilities:**
-- Review executor output for quality
-- Check completeness against plan
-- Validate correctness and accuracy
-- Identify missing elements or errors
-- Approve output OR provide feedback
-- Suggest specific improvements
-
-**Model Characteristics:**
-- Can use specialized evaluation model
-- Needs domain knowledge for quality assessment
-- Focused on validation criteria
-
-### 4. Orchestrator (optional)
-**Responsibilities:**
-- Coordinates communication between agents
-- Manages handoffs and state
-- Implements feedback loops
-- Tracks accountability
-- Handles failure cascades
-
----
-
-## Collaborations
-
-### Normal Flow (Success Path)
-
-1. **User** submits query to **Orchestrator**
-2. **Orchestrator** routes to **Planner**
-3. **Planner** analyzes and creates plan
-4. **Orchestrator** passes plan to **Executor**
-5. **Executor** completes all steps, produces output
-6. **Orchestrator** sends output to **Critic**
-7. **Critic** reviews and approves
-8. **Orchestrator** returns result to **User**
-
-### Feedback Loop (Revision Path)
-
-```text
-Planner → Executor → Critic
-                       │
-                       ↓ (Issues found)
-                   Feedback
-                       │
-            ┌──────────┴──────────┐
-            ↓                     ↓
-        Executor              Planner
-        (retry)            (revise plan)
-```text
-
-### Accountability Chain
-
-```text
-Failure Detection:
-  ├─ Planner failed? → Bad decomposition, unrealistic plan
-  ├─ Executor failed? → Tool errors, implementation bugs
-  └─ Critic failed? → Missed quality issues, wrong criteria
-
-Repair Strategies:
-  ├─ Planner: Revise plan with better breakdown
-  ├─ Executor: Retry with error handling
-  └─ Critic: Adjust evaluation criteria
-```text
-
----
-
-## Consequences
-
-### Benefits
-
-1. **Separation of Concerns:**
-   - Each agent has clear, focused responsibility
-   - Easier to debug and improve individual components
-   - Can swap models per role for optimization
-
-2. **Cost Optimization:**
-   - Planner: Use smaller, faster model (GPT-3.5, Claude Haiku)
-   - Executor: Use specialized/domain-specific models
-   - Critic: Use quality-focused model
-   - Research shows potential cost savings vs monolithic ReAct
-
-3. **Better Accuracy:**
-   - Explicit planning reduces hasty decisions
-   - Critique catches errors before user sees them
-   - Structured handoffs prevent information loss
-   - Studies show 36+ point accuracy improvements with accountability
-
-4. **Accountability & Debugging:**
-   - Clear blame attribution: which agent failed?
-   - Repair rate: how often does agent fix predecessor's errors?
-   - Harm rate: how often does agent break working output?
-   - Enables systematic improvement
-
-5. **Faster Execution:**
-   - Planner isn't re-invoked after each step
-   - Executor runs steps in sequence without re-planning
-   - Parallel execution possible for independent steps
-
-6. **Quality Assurance:**
-   - Built-in review before delivery
-   - Catches completeness and correctness issues
-   - Reduces user-facing errors
-
-### Drawbacks
-
-1. **Increased Complexity:**
-   - Three agents instead of one
-   - Orchestration logic required
-   - More failure modes to handle
-
-2. **Potential Latency:**
-   - Three sequential stages
-   - Though often faster than ReAct due to less LLM back-and-forth
-
-3. **Handoff Challenges:**
-   - Plan must be clear enough for Executor
-   - Critic feedback must be actionable
-   - Information can be lost between stages
-
-4. **Rigidity:**
-   - Less adaptive than ReAct during execution
-   - Executor bound to plan even if better approach emerges
-   - May need to restart from Planner
-
-5. **Critique Quality:**
-   - Critic can miss issues (false negatives)
-   - Critic can reject good work (false positives)
-   - Needs well-defined evaluation criteria
-
----
-
-## Implementation
-
-### Basic Python Implementation
-
-**Design approach:** PEC separates concerns into three specialized roles - Planner creates a strategy, Executor implements it, and Critic evaluates quality and suggests improvements. This separation enables iterative refinement where the critic's feedback guides subsequent execution attempts until quality thresholds are met.
-
-**Key components:**
-- Planner agent: Decomposes tasks into actionable steps with clear success criteria
-- Executor agent: Implements each step sequentially, building on prior outputs
-- Critic agent: Evaluates completeness, correctness, and quality against original goal
-- Orchestrator: Manages the plan-execute-critique loop with configurable max iterations
-
-```python
-class PlannerExecutorCritic:
-    """Implementation of the PEC pattern."""
-
-    def __init__(self):
-        self.client = create_client()
-
-    def run(self, goal: str, max_iterations: int = 3, target_score: int = 8) -> str:
-        """Run full PEC workflow."""
-        # Planning phase
-        plan = self.plan(goal)
-
-        # Execution phase
-        output = self.execute(goal, plan)
-
-        # Critique and refine loop
-        for i in range(max_iterations):
-            critique = self.critique(goal, output)
-            score = critique.get('score', 0)
-
-            if score >= target_score:
-                return output  # Quality threshold met
-
-            # Refine based on critique
-            output = self.refine(goal, output, critique)
-
-        return output
-
-    def plan(self, goal: str) -> str:
         """Create step-by-step plan."""
         prompt = f"Goal: {goal}\n\nCreate a detailed plan with numbered steps:"
         return self.client.complete(prompt=prompt, temperature=0.3, max_tokens=1024)
@@ -16347,356 +9798,52 @@ python basic_pec.py
 ## Sample Code
 
 ### LangGraph Implementation
-
 ```python
+**Full implementation:** See [`../code/examples/advanced/langgraph_10_pattern.py`](../code/examples/advanced/langgraph_10_pattern.py)
+
+**Key excerpt (30 lines):**
+
 from langgraph.graph import StateGraph, END
 from typing import TypedDict, Annotated
 import operator
 
-class PECState(TypedDict):
-    query: str
-    plan: Annotated[list, operator.add]
-    execution_results: Annotated[list, operator.add]
-    critic_feedback: str
-    approved: bool
-    revision_count: int
+# ...
+
 
 def planner_node(state: PECState) -> PECState:
     """Planning phase."""
     planner = PlannerAgent(api_key="...")
-    plan = planner.create_plan(state["query"])
-    return {"plan": plan.steps}
 
-def executor_node(state: PECState) -> PECState:
-    """Execution phase."""
-    executor = ExecutorAgent(api_key="...", tools={})
-    plan_obj = Plan(steps=state["plan"], tools_needed=[], estimated_time="")
-    result = executor.execute_plan(plan_obj, state["query"])
-    return {"execution_results": result.outputs}
+# ...
+
 
 def critic_node(state: PECState) -> PECState:
     """Critique phase."""
     critic = CriticAgent(api_key="...")
-    plan_obj = Plan(steps=state["plan"], tools_needed=[], estimated_time="")
-    result_obj = ExecutionResult(outputs=state["execution_results"], success=True, errors=[])
-    review = critic.review(state["query"], plan_obj, result_obj)
 
-    return {
-        "approved": review.approved,
-        "critic_feedback": review.feedback,
-        "revision_count": state.get("revision_count", 0) + 1
-    }
+# ...
+
 
 def should_revise(state: PECState) -> str:
     """Decide whether to revise or finish."""
     if state["approved"]:
-        return "end"
-    if state.get("revision_count", 0) >= 2:
-        return "end"
-    return "revise"
 
-# Build graph
-workflow = StateGraph(PECState)
-workflow.add_node("planner", planner_node)
-workflow.add_node("executor", executor_node)
-workflow.add_node("critic", critic_node)
+# ...
 
-workflow.set_entry_point("planner")
-workflow.add_edge("planner", "executor")
-workflow.add_edge("executor", "critic")
-workflow.add_conditional_edges(
-    "critic",
-    should_revise,
-    {"revise": "executor", "end": END}
-)
-
-app = workflow.compile()
-```text
-
----
-
-## Implementation Variations
-
-The Planner-Executor-Critic pattern manifests in multiple forms across production systems. Understanding these variations helps you select the architecture that best fits your requirements for cost, complexity, and capability.
-
-### Role Separation Strategies
-
-The most fundamental variation is how strictly you separate the three roles. In the **pure separation model**, three distinct LLM instances (potentially different models) handle planning, execution, and critique. The planner might use a smaller, faster model like Claude Haiku focused on strategic decomposition. The executor uses a larger model like Claude Sonnet with tool-calling capabilities. The critic uses a specialized model optimized for evaluation and verification. This separation enables cost optimization—using expensive models only where their capabilities are essential—and allows role-specific prompt engineering. However, it increases orchestration complexity and communication overhead between agents.
-
-The **shared model with role prompting** variation uses a single LLM with different system prompts for each role. The same Claude Sonnet instance becomes the planner when prompted with "You are a strategic planning agent," the executor when prompted with "You are an execution agent with these tools," and the critic when prompted with "You are a quality assurance reviewer." This simplifies infrastructure and reduces the number of API connections, but sacrifices the cost benefits of model specialization. It works well when you prioritize simplicity over optimization or when your volume doesn't justify multi-model complexity.
-
-The **hybrid approach** uses a large model for planning and critique (roles requiring judgment and strategic thinking) but smaller, specialized models or even rule-based systems for execution. If execution steps are well-defined tool calls—running database queries, calling APIs, performing calculations—you might use lightweight executors that don't require LLM sophistication. One production system used GPT-4 for planning and critique but executed 80% of plan steps with deterministic code, calling the LLM executor only for ambiguous steps. This achieved significant cost savings while maintaining quality.
-
-### Iteration Limits and Feedback Loops
-
-How many times the system iterates between roles dramatically affects behavior and cost. The **single-pass model** executes plan → execute → critique once, delivering results even if the critic identifies issues. This provides fast, predictable execution but may deliver suboptimal results. Use this when latency is critical and users can tolerate imperfection, or when critique serves primarily as quality metrics for monitoring rather than enforcement.
-
-The **bounded iteration model** allows a fixed number of revision cycles (typically 2-3). If the critic rejects the output, the system returns to either the executor (for implementation fixes) or the planner (for strategy revision), attempting up to N times before terminating. This balances quality improvement against runaway costs. Production systems often set iteration limits based on task priority—high-value tasks get more iterations, routine tasks get one.
-
-The **quality threshold model** iterates until the critic's evaluation score exceeds a threshold or a maximum iteration count is reached. The critic rates outputs on a scale (e.g., 1-10), and the system continues revising until achieving a target score (e.g., 8+) or exhausting retries. This directly ties computational investment to quality achievement but requires a reliable scoring function. One customer support system used this approach, targeting a "completeness score" of 9/10, which reduced customer follow-up questions by 35% but increased average response time by 40%.
-
-The **adaptive iteration model** adjusts iteration count based on task characteristics. Simple tasks get one iteration; complex tasks flagged by the planner as "high difficulty" get more. This requires the planner to estimate task complexity, but it optimizes resource allocation—spending more where it matters. Implementation typically involves the planner including a complexity/confidence score in its output, which the orchestrator uses to set iteration limits.
-
-### Critic Feedback Granularity
 
 The critic's feedback can range from binary approval to detailed improvement suggestions. **Binary critique** simply approves or rejects, forcing the executor to guess what to fix. This is fast but often leads to repeated failures on the same issues. **Categorical feedback** identifies which aspects failed—"completeness," "correctness," "clarity"—giving the executor direction without prescribing fixes. **Detailed prescriptive feedback** specifies exactly what to change: "Add error handling for API timeout" or "Include comparison with previous month's data." This maximizes repair success rate but requires more sophisticated critique prompts and increases critique latency.
 
 Production systems often use tiered feedback: the critic first performs quick binary checks (does the output address all plan steps?), then provides detailed feedback only if initial checks pass but quality is insufficient. This speeds common-case processing while providing detailed guidance when needed.
 
-### Planner Output Format
+# ...
 
-The plan's structure affects how easily the executor can follow it and how effectively the critic can verify completion. **Natural language plans** describe steps in prose: "First, query the database for sales data. Then, calculate metrics. Finally, generate the report." This is flexible and easy to generate but can be ambiguous. The executor might interpret steps differently than the planner intended.
-
-**Structured plans** use schemas like JSON or YAML with explicit fields: step number, action type, required inputs, expected outputs, dependencies. This eliminates ambiguity and enables programmatic verification but requires more sophisticated plan generation and parsing. One system's planner generated plans as JSON arrays with fields: `{"step": 1, "action": "database_query", "sql": "SELECT...", "expected_output": "DataFrame with columns X, Y, Z"}`. The executor and critic could programmatically verify each step against this specification.
-
-**Hybrid plans** combine structure with flexibility: structured metadata (step IDs, dependencies) with natural language descriptions. This balances machine parsability with human readability and LLM flexibility. LangGraph's Plan-and-Execute implementation uses this approach, representing plans as lists of step objects with both structured fields and natural language descriptions.
-
-### When to Use Each Variation
-
-Choose pure role separation with different models when cost optimization is critical and you have the infrastructure to manage multi-model systems. Use shared model with role prompting when simplicity and fast implementation matter more than cost. Implement bounded iteration (2-3 cycles) as a default for most production systems—it catches most errors without runaway costs. Use quality threshold iteration for critical tasks where quality justifies variable cost. Reserve single-pass execution for latency-critical applications. Start with categorical feedback (simpler to implement) and upgrade to detailed prescriptive feedback if repair rates are insufficient. Use structured plans when plan steps map to well-defined tools, and natural language plans when execution requires flexible interpretation.
-
----
-
-## Known Uses
 
 The Planner-Executor-Critic pattern has evolved from a theoretical architecture into a widely deployed pattern across diverse production systems. Real-world implementations reveal both the pattern's versatility and the practical adaptations required for production deployment.
 
 ### Academic Research Foundations
 
-The Plan-and-Execute architecture gained formal attention through LangChain's 2024 blog post "Planning Agents," which introduced three related implementations: the basic Plan-and-Execute agent, LLMCompiler (which optimizes parallel execution of independent plan steps), and ReWOO (which minimizes LLM calls by planning the entire workflow upfront). These frameworks demonstrated that separating planning from execution could reduce latency and cost compared to ReAct-style agents that invoke the LLM after every action.
+# ... (315 additional lines) ...
 
-More recent research on accountability in multi-agent systems provides rigorous evidence for PEC's benefits. A 2024 study on "Traceability and Accountability in Role-Specialized Multi-Agent LLM Pipelines" introduced critical metrics: **repair rate** (how often an agent corrects errors from predecessors) and **harm rate** (how often an agent introduces errors into previously correct work). The research found that structured handoffs between specialized roles raised accuracy by more than 36 points compared to monolithic agents. Crucially, the study showed that role specialization is real—executors repaired upstream errors at a 10% rate while critics repaired at a 5% rate, indicating distinct capabilities emerge from role-specific prompting and tool access.
-
-This research formalized what production engineers observed empirically: separating concerns into plan-execute-critique creates natural checkpoints where errors can be caught and corrected, preventing failure cascades where one mistake compounds into system-wide breakdown.
-
-### Enterprise Production Systems
-
-**Microsoft AutoGen** has been deployed by numerous enterprises for complex multi-step workflows. AutoGen's group chat functionality enables PEC-style architectures where a planner agent decomposes tasks, multiple executor agents handle specialized subtasks, and a critic agent reviews outputs before delivery. Companies like LinkedIn and Uber have used AutoGen (and its evolution into Magentic-One) for internal tooling. While specific metrics are proprietary, public discussions indicate that AutoGen's multi-agent patterns reduce debugging time by making failures traceable to specific agents—when something breaks, logs clearly show which agent's output caused the issue.
-
-**Salesforce Agentforce**, deployed by companies like OpenTable and Fisher & Paykel, implements a variant of PEC for customer service automation. The system plans a resolution strategy, executes steps (looking up account information, checking policies, drafting responses), and validates responses before sending them to customers. Fisher & Paykel reported that Agentforce handles 60+ customer inquiries autonomously with quality comparable to human agents. The built-in critique phase catches incomplete or incorrect responses that would otherwise require human intervention, reducing escalation rates.
-
-**LangGraph Production Deployments** across hundreds of companies (including Klarna, Discord, and several unnamed Fortune 500s) often implement PEC patterns. LangGraph's state-based architecture makes PEC natural to implement: the planner node outputs a plan in graph state, executor nodes process steps sequentially or in parallel, and a critic node reviews outputs before the graph terminates. Klarna's AI assistant, which handles customer service for millions of users, uses a planning phase to determine what information to retrieve and actions to take, execution to perform those actions, and validation before responding. Public reports indicate the system handles two-thirds of customer service inquiries autonomously, with satisfaction scores matching human agents.
-
-### Software Development Tooling
-
-**GitHub Copilot Workspace** (in preview as of early 2025) conceptually implements PEC for software tasks. When you describe a feature or bug fix, Copilot generates a plan (files to modify, functions to add, tests to write), shows this plan to you (human critic), executes the approved plan, and generates a pull request. The human-in-the-loop critique step is crucial—Copilot's plan might be wrong, and catching mistakes before execution prevents wasted work. Early users report that the planning phase helps them understand the scope of changes before committing, reducing surprise scope creep.
-
-**Cursor's AI agent features** use planning for complex refactoring and architectural changes. When you ask Cursor to restructure code or implement a multi-file feature, it generates a plan of changes, executes them across files, and validates that tests still pass (automated critique). The structured approach handles complexity that single-shot code generation struggles with—Cursor knows the order of operations and can verify consistency across files.
-
-**DoorDash Delivery Support Agent** for "Dashers" (delivery drivers) implements PEC for troubleshooting. When a driver reports an issue, the system first condenses the conversation to extract the core problem (planning phase), searches for similar resolved cases and executes resolution steps (execution phase), and validates that the proposed solution addresses the specific issue before delivering it (critique phase). DoorDash reported significant reductions in average resolution time while maintaining high quality through the critique gate.
-
-### Business Process Automation
-
-**Document generation systems** across legal, consulting, and financial services firms widely adopt PEC patterns. A contract generation system might plan document structure (sections, clauses, terms to include), execute by generating each section, and critique for completeness, consistency, and compliance before delivering to attorneys. One legal tech company reported that their PEC-based contract drafting system reduced attorney review time by 50% because the built-in critique caught common errors (missing clauses, inconsistent terminology, wrong jurisdiction) that previously required attorney correction.
-
-**Data analysis pipelines** increasingly use PEC to generate business intelligence reports. The planner determines what analyses to run, what visualizations to create, and how to structure the report. The executor runs SQL queries, generates charts, and drafts narrative summaries. The critic validates that all requested metrics are present, visualizations are appropriate for the data, and narratives accurately reflect the numbers. One analytics platform reported 40% reduction in report revisions after adding a critique phase—errors caught before users saw them.
-
-**CrewAI implementations** across startups and enterprises explicitly use role-based agents matching the PEC pattern. CrewAI's declarative approach makes defining planner, executor, and reviewer roles straightforward. Use cases span content creation (plan article structure, write sections, review quality), market research (plan research questions, gather data, synthesize findings), and customer communication (plan response strategy, draft message, review tone and completeness). Adoption is growing particularly in startups where CrewAI's simplicity enables fast implementation without deep agent framework expertise.
-
-### Key Patterns Across Known Uses
-
-Real-world PEC deployments share common adaptations. Most implement bounded iteration (2-3 cycles maximum) rather than unlimited refinement—balancing quality with cost predictability. Most use quality metrics from the critic for monitoring and continuous improvement even when they deliver imperfect results—treating critique as telemetry, not just a gate. Most implement logging and traceability at role boundaries—when something fails, they need to know whether planning, execution, or critique was at fault. Finally, most started with simpler patterns (ReAct or single-agent) and migrated to PEC after encountering quality or debugging issues—PEC is typically an evolution, not a starting point.
-
-The absence of PEC in certain domains is also informative. Simple chatbots, FAQ systems, and content recommendation engines rarely use PEC—the overhead isn't justified for straightforward tasks. Real-time applications with sub-second latency requirements typically can't afford PEC's multi-stage processing. The pattern excels in complex, multi-step, quality-critical tasks where the cost of mistakes exceeds the cost of careful processing.
-
----
-
-## Related Patterns
-
-### Composed Of
-- **Chain-of-Thought:** Planner uses CoT for plan generation
-- **ReAct:** Executor may use ReAct for individual steps
-
-### Alternatives
-- **ReAct:** Single agent doing both planning and execution
-- **Clarifier-Loop:** Simpler two-role pattern (writer + critic)
-
-### Extends
-- **Multi-Agent Collaboration:** PEC is specific instance with 3 roles
-
-### Variants
-- **Planner-Executor:** Without critic (two-role)
-- **Planner-Multiple-Executors:** Parallel execution
-- **Hierarchical PEC:** Nested PEC for complex tasks
-
----
-
-## References
-
-1. LangChain. (2024). *Planning Agents.* https://blog.langchain.com/planning-agents/
-
-2. LangChain. *Plan-and-Execute.* https://langchain-ai.github.io/langgraph/tutorials/plan-and-execute/plan-and-execute/
-
-3. DeepLearning.AI. *Agentic Design Patterns Part 4: Planning.* https://www.deeplearning.ai/the-batch/agentic-design-patterns-part-4-planning/
-
-4. Research on Multi-Agent LLM Pipelines. *Traceability and Accountability in Role-Specialized Multi-Agent LLM Pipelines.* arXiv:2510.07614
-
----
-
-*Pattern documented: 2025-10-19*
-*Format: Gang-of-Four Design Pattern*
-
----
-
-### 4.2.2 Sequential Workflow
-
-# Sequential Workflow Pattern
-
-## Pattern Name and Classification
-
-**Name:** Sequential Workflow (Pipeline)
-**Classification:** Multi-Step Orchestration Pattern
-**Category:** Behavioral Pattern
-
----
-
-## Intent
-
-Structure complex tasks as a linear sequence of specialized processing steps, where each step transforms the output of the previous step, creating a predictable and maintainable workflow pipeline.
-
----
-
-## Also Known As
-
-- Pipeline Pattern
-- Chain Pattern (not to be confused with CoT)
-- Linear Workflow
-- Step-by-Step Processing
-
----
-
-## Motivation
-
-### Problem
-
-Complex tasks often require multiple distinct processing phases:
-1. Data gathering
-2. Analysis
-3. Transformation
-4. Validation
-5. Formatting
-
-Handling all steps in a single monolithic prompt leads to:
-- Reduced reliability (too many responsibilities)
-- Difficult debugging (can't isolate failures)
-- Poor reusability (can't reuse individual steps)
-- Limited modularity (can't swap implementations)
-
-### Solution
-
-```text
-Input → Step 1 → Step 2 → Step 3 → Step 4 → Output
-        (Gather)  (Analyze) (Transform) (Format)
-
-Each step:
-- Receives output from previous step
-- Performs single responsibility
-- Passes result to next step
-```text
-
----
-
-## Structure
-
-### Components
-
-**Pipeline:**
-- Orchestrates step execution
-- Manages state flow between steps
-- Handles errors and retries
-
-**Steps:**
-- Specialized processing units
-- Stateless transformations
-- Independent and reusable
-
-**State:**
-- Accumulates outputs from each step
-- Provides context to downstream steps
-
----
-
-## Implementation
-
-**Design approach:** This implementation creates a linear pipeline where each step is a self-contained transformation that receives accumulated context from all previous steps. The workflow orchestrator executes steps in sequence, maintaining an accumulating context dictionary that grows with each step's output. This enables later steps to reference any earlier output while keeping individual steps simple and focused on single responsibilities.
-
-**Key components:**
-- `WorkflowStep` class: Encapsulates a single transformation with name, prompt template, and execution logic
-- `SequentialWorkflow` class: Orchestrator that manages step collection and sequential execution
-- Context dictionary: Accumulates outputs keyed by step name, enabling flexible cross-step references
-- `add_step()`: Fluent interface for building pipelines declaratively
-- `execute()`: Main loop that runs steps in order, updating context after each step
-
-```python
-from typing import List, Dict, Any, Callable
-import anthropic
-
-class WorkflowStep:
-    """Single step in sequential workflow."""
-
-    def __init__(self, name: str, prompt_template: str, client: anthropic.Anthropic):
-        self.name = name
-        self.prompt_template = prompt_template
-        self.client = client
-
-    def execute(self, context: Dict[str, Any]) -> str:
-        """Execute step with context from previous steps."""
-        prompt = self.prompt_template.format(**context)
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=1024,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text.strip()
-
-
-class SequentialWorkflow:
-    """Linear pipeline of processing steps."""
-
-    def __init__(self, api_key: str):
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.steps: List[WorkflowStep] = []
-
-    def add_step(self, name: str, prompt_template: str):
-        """Add step to pipeline."""
-        step = WorkflowStep(name, prompt_template, self.client)
-        self.steps.append(step)
-        return self
-
-    def execute(self, initial_input: str) -> Dict[str, Any]:
-        """Run all steps sequentially."""
-        context = {"input": initial_input}
-
-        for step in self.steps:
-            print(f"Executing: {step.name}")
-            result = step.execute(context)
-            context[step.name] = result
-            context["previous_output"] = result
-
-        return context
-
-
-# Usage: Research Report Pipeline
-workflow = SequentialWorkflow(api_key="your-key")
-
-workflow.add_step(
-    "gather",
-    "Research topic: {input}\n\nGather 3-5 key facts:"
-).add_step(
-    "analyze",
-    "Facts: {gather}\n\nAnalyze trends and patterns:"
-).add_step(
-    "synthesize",
-    "Analysis: {analyze}\n\nWrite executive summary:"
-).add_step(
-    "format",
-    "Summary: {synthesize}\n\nFormat as markdown report:"
-)
-
-result = workflow.execute("AI agents in 2025")
-print(result["format"])  # Final formatted report
 ```
 
 **Design notes:**
@@ -16717,492 +9864,45 @@ python basic_sequential.py
 ---
 
 ## LangGraph Implementation
-
 ```python
+**Full implementation:** See [`../code/examples/advanced/langgraph_09_pattern.py`](../code/examples/advanced/langgraph_09_pattern.py)
+
+**Key excerpt (30 lines):**
+
 from langgraph.graph import StateGraph, END
 from typing import TypedDict
 
-class WorkflowState(TypedDict):
-    input: str
-    gathered: str
-    analyzed: str
-    synthesized: str
-    output: str
+
+# ...
+
 
 def gather_node(state: WorkflowState):
     # Research and gather information
     return {"gathered": gather_facts(state['input'])}
 
-def analyze_node(state: WorkflowState):
-    # Analyze gathered data
-    return {"analyzed": analyze_data(state['gathered'])}
+# ...
+
 
 def synthesize_node(state: WorkflowState):
     # Create summary
     return {"synthesized": create_summary(state['analyzed'])}
 
-def format_node(state: WorkflowState):
-    # Format final output
-    return {"output": format_report(state['synthesized'])}
+# ...
 
-# Build linear graph
-workflow = StateGraph(WorkflowState)
-workflow.add_node("gather", gather_node)
-workflow.add_node("analyze", analyze_node)
-workflow.add_node("synthesize", synthesize_node)
-workflow.add_node("format", format_node)
-
-# Linear edges
-workflow.set_entry_point("gather")
-workflow.add_edge("gather", "analyze")
-workflow.add_edge("analyze", "synthesize")
-workflow.add_edge("synthesize", "format")
-workflow.add_edge("format", END)
-
-app = workflow.compile()
-```text
-
----
-
-## Implementation Variations
-
-The Sequential Workflow pattern admits several implementation styles, each offering different trade-offs in flexibility, complexity, and maintainability. Choosing the appropriate variation depends on your requirements for state management, error handling, and workflow evolution.
-
-### Simple Linear Chain
-
-The most straightforward implementation chains steps with minimal state tracking. Each step receives only the previous step's output as input. This creates a clean pipeline where steps operate as pure transformations without access to earlier context. For example, a document processing pipeline might parse text, extract entities, and format results in sequence, with each step only seeing the immediately prior output.
 
 This approach minimizes complexity and makes individual steps highly reusable. A formatting step that receives structured data does not care whether that data came from entity extraction or database queries. However, limited context becomes a liability when later steps need information from early phases. If your synthesis step requires both raw research and analyzed trends, you must either pass all data through intermediate steps or adopt richer state management.
 
 ### Accumulating Context
 
-More sophisticated implementations maintain an accumulating context dictionary that grows as the workflow progresses. Each step receives the full context including all previous outputs, adds its results, and passes the enriched context forward. This enables later steps to reference any earlier output without forcing intermediate steps to preserve data they do not use.
+# ...
 
-The implementation shown earlier demonstrates this approach. The context dictionary starts with initial input and accumulates each step's output under its name. The synthesis step can reference both the gather and analyze outputs directly. This flexibility comes at the cost of growing context sizes that increase token consumption in later steps. Monitor context growth to prevent prompts from exceeding model context windows.
-
-### Conditional Branching
-
-While the core Sequential Workflow pattern assumes linear flow, practical implementations often need conditional logic. After an analysis step, you might format results differently based on detected patterns or skip validation steps for trusted data sources. LangGraph supports this through conditional edges that route to different next steps based on state evaluation.
-
-Implementing conditionals requires careful design to maintain the pattern's benefits. Each branch should still represent a linear subsequence of steps. Avoid creating complex decision trees that obscure workflow structure. When branching becomes extensive, consider whether Orchestrator-Worker or Router patterns better match your needs.
-
-### Error Recovery and Retries
-
-Production workflows need robust error handling. A simple approach wraps each step execution in try-catch blocks, logging failures and optionally retrying with exponential backoff. More sophisticated implementations include fallback steps that activate on primary step failure, alternate processing paths for degraded operation when services are unavailable, or human-in-the-loop checkpoints where operators review and correct errors before proceeding.
-
-LangGraph's state persistence enables interruption and resumption, allowing workflows to pause for human review or external event completion. This transforms sequential workflows into long-running processes that span hours or days. Use this capability when steps involve external integrations with unpredictable latency or when human approval gates are required between automated phases.
-
----
-
-## Consequences
-
-### Benefits
-- **Clarity:** Easy to understand linear flow
-- **Modularity:** Swap/test individual steps
-- **Debugging:** Isolate failures to specific steps
-- **Reusability:** Reuse steps across workflows
-
-### Drawbacks
-- **Rigidity:** Cannot handle conditional branching
-- **Inefficiency:** Cannot parallelize independent steps
-- **Limited context:** Each step only sees previous outputs
-
----
-
-## Trade-off Analysis
-
-Sequential workflows involve specific performance, cost, and operational trade-offs that make them ideal for certain applications while problematic for others. Understanding these implications helps you deploy the pattern appropriately.
-
-### Performance Implications
-
-The sequential nature creates inherent latency. If you have four steps each taking 2 seconds of LLM processing time, your minimum workflow duration is 8 seconds regardless of available parallelism. This contrasts with Orchestrator-Worker patterns where independent subtasks execute concurrently. For workflows with truly sequential dependencies, this cost is unavoidable. For workflows with independent steps incorrectly sequenced, it represents wasted opportunity.
-
-However, sequential execution offers predictability. Each step completes before the next begins, making progress tracking straightforward and resource utilization predictable. This matters for capacity planning and cost forecasting. If each step uses approximately 1000 tokens, you can reliably predict that a four-step workflow consumes roughly 4000 tokens. Parallel patterns introduce variance as worker execution times differ.
-
-Pipeline bubbles emerge when some steps complete quickly while others are slow. If step 2 takes 200ms but step 3 takes 2000ms, resources sit idle between steps. Modern implementations can mitigate this through batching, where multiple inputs flow through the pipeline at staggered intervals so step 2 processes input B while step 3 processes input A. This amortizes idle time across multiple workflow instances.
-
-### Cost Considerations
-
-Sequential workflows make exactly N LLM calls for N steps, providing cost predictability absent in patterns with dynamic agent creation or iterative refinement. You can precisely budget API costs by summing step costs. If your workflow has three steps using Claude Sonnet at $3 per million input tokens and each step averages 800 input tokens, expect roughly $0.0072 per workflow execution.
-
-Cost optimization focuses on step-level efficiency. Can expensive models be replaced with cheaper ones for specific steps? Many workflows use premium models throughout but could employ Claude Haiku for routine transformations while reserving Opus for complex analysis or synthesis. Tiered model selection within pipelines can reduce costs by 50-70% with minimal quality impact when applied judiciously.
-
-Token efficiency matters particularly with accumulating context. If early steps produce verbose output that later steps barely reference, you waste tokens passing unused context through the pipeline. Design steps to output concise, information-dense results rather than lengthy explanations. The formatting step does not need to receive the full 3000-token research output if a 500-token summary suffices.
 
 ### Maintenance Burden
 
 Sequential workflows are generally easier to maintain than orchestrated multi-agent systems. The linear structure makes data flow explicit and debugging tractable. When output quality degrades, you can test steps in isolation to identify the failure point. The modularity supports A/B testing where you compare two versions of a specific step while holding others constant.
 
-However, dependency management requires attention. Changing a step's output format may break downstream steps that parse that output. Strong interface contracts between steps mitigate this risk. If steps communicate via structured data (JSON schemas) rather than free-form text, you can validate interfaces programmatically and detect breaking changes early.
+# ... (457 additional lines) ...
 
-Version evolution becomes challenging as workflows accumulate steps. A six-step pipeline optimized over months of iteration becomes difficult to modify without regression risk. Comprehensive test suites covering each step and end-to-end workflow behavior are essential. Treat workflow definitions as code with version control, testing, and gradual rollout practices.
-
-### When NOT to Use This Pattern
-
-Sequential Workflow is inappropriate when subtasks lack dependencies. If your workflow gathers data from three independent sources before synthesis, forcing sequential execution wastes time. Use Orchestrator-Worker or MapReduce patterns to parallelize independent operations.
-
-Complex conditional logic also argues against sequential workflows. If your process involves many decision points with different downstream paths, the linear structure becomes strained. Router patterns or hierarchical state machines provide clearer representations of branching logic.
-
-Real-time interactive applications may find sequential latency unacceptable. If users expect sub-second responses and your workflow requires multiple LLM calls, the cumulative latency creates poor user experience. Consider caching frequent workflows, precomputing common paths, or redesigning around fewer, more capable steps.
-
-Finally, workflows requiring backtracking or iterative refinement fit poorly into purely sequential structures. If your process needs to revisit earlier steps based on later findings, you want Planner-Executor-Critic or other patterns with explicit feedback loops rather than fighting against the sequential flow.
-
----
-
-## Known Uses
-
-Sequential workflow patterns appear extensively in production AI systems across diverse domains. These implementations demonstrate how linear processing pipelines solve real-world problems effectively.
-
-### ETL and Document Processing
-
-Extract-Transform-Load pipelines exemplify sequential workflows in data engineering. Modern AI-enhanced ETL systems use LLMs at each stage. The extraction phase employs document readers that handle PDFs, text files, and unstructured formats. Transformation stages apply LLMs for data cleaning, standardization, entity extraction, and enrichment. Loading stages optimize data for downstream consumption in vector databases or data warehouses.
-
-Spring AI's ETL pipeline implements this pattern with DocumentReader, DocumentTransformer, and DocumentWriter components that process documents sequentially. The pipeline orchestrates flow from raw sources through transformation to structured storage, ensuring data reaches optimal format for retrieval augmented generation applications.
-
-Uber's QueryGPT processes 1.2 million queries monthly through a sequential pipeline integrating RAG, LLMs, and vector databases. The system parses natural language queries, retrieves relevant documentation, generates SQL, validates syntax, and formats results. This sequential processing reportedly saves 140,000 hours monthly by automating database queries that would otherwise require manual SQL expertise.
-
-### Content Generation Pipelines
-
-Content creation increasingly relies on sequential agent workflows. Modern content platforms chain specialized steps for research, outlining, drafting, editing, and formatting. The research phase gathers information from specified sources, the outlining stage structures findings into logical sections, drafting generates initial content following the outline, editing refines for clarity and accuracy, and formatting produces publication-ready output.
-
-CrewAI has become popular for content workflows due to its role-based agent model that naturally maps to writing team structures. One content platform reported using CrewAI to automate blog post generation where research agents extract data from bookmarked URLs and PDFs, outlining agents create structured article plans, drafting agents generate initial content, and editor agents review for quality before final publication.
-
-SEO content generation systems employ sequential workflows spanning keyword research, competitive analysis, content outline creation, draft generation, and optimization for search engines. Each phase builds on prior results, with later steps referencing earlier research to ensure content aligns with discovered opportunities.
-
-### Software Development Workflows
-
-ChainBuddy, built on LangGraph, generates LLM pipelines through sequential processing. The system analyzes requirements, designs pipeline architecture, generates component implementations, validates configurations, and produces deployment-ready code. This meta-application of sequential workflows demonstrates the pattern's versatility for code generation tasks.
-
-Databricks' Multi-Agent Supervisor provides building blocks for creating coordinated agent systems that often employ sequential processing for ETL workflows, data validation pipelines, and report generation. The platform's enterprise focus emphasizes reliability and observability, critical for production sequential workflows handling sensitive data.
-
-### Enterprise Process Automation
-
-Financial institutions use sequential workflows for transaction monitoring and fraud detection. The pipeline ingests transaction data, extracts features, applies anomaly detection models, evaluates regulatory compliance, and generates alerts. Each step transforms data toward actionable insights while maintaining audit trails for regulatory requirements.
-
-Healthcare systems automate patient care coordination through workflows that verify insurance eligibility, check medical history, identify potential drug interactions, schedule appropriate care resources, and generate treatment plans. The sequential structure ensures no critical checks are skipped while maintaining compliance with HIPAA and other healthcare regulations.
-
-### Customer Service Automation
-
-Multi-agent customer service systems often employ sequential workflows for ticket processing. The pipeline classifies incoming requests, extracts key entities like product IDs or account numbers, retrieves relevant context from knowledge bases, generates response drafts, and routes to appropriate human agents when necessary. This reduces resolution time while ensuring consistent handling across support channels.
-
-One platform reported using sequential workflows to first understand customer intent, then query internal databases for account information, retrieve relevant policy documentation, generate personalized responses, and finally format outputs appropriately for email, chat, or phone channels.
-
----
-
-## Related Patterns
-
-Sequential Workflow connects to several other agent patterns, sometimes as an alternative and sometimes as a complementary building block. Understanding these relationships guides appropriate pattern selection and composition.
-
-### Foundational Relationship with Prompt Chaining
-
-Prompt Chaining represents the simplest form of sequential processing where each LLM call feeds directly into the next. Sequential Workflow generalizes this concept by adding explicit state management, step abstraction, and workflow orchestration. Prompt Chaining works well for simple linear tasks with 2-4 steps. Sequential Workflow becomes valuable when you need more than five steps, require complex state management across steps, want to reuse steps across workflows, or need robust error handling and observability.
-
-Think of Prompt Chaining as the prototype and Sequential Workflow as the production-ready implementation. Early development often starts with chained prompts. As complexity grows and reliability requirements increase, teams evolve toward full workflow implementations with proper abstractions and infrastructure.
-
-### Composition with Orchestrator-Worker
-
-Sequential Workflow and Orchestrator-Worker address different coordination patterns but compose effectively. A sequential workflow might include a step that internally uses orchestrator-worker delegation. For example, a content generation pipeline might have research as step one, which spawns multiple worker agents to gather information from different sources in parallel, then synthesis as step two, which processes the combined research sequentially.
-
-This two-tier architecture provides both structure and parallelism. The outer sequential workflow ensures proper phase ordering while inner orchestration enables parallel execution within phases. This pattern appears in sophisticated systems that need both types of coordination.
-
-### Extending to Planner-Executor-Critic
-
-Planner-Executor-Critic adds a feedback loop to sequential execution. After the executor completes workflow steps, a critic evaluates outputs and potentially triggers re-execution with refinements. This transforms the linear pipeline into an iterative loop that continues until quality criteria are met.
-
-You can evolve Sequential Workflow toward Planner-Executor-Critic by adding a terminal critic step that assesses overall output quality and a conditional edge that routes back to earlier steps when improvements are needed. This hybrid maintains sequential structure while enabling iterative refinement.
-
-### Alternative to Parallel Patterns
-
-When choosing between Sequential Workflow and Orchestrator-Worker, the key question is whether steps have dependencies. If step B requires step A's output, they must run sequentially. If steps A, B, and C are independent, orchestration enables parallel execution with better performance.
-
-Mistakes often arise from imposing unnecessary sequencing. A workflow gathering information from three APIs might sequence those calls out of habit when parallel retrieval would be faster. Carefully analyze dependencies to avoid artificial serialization that degrades performance.
-
-### Evolution Path from Simple to Complex
-
-Agent systems typically evolve through predictable stages. Initial implementations use single prompts with all logic embedded. As complexity grows, teams adopt prompt chaining for basic sequential decomposition. Further growth drives adoption of Sequential Workflow with proper state management and error handling.
-
-When workflows require parallelism, branching, or dynamic coordination, teams evolve toward Orchestrator-Worker, Router, or more sophisticated patterns. The key is recognizing when Sequential Workflow's limitations outweigh its benefits and proactively evolving rather than forcing linear patterns onto inherently non-linear problems.
-
-Some systems evolve toward hybrid architectures where different subsystems use appropriate patterns. A complex platform might employ sequential workflows for document processing pipelines, orchestrator-worker for research tasks, and routers for request classification, each pattern applied where it fits best.
-
----
-
-## Design Considerations
-
-Building reliable sequential workflows requires careful attention to several design aspects that determine whether your pipeline runs smoothly in production or becomes a source of frustration and failures.
-
-### State Management Approaches
-
-How you manage state flowing through the pipeline fundamentally shapes system behavior and capabilities. The simplest approach passes only immediate results between steps, minimizing memory footprint but limiting what downstream steps can access. Each step receives the previous output and nothing more. This works for pure transformation pipelines where each step needs only the latest data.
-
-Accumulating state provides more flexibility by maintaining a growing context dictionary containing all previous outputs. Later steps can reference any earlier result by name. This enables complex synthesis steps that need information from multiple prior phases. However, accumulating state grows context size linearly with pipeline length. A ten-step workflow with 500 tokens per step output creates a 5000-token context by the final step, consuming significant tokens and potentially hitting model limits.
-
-Selective state propagation offers a middle ground. Define which step outputs should propagate to downstream steps based on anticipated needs. The research step output might propagate through the entire pipeline for reference, while intermediate transformation outputs remain accessible only to immediate successors. This requires more design thought but optimizes token usage.
-
-State persistence to external storage enables workflow interruption and resumption. Rather than keeping all state in memory, persist to databases or object stores after each step. This allows workflows to pause for human review, handle step failures through retries, and support long-running processes spanning hours or days. LangGraph's built-in persistence capabilities exemplify this approach.
-
-### Step Interface Design
-
-Well-defined interfaces between steps prevent brittle pipelines that break when individual steps evolve. Structured outputs using JSON schemas or typed objects provide validation and clear contracts. If the analysis step promises to output a dictionary with specific keys, downstream steps can depend on that structure programmatically.
-
-Consider versioning step interfaces as pipelines evolve. When changing a step's output format, maintain backward compatibility temporarily to avoid breaking deployed workflows. Use feature flags or version parameters to gradually migrate from old to new formats.
-
-Error signaling through the interface matters too. Steps should distinguish between different failure types like transient errors warranting retry, validation failures indicating bad input, and fatal errors requiring human intervention. Structured error responses enable intelligent error handling at the workflow level.
-
-Documentation of interfaces proves essential as teams grow and pipelines become complex. Each step should document expected input format and constraints, output schema and semantics, possible error conditions and meanings, and performance characteristics like typical latency and token usage.
-
-### Error Handling and Recovery
-
-Sequential workflows fail in many ways and robust systems must handle each gracefully. Network timeouts, API rate limits, and service outages cause transient failures that often succeed on retry. Implement exponential backoff and jitter to avoid thundering herd problems when services recover.
-
-Invalid inputs or outputs represent validation failures. If a step produces malformed data that downstream steps cannot parse, catch this immediately rather than allowing propagation. Fail fast with clear error messages indicating which step produced invalid output and what validation failed. This aids debugging and prevents confusing errors from surfacing far from the root cause.
-
-Partial failures where some but not all operations in a step succeed require special handling. If a data gathering step queries three APIs and one fails, should the workflow continue with partial data or fail completely? The right answer depends on your requirements. Critical data merits hard failures while supplementary data might allow graceful degradation.
-
-Circuit breakers prevent cascading failures when external dependencies become unreliable. After repeated failures calling a specific API, open the circuit and fail fast for subsequent attempts rather than waiting for timeouts. This preserves resources and enables faster failure detection. Close the circuit gradually after service recovery.
-
-### Optimization Strategies
-
-Sequential workflows offer several optimization opportunities to improve performance and reduce costs. Step fusion combines multiple simple steps into single LLM calls when appropriate. If you have separate steps for entity extraction and sentiment analysis operating on the same text, one carefully crafted prompt might accomplish both tasks together, reducing API calls and total latency.
-
-Caching frequently repeated step outputs avoids redundant processing. If many workflows start with the same research step on popular topics, cache results keyed by inputs and serve cache hits directly. This works best for deterministic steps with stable outputs. Non-deterministic creative steps benefit less from caching.
-
-Lazy evaluation delays expensive step execution until outputs are actually needed. If your workflow includes optional formatting steps based on user preferences, evaluate those steps only when required rather than speculatively. This saves costs when paths go unused.
-
-Batch processing amortizes overhead across multiple workflow instances. Rather than processing one workflow at a time, collect batches and process them together. This particularly helps with steps that benefit from batching like embedding generation or database queries. However, batching introduces latency as items wait for batch assembly.
-
-### Observability and Debugging
-
-Understanding what happens inside sequential workflows requires comprehensive observability. Log inputs and outputs for each step, preserving the complete data lineage from initial input through final output. This enables tracing exactly what transformations occurred and where quality issues originated.
-
-Timing data for each step reveals performance bottlenecks. If step three consistently takes five times longer than other steps, that highlights an optimization opportunity. Track timing percentiles not just averages to identify variance and outlier cases that might indicate problems.
-
-Token usage monitoring prevents cost surprises. Record input and output token counts for each step and sum to workflow totals. Alert when workflows exceed expected token budgets, suggesting either unusual inputs or prompts that should be optimized.
-
-State snapshots at each step support debugging. When a workflow produces unexpected output, examine state snapshots to identify where things went wrong. Did the extraction step miss key entities? Did the transformation step introduce errors? Snapshots make this transparent.
-
-Distributed tracing across workflows helps correlate issues. Assign unique identifiers to workflow executions and propagate them through all steps and external calls. This enables filtering logs to specific executions and understanding end-to-end behavior.
-
-### Workflow Evolution and Versioning
-
-Pipelines evolve as requirements change and improvements emerge. Versioning workflows enables controlled evolution without breaking existing deployments. Assign version identifiers to workflow definitions and allow multiple versions to coexist, routing requests to appropriate versions based on client requirements or gradual rollout strategies.
-
-A/B testing workflow changes quantifies impact before full deployment. Route a percentage of traffic to experimental workflow versions, compare outputs against baseline versions using quality metrics, and analyze performance and cost differences. This evidence-based approach reduces risk when evolving complex pipelines.
-
-Blue-green deployment patterns enable safe workflow updates. Deploy new versions alongside existing ones, shift traffic gradually while monitoring for issues, and maintain ability to instantly rollback to previous versions if problems emerge. This requires infrastructure to run multiple versions simultaneously but dramatically reduces deployment risk.
-
-Deprecation of old workflow versions should be managed carefully. Provide clear timelines for version support, notify users of upcoming deprecations, and maintain backward compatibility during transition periods. Never immediately delete old versions that might have in-flight executions or dependencies.
-
----
-
-## Advanced Patterns and Extensions
-
-While the basic Sequential Workflow pattern provides linear processing, several extensions enhance capabilities for more sophisticated use cases.
-
-### Parallel Step Execution
-
-Some workflows contain independent steps that could execute concurrently despite overall sequential structure. For instance, a content workflow might gather information from three independent sources before proceeding to analysis. Extend sequential workflows with parallel fan-out and fan-in where multiple steps execute simultaneously and results merge before continuing.
-
-Implementation requires careful state management to collect parallel step outputs before proceeding. LangGraph's Send API enables dynamic parallel node creation within otherwise sequential graphs. This hybrid approach preserves the pipeline mental model while optimizing performance for independent subtasks.
-
-### Conditional Routing
-
-Business logic often requires different processing paths based on intermediate results. After classification, route to specialized processing pipelines for different content types. After risk assessment, escalate high-risk cases to manual review while automating low-risk cases.
-
-Implement conditional routing with decision nodes that evaluate state and select next steps. Keep routing logic simple and explainable. Complex decision trees obscure workflow behavior and complicate debugging. If conditionals grow intricate, consider whether multiple specialized workflows serve better than one complex conditional pipeline.
-
-### Subworkflows and Composition
-
-Complex systems benefit from workflow composition where steps themselves invoke complete subworkflows. This creates hierarchical processing where high-level workflows orchestrate coarse-grained phases and subworkflows handle phase-specific details.
-
-For example, a document processing workflow might have steps for extraction, analysis, and formatting. The analysis step could invoke a subworkflow with its own steps for entity recognition, sentiment analysis, and summarization. This modularity improves reusability and manages complexity through abstraction layers.
-
-### Dynamic Workflow Generation
-
-Advanced systems generate workflows dynamically based on inputs rather than following fixed step sequences. A planning agent analyzes the task, determines required processing steps, and constructs a workflow tailored to that specific input. This provides flexibility approaching orchestrator-worker patterns while maintaining sequential structure where appropriate.
-
-Implementation complexity increases significantly with dynamic generation. Validation becomes critical to ensure generated workflows are sensible and safe. Without careful constraints, dynamic generation might create workflows that are inefficient, redundant, or even infinite loops.
-
----
-
-## References
-
-1. LangChain. *Sequential Chains.* https://python.langchain.com/docs/modules/chains
-2. Yu et al. *Agent Workflow Memory.* ArXiv, 2025.
-3. Spring AI. *ETL Pipeline Documentation.* https://docs.spring.io/spring-ai/reference/api/etl-pipeline.html
-4. LangGraph. *Workflows and Agents Guide.* https://langchain-ai.github.io/langgraph/tutorials/workflows/
-5. Databricks. *Multi-Agent Supervisor Documentation.* 2025.
-
----
-
-*Pattern documented: 2025-10-19*
-
----
-
-### 4.2.3 Prompt Chaining
-
-# Prompt Chaining Pattern
-
-## Pattern Name and Classification
-
-**Name:** Prompt Chaining
-**Classification:** Decomposition Pattern
-**Category:** Structural Pattern
-
----
-
-## Intent
-
-Break complex tasks into a sequence of simpler prompts where each prompt's output becomes the next prompt's input, improving reliability and enabling specialized processing at each stage.
-
----
-
-## Also Known As
-
-- Chain Prompting
-- Staged Prompting
-- Cascading Prompts
-- Multi-Step Prompting
-
----
-
-## Motivation
-
-### Problem
-
-Single monolithic prompts handling complex tasks suffer from:
-- **Cognitive overload:** Too many instructions in one prompt
-- **Reduced accuracy:** Model struggles with multiple simultaneous objectives
-- **Debugging difficulty:** Cannot isolate which part failed
-- **No intermediate validation:** Cannot verify correctness at each stage
-
-Example of problematic monolithic prompt:
-```text
-"Analyze this code, find bugs, explain them, suggest fixes,
- implement fixes, write tests, and document changes"
-```text
-
-### Solution
-
-Chain specialized prompts, each with single responsibility:
-
-```text
-Code → Analyze → Find Bugs → Explain → Suggest Fixes →
-       Implement → Test → Document → Output
-```text
-
-Each prompt focuses on one task, making the workflow:
-- More reliable (simpler prompts = higher accuracy)
-- Debuggable (inspect intermediate outputs)
-- Flexible (swap/skip steps as needed)
-
----
-
-## Structure
-
-### Components
-
-**Chain Controller:**
-- Manages prompt sequence
-- Passes outputs between prompts
-- Handles state accumulation
-
-**Prompt Templates:**
-- Specialized for single task
-- Accept input from previous step
-- Generate focused output
-
-**State Object:**
-- Accumulates all intermediate results
-- Provides context to each prompt
-
----
-
-## Implementation
-
-**Design approach:** Prompt Chaining implements the simplest form of sequential processing where each LLM call receives only the previous call's output as input. Unlike Sequential Workflow's accumulating context, each step sees only its immediate predecessor's result, creating a pure linear transformation pipeline. This minimalist approach reduces complexity at the cost of flexibility.
-
-**Key components:**
-- `PromptChain` class: Lightweight orchestrator maintaining a list of prompt templates
-- `add_prompt()`: Fluent interface for declaring sequential prompts
-- `run()`: Executes chain by threading output through prompts sequentially
-- `current_output` variable: Carries the latest result forward as `{input}` for the next prompt
-- State dictionary: Optionally stores all intermediate outputs for post-execution inspection
-
-```python
-from typing import List, Dict, Any
-import anthropic
-
-class PromptChain:
-    """Sequential chain of specialized prompts."""
-
-    def __init__(self, api_key: str):
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.chain: List[Dict[str, str]] = []
-
-    def add_prompt(self, name: str, template: str):
-        """Add prompt to chain."""
-        self.chain.append({"name": name, "template": template})
-        return self
-
-    def run(self, initial_input: str) -> Dict[str, str]:
-        """Execute chain sequentially."""
-        state = {"input": initial_input}
-        current_output = initial_input
-
-        for prompt_spec in self.chain:
-            name = prompt_spec["name"]
-            template = prompt_spec["template"]
-
-            # Inject previous output
-            prompt = template.replace("{input}", current_output)
-
-            # Call LLM
-            response = self.client.messages.create(
-                model="claude-sonnet-4-5",
-                max_tokens=1024,
-                messages=[{"role": "user", "content": prompt}]
-            )
-
-            current_output = response.content[0].text.strip()
-            state[name] = current_output
-
-            print(f"[{name}] Complete")
-
-        state["final_output"] = current_output
-        return state
-
-
-# Usage: Code Review Chain
-chain = PromptChain(api_key="your-key")
-
-chain.add_prompt(
-    "analyze",
-    "Analyze this code for potential issues:\n\n{input}\n\nList all issues:"
-).add_prompt(
-    "prioritize",
-    "Issues found:\n{input}\n\nPrioritize by severity (critical/high/medium/low):"
-).add_prompt(
-    "explain",
-    "Prioritized issues:\n{input}\n\nExplain the top 3 critical issues in detail:"
-).add_prompt(
-    "suggest",
-    "Critical issues:\n{input}\n\nSuggest specific fixes for each issue:"
-).add_prompt(
-    "implement",
-    "Suggested fixes:\n{input}\n\nImplement the fixes as code patches:"
-)
-
-code = """
-def process_data(data):
-    result = []
-    for item in data:
-        result.append(item / 0)  # Bug!
-    return result
-"""
-
-result = chain.run(code)
-print(result["implement"])
 ```
 
 **Design notes:**
@@ -17223,484 +9923,52 @@ python basic_chain.py
 ---
 
 ## Advanced: Conditional Chaining
-
 ```python
+**Full implementation:** See [`../code/examples/advanced/extracted_impl_08.py`](../code/examples/advanced/extracted_impl_08.py)
+
+**Key excerpt (30 lines):**
+
 class ConditionalChain(PromptChain):
     """Chain with conditional branching."""
 
-    def add_conditional_prompt(self, name: str, template: str,
-                                condition: callable):
-        """Add prompt that only runs if condition is met."""
-        self.chain.append({
-            "name": name,
-            "template": template,
-            "condition": condition
-        })
-        return self
+
+# ...
+
 
     def run(self, initial_input: str) -> Dict[str, str]:
         """Execute chain with conditional steps."""
         state = {"input": initial_input}
-        current_output = initial_input
 
-        for prompt_spec in self.chain:
-            # Check condition if present
-            if "condition" in prompt_spec:
-                if not prompt_spec["condition"](state):
-                    print(f"[{prompt_spec['name']}] Skipped")
-                    continue
+# ...
 
-            # Execute prompt
-            name = prompt_spec["name"]
-            template = prompt_spec["template"]
-            prompt = template.replace("{input}", current_output)
-
-            response = self.client.messages.create(
-                model="claude-sonnet-4-5",
-                max_tokens=1024,
-                messages=[{"role": "user", "content": prompt}]
-            )
-
-            current_output = response.content[0].text.strip()
-            state[name] = current_output
-
-        state["final_output"] = current_output
-        return state
-
-
-# Usage with conditions
-chain = ConditionalChain(api_key="your-key")
-
-chain.add_prompt(
-    "check_quality",
-    "Rate code quality (1-10):\n{input}"
-).add_conditional_prompt(
-    "refactor",
-    "Refactor this low-quality code:\n{input}",
-    condition=lambda state: int(state.get("check_quality", "10")) < 5
-)
-```text
-
----
-
-## Implementation Variations
-
-The Prompt Chaining pattern manifests in several distinct forms, each optimized for different use cases and constraints. Understanding these variations helps you select the right approach for your specific requirements.
-
-### Sequential Chain (Linear)
 
 The most straightforward implementation processes steps in strict order without branching. Each prompt receives only the immediate previous output, creating a clean pipeline. This approach works exceptionally well for document processing workflows where the sequence is deterministic: parse raw text, classify document type, extract relevant fields, validate extracted data, format output. The simplicity makes debugging trivial since you can replay any step in isolation. However, this rigid structure becomes a limitation when dealing with conditional logic or when later steps need context from multiple previous stages.
 
 Linear chains excel in scenarios with well-defined transformations. Consider a content generation pipeline: research topic → generate outline → write introduction → develop body sections → craft conclusion → edit for clarity → format for publication. Each step builds naturally on the previous one, and there's rarely a need to skip steps or branch based on intermediate results. The trade-off is inflexibility; if your workflow requires adaptive behavior, you'll need a more sophisticated approach.
 
-### State-Accumulating Chain
+# ...
 
-Rather than passing only the most recent output forward, this variation maintains a comprehensive state object that accumulates all intermediate results. Each prompt can access any previous step's output, enabling richer context awareness. This proves invaluable for complex analysis tasks where later stages benefit from seeing the complete history. For instance, when debugging code, the final "suggest fixes" prompt can reference both the original code analysis and the bug categorization, even though several other prompts executed in between.
 
 The implementation maintains a dictionary or structured object that grows with each step. While this increases memory overhead, it dramatically improves output quality for tasks requiring holistic understanding. The pattern works particularly well in multi-stage decision making where early insights inform later analysis. Consider a business intelligence workflow: ingest data → identify trends → classify anomalies → correlate events → generate hypotheses → validate findings. The final validation step benefits enormously from accessing the original trend identification alongside the classified anomalies.
 
 ### Conditional/Branching Chain
 
-This sophisticated variant introduces control flow logic, allowing the chain to skip steps, branch to alternatives, or loop based on intermediate results. A quality check prompt might determine whether code needs refactoring; if quality scores above threshold, the refactoring step is skipped entirely. This dynamic routing makes chains adaptive and efficient, avoiding unnecessary processing.
+# ...
 
-Implementing conditional chains requires more infrastructure—you need a robust execution engine that can evaluate conditions and manage branching paths. The complexity pays dividends in production systems handling varied inputs. A customer support workflow might classify inquiry type, then route technical questions through troubleshooting steps while routing billing questions through account verification steps. The two paths converge at a final "format response" stage. When dealing with heterogeneous inputs, this flexibility prevents you from running irrelevant processing on every request, saving both time and API costs.
-
----
-
-## Consequences
-
-### Benefits
-- **Reliability:** Simpler prompts = fewer errors
-- **Debuggability:** Inspect each stage's output
-- **Modularity:** Reuse/swap individual prompts
-- **Transparency:** Clear step-by-step processing
-
-### Drawbacks
-- **Latency:** Sequential calls (no parallelization)
-- **Cost:** Multiple LLM calls per task
-- **Context loss:** Each prompt has limited prior context
-- **Error propagation:** Errors compound through chain
-
----
-
-## Trade-off Analysis
-
-Deploying prompt chaining in production requires careful consideration of performance, cost, and maintenance implications. While the pattern offers significant benefits in reliability and modularity, it introduces challenges that don't exist in monolithic prompt approaches.
-
-### Performance Implications
 
 The sequential nature of chaining creates inherent latency, as each step must complete before the next begins. A five-step chain multiplies your baseline latency by five, plus overhead for state management. For user-facing applications, this can push response times from acceptable to frustrating. A monolithic prompt might return results in 2-3 seconds, while the equivalent chain could take 10-15 seconds. This becomes particularly problematic in interactive applications where users expect near-instant feedback.
 
 However, this latency often buys you improved accuracy and consistency. Anthropic's research shows that well-designed chains can improve task completion rates by 20-30% compared to monolithic prompts attempting the same complex work. The question becomes: is the accuracy gain worth the latency cost? For batch processing, code review, or content generation where quality trumps speed, the answer is usually yes. For real-time chat applications or live customer support, you may need hybrid approaches that combine chaining with caching or parallel processing where possible.
 
-Throughput considerations matter too. Sequential chains can't parallelize across steps, limiting your maximum throughput to the inverse of your chain's total duration. If your chain takes 15 seconds, you max out at 4 completions per minute per executor thread. Scaling requires adding more parallel executors, which brings us to cost implications.
+# ...
 
-### Cost Considerations
-
-Every link in the chain represents an API call, and those costs accumulate quickly. A five-step chain costs five times what a single prompt would, plus additional token costs for state management if you're passing accumulated context. For high-volume applications, this multiplication can transform a $100/month API bill into $500 or more. The economics force careful optimization: are all steps necessary? Can some steps be handled with simpler, cheaper models or even traditional code?
-
-Intelligent cost optimization looks at step complexity. Your initial classification prompt might work perfectly well with Claude Haiku (the fastest, most affordable model), while only the final synthesis step requires Claude Opus (the most capable model). This hybrid approach can cut costs by 60-70% while maintaining output quality. Similarly, aggressive prompt caching on template text reduces token costs when processing high volumes with similar structures.
-
-The hidden cost lies in development and iteration. Debugging a five-step chain takes more time than debugging one prompt. When output quality degrades, isolating the problematic step requires systematic testing. This engineering time represents real cost that must be factored into total cost of ownership. Teams should plan for 2-3x more prompt engineering effort compared to monolithic approaches.
 
 ### Maintenance Burden
 
 Chains create multiple points of failure and dependency. When requirements change—and they always do—you must update multiple prompts while maintaining their compatibility. A change to the output format of step 2 requires updating step 3's expectations. This coupling can make seemingly simple changes cascade into multi-step refactoring efforts.
 
-Versioning becomes critical. In production systems, you'll want to version entire chains atomically so you can roll back all steps together if a new version degrades performance. This requires infrastructure beyond simple prompt storage: you need chain definitions, version control, and deployment pipelines. The operational complexity mirrors traditional software deployment.
+# ... (444 additional lines) ...
 
-Testing burden increases proportionally with chain length. You need test cases for each individual step plus integration tests for complete chains. Edge cases multiply since an unusual output from step 2 might surface a bug in step 4 that never appeared in testing. Comprehensive test coverage becomes both essential and expensive to maintain.
-
-### When NOT to Use This Pattern
-
-Prompt chaining is not always the right choice. Avoid it for simple, well-defined tasks that a single prompt handles reliably. Don't chain for the sake of modularity if one step does the job—you're adding complexity without benefit. Similarly, latency-sensitive applications may not tolerate sequential processing delays. Real-time systems often need monolithic or parallel approaches.
-
-Avoid chaining when error recovery is critical and intermediate failures are unacceptable. If step 3 of 5 fails, what happens? Retrying just that step may not work if non-determinism creates incompatible outputs. Sometimes you need transactional "all or nothing" behavior that chains don't naturally provide. Finally, if your chain has fewer than three steps, question whether you've actually decomposed a complex task or just added unnecessary indirection.
-
----
-
-## Known Uses
-
-Prompt chaining has become a fundamental pattern across the LLM application landscape, with implementations ranging from open-source frameworks to production enterprise systems. These real-world examples demonstrate both the versatility of the pattern and the practical considerations that emerge at scale.
-
-### LangChain Sequential Chains
-
-LangChain established prompt chaining as a core abstraction in the LLM application development ecosystem. Their `SequentialChain` and `LLMChain` components enable developers to compose multi-step workflows declaratively. The framework handles execution orchestration, state management, and error handling, reducing boilerplate significantly. LangChain Expression Language (LCEL) introduced pipe operators (`|`) that make chains read like Unix pipelines: `prompt | llm | output_parser | next_prompt`. This ergonomic API has influenced design patterns across the ecosystem.
-
-Real-world LangChain deployments include customer feedback analysis systems that chain sentiment detection → key issue extraction → executive summary generation. The modularity allows teams to A/B test individual chain components while keeping others constant. LangChain's widespread adoption means extensive documentation and community examples, making it the go-to starting point for teams new to prompt chaining.
-
-### Anthropic Production Deployments
-
-Anthropic's prompt engineering team has documented numerous customer success stories using chaining. A Fortune 500 financial services company built a tax assistance chatbot that chains document retrieval → relevant code section identification → user question synthesis → final response generation. By breaking the task into discrete steps, they achieved 20% accuracy improvement over their initial monolithic approach and reduced debugging time by 40%.
-
-Another case study involved a healthcare documentation system processing clinical notes. The chain parses unstructured text → classifies note type → extracts patient information → validates against medical records → generates structured output for EHR systems. The structured approach enabled regulatory compliance by making each transformation auditable. When regulators asked "how did you extract this diagnosis code?", the team could point to specific chain steps with logged intermediate outputs.
-
-### Document Processing Pipelines
-
-Microsoft's Azure AI Document Processing Pipeline implements chaining for enterprise document workflows. The system processes invoices, contracts, and forms through: document upload → OCR extraction → classification → field extraction → validation → database insertion. Each step uses specialized models and prompts optimized for its task. Classification uses a lightweight model for speed, while complex contract analysis leverages larger models.
-
-The pipeline handles millions of documents monthly, with sophisticated error recovery at each stage. Failed extractions get routed to human review, but only the specific failed step, not the entire chain. This surgical approach to error handling minimizes human workload while ensuring quality. The production system demonstrates how chaining enables mixed automation: high-confidence steps run fully automated while uncertain steps incorporate human-in-the-loop verification.
-
-### Legal Document Analysis
-
-Research into long legal document classification demonstrates chaining's power for handling context limits. When analyzing 100+ page contracts, a single prompt can't process everything. The solution chains document chunking → per-chunk classification → cross-chunk correlation → final classification synthesis. This "divide and conquer" approach achieved better accuracy than attempting to cram entire documents into prompts, while providing interpretable intermediate results.
-
-The legal domain particularly values explainability; attorneys need to understand *why* a document was classified a certain way. Chained approaches naturally provide this through intermediate outputs: "This contract was classified as high-risk because chunk 3 identified non-standard indemnification clauses (step 1), chunk 7 found unusual termination terms (step 2), and the synthesis step (step 3) determined these combined into material risk."
-
-### Content Generation Workflows
-
-Publishing platforms and content marketing tools employ chaining for SEO-optimized article generation. The typical chain: keyword research → competitive analysis → outline generation → section writing → SEO optimization → fact checking → final polish. By separating concerns, these systems achieve higher quality than single-pass generation. The outline step ensures logical flow before committing to full drafts, while dedicated fact-checking prevents hallucinations from reaching publication.
-
-One content platform reported that their chained approach reduced editing time by 55% compared to outputs from monolithic generation prompts. Editors could review and approve outlines before full writing commenced, catching structural issues early. The modular approach also enabled mixing AI and human contributions: AI generates outlines and drafts, humans write critical sections requiring expertise, AI handles polish and SEO optimization.
-
-### AWS Prescriptive Guidance
-
-AWS published reference architectures for agentic AI systems featuring prompt chaining as a recommended pattern. Their guidance covers implementing chains with AWS Lambda for step execution, DynamoDB for state storage, and Step Functions for orchestration. This cloud-native approach enables massive scale and built-in monitoring. Production implementations handle scenarios like automated data pipeline validation where chaining creates auditable transformations: data ingestion → schema validation → quality checks → anomaly detection → notification generation.
-
-### Information Extraction Research
-
-Academic research on information extraction introduced "classify first, then extract" chaining strategies that outperform single-stage approaches. The paper demonstrated that prompting models to first classify what information types exist in text, then extracting only those types, improves precision and recall. This two-stage chain reduced false positives by 35% compared to direct extraction prompts that attempted to find everything simultaneously.
-
-The research insight—that classification provides useful constraint for extraction—has influenced production systems. Modern entity extraction systems frequently adopt this chained approach, first identifying document structure before extracting specific fields.
-
-### Chatbot Conversation Management
-
-Multi-turn chatbots use implicit chaining where each turn represents a step in an ongoing chain. Conversational state accumulates: understand user intent → gather required information → validate inputs → execute action → format response → update conversation context. While each user message feels like independent interaction, the system maintains a chain of reasoning across the conversation. Sophisticated implementations include conditional branches based on user responses, looping to clarify ambiguous inputs, and fallback paths when the primary chain fails.
-
-These conversational chains demonstrate how the pattern scales beyond simple linear pipelines. State management becomes critical as chains extend across minutes or hours of user interaction, requiring persistent storage and resumption capabilities if connections drop.
-
----
-
-## Related Patterns
-
-Prompt chaining doesn't exist in isolation; it composes naturally with other patterns and represents one point on a spectrum of workflow orchestration approaches. Understanding how chaining relates to adjacent patterns helps you architect complete systems and choose the right tool for each requirement.
-
-### Composition with Other Patterns
-
-Chaining frequently combines with **Ensemble Methods** where each chain step might invoke multiple prompts in parallel, then aggregate results before proceeding. For example, a content generation chain might run three parallel drafts at the outline stage, vote on the best structure, then continue the chain with the winning outline. This hybrid approach leverages chaining's sequential structure while injecting parallel diversity at critical decision points.
-
-The **ReAct Pattern** (Reasoning + Acting) can be viewed as a specialized form of conditional chaining where the model alternates between reasoning steps and action steps. Each iteration of the loop—observe → reason → act → observe—forms a chain segment, but the number of iterations adapts dynamically based on task complexity. This demonstrates how chaining provides a foundation for more sophisticated agentic behaviors.
-
-**Prompt Routing** (covered in Pattern 12) naturally pairs with chaining. Early chain steps might classify input type, routing to specialized sub-chains for different scenarios. A document processing system might chain classification → routing → (type-specific extraction chain) → validation. The routing step acts as a branch point directing flow into parallel chain families, reconverging at validation.
-
-### Alternative Patterns for Similar Problems
-
-When considering chaining for task decomposition, several alternatives deserve evaluation:
-
-**Monolithic Prompts with Structured Output** represent the simplest alternative. Rather than chaining multiple prompts, you craft one comprehensive prompt with extensive examples and instructions. For moderately complex tasks, this can work surprisingly well with modern frontier models. The key advantage is latency; one API call beats five. The disadvantage emerges at higher complexity where prompts become unwieldy and reliability degrades. If your task fits comfortably in a single prompt with consistent results, skip chaining's overhead.
-
-**Parallel Processing** applies when subtasks don't depend on each other. Instead of chaining extraction → classification → summarization, run all three simultaneously on the input, then combine results. This trades chaining's sequential correctness for parallelism's speed. Frameworks like MapReduce over prompts enable processing large datasets by distributing identical prompts across chunks, then chaining a reduction step. Understanding this alternative helps you identify where parallelism could replace or augment chains.
-
-**Agent Architectures** with planning represent a more sophisticated alternative. Rather than prescribing a fixed chain, agents autonomously plan their approach, executing steps as needed. This offers maximum flexibility but introduces complexity in control and debugging. Chaining occupies a sweet spot: more flexible than monolithic prompts, more controllable than full agents.
-
-### Evolution Path: Simple to Complex
-
-Most successful prompt chaining implementations evolve gradually rather than starting with complex conditional chains. The maturation path typically progresses through predictable stages:
-
-**Stage 1: Linear Sequential Chain** begins with the simplest implementation—fixed steps in rigid order. You're validating whether decomposition helps at all. Keep chains short (3-5 steps) and focus on clarity. Many use cases never need to progress beyond this stage.
-
-**Stage 2: State Accumulation** emerges when you notice later steps performing poorly due to insufficient context. Transitioning from passing only the previous output to maintaining accumulated state usually improves quality noticeably. This stage requires minimal code changes but represents a conceptual shift toward richer context.
-
-**Stage 3: Conditional Logic** appears when you realize some steps aren't always necessary. Rather than running validation steps on data that's already valid, add conditions that skip unnecessary work. This optimization improves both latency and cost, though it complicates testing since you must verify all conditional paths.
-
-**Stage 4: Error Recovery** becomes critical in production. Implement retry logic for transient failures, fallback prompts for quality issues, and graceful degradation when chain steps fail. Mature chains include monitoring and alerting at each step, enabling rapid response to production issues.
-
-**Stage 5: Dynamic Chains** represent the most sophisticated evolution where the chain itself adapts based on runtime conditions. The number of steps, their order, or even the prompts used might vary per execution. This enables handling heterogeneous inputs elegantly but requires robust orchestration infrastructure.
-
-Understanding this evolution helps you avoid over-engineering early while providing a roadmap for growth. Start simple, add complexity only when clear benefits justify the cost.
-
-### Synergy with Sequential Workflow Pattern
-
-The Sequential Workflow pattern (discussed elsewhere) builds upon chaining as a foundation, adding higher-level orchestration concerns like human-in-the-loop approval, external API integration, and complex error handling. Think of chaining as the primitive and workflow as the architecture. Many production systems implement workflows where each step might itself be a prompt chain. This layered approach separates concerns: chains handle LLM-specific logic while workflows orchestrate broader business processes.
-
-### Contrast with Chain-of-Thought
-
-Despite the naming similarity, **Chain-of-Thought** prompting differs fundamentally from prompt chaining. CoT encourages models to show reasoning steps within a single prompt ("Let's think step by step..."), while prompt chaining physically separates steps into multiple prompts. CoT is a prompting technique; chaining is an architectural pattern. They combine effectively: individual prompts within a chain might employ CoT for complex reasoning, getting benefits of both structured decomposition (chaining) and improved reasoning (CoT).
-
----
-
-## References
-
-1. Wu et al. *Chain Prompting.* ArXiv, 2022.
-2. LangChain. *Chains Documentation.* https://python.langchain.com/docs/modules/chains
-3. Anthropic. *Prompt Engineering Guide.* https://docs.anthropic.com/claude/docs/prompt-engineering
-4. Anthropic. *Chain Complex Prompts for Stronger Performance.* https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/chain-prompts
-5. AWS. *Workflow for Prompt Chaining - Agentic AI Patterns.* https://docs.aws.amazon.com/prescriptive-guidance/latest/agentic-ai-patterns/workflow-for-prompt-chaining.html
-6. IBM. *Prompt Chaining with LangChain.* https://www.ibm.com/think/tutorials/prompt-chaining-langchain
-7. ACL Anthology. *Classify First, and Then Extract: Prompt Chaining Technique for Information Extraction.* https://aclanthology.org/2024.nllp-1.25/
-
----
-
-*Pattern documented: 2025-10-19*
-
----
-
-### 4.2.4 Orchestrator-Worker
-
-# Orchestrator-Worker Pattern
-
-## Pattern Name and Classification
-
-**Name:** Orchestrator-Worker (Supervisor-Worker)
-**Classification:** Multi-Agent Collaboration Pattern
-**Category:** Behavioral Pattern
-
----
-
-## Intent
-
-Enable complex task completion by decomposing work into subtasks managed by a central orchestrator that delegates to specialized worker agents, coordinates their outputs, and synthesizes results into a cohesive solution.
-
----
-
-## Also Known As
-
-- Supervisor-Worker Pattern
-- Manager-Worker Pattern
-- Coordinator-Delegate Pattern
-- Hub-and-Spoke Agent Pattern
-
----
-
-## Motivation
-
-### Problem
-
-Complex tasks require diverse expertise that single agents cannot efficiently provide. A research task might need:
-- Web search specialist
-- Data analysis expert
-- Writing specialist
-- Fact-checking agent
-
-A single agent doing all tasks is less effective than specialists.
-
-### Solution
-
-```text
-          ┌─────────────────┐
-          │  ORCHESTRATOR   │
-          │  - Breaks down  │
-          │  - Delegates    │
-          │  - Synthesizes  │
-          └────────┬────────┘
-                   │
-      ┌────────────┼────────────┐
-      │            │            │
-      ↓            ↓            ↓
-┌──────────┐ ┌──────────┐ ┌──────────┐
-│Worker 1  │ │Worker 2  │ │Worker 3  │
-│(Search)  │ │(Analyze) │ │(Write)   │
-└──────────┘ └──────────┘ └──────────┘
-```text
-
----
-
-## Structure
-
-### Components
-
-**Orchestrator:**
-- Receives complex task
-- Breaks into subtasks
-- Assigns to workers dynamically
-- Collects and synthesizes results
-
-**Workers:**
-- Specialized for specific subtasks
-- Execute independently
-- Return results to orchestrator
-- May be created dynamically
-
----
-
-## Implementation
-
-**Design approach:** The Orchestrator-Worker pattern uses a central coordinator that decomposes complex tasks into independent subtasks, delegates them to specialized worker agents, and synthesizes their outputs. This enables parallel execution while maintaining clear separation between planning (orchestrator) and execution (workers). The orchestrator acts as a manager selecting appropriate workers based on subtask requirements.
-
-**Key components:**
-- `Orchestrator` class: Central coordinator handling decomposition, delegation, and synthesis
-- `Worker` class: Specialized agents with defined expertise areas
-- `delegate_task()`: Main workflow orchestrating the decompose-delegate-synthesize cycle
-- `_decompose_task()`: Breaks complex tasks into independent subtasks
-- `_select_worker()`: Matches subtasks to appropriate workers based on expertise
-- `_synthesize_results()`: Combines worker outputs into coherent final result
-
-```python
-from typing import List, Dict, Callable
-import anthropic
-
-class Worker:
-    """Specialized worker agent."""
-
-    def __init__(self, name: str, expertise: str, client: anthropic.Anthropic):
-        self.name = name
-        self.expertise = expertise
-        self.client = client
-
-    def execute(self, subtask: str) -> str:
-        """Execute assigned subtask."""
-        prompt = f"""You are a {self.expertise} specialist.
-
-Task: {subtask}
-
-Provide your expert analysis/output:"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=1024,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text.strip()
-
-
-class Orchestrator:
-    """Central coordinator for multi-agent workflow."""
-
-    def __init__(self, api_key: str):
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.workers: Dict[str, Worker] = {}
-
-    def register_worker(self, name: str, expertise: str):
-        """Register a specialized worker."""
-        self.workers[name] = Worker(name, expertise, self.client)
-
-    def delegate_task(self, task: str) -> Dict:
-        """Orchestrate task completion."""
-        # 1. Plan decomposition
-        subtasks = self._decompose_task(task)
-
-        # 2. Assign to workers
-        results = {}
-        for subtask_name, subtask_desc in subtasks.items():
-            worker = self._select_worker(subtask_desc)
-            print(f"Delegating to {worker.name}: {subtask_desc}")
-            results[subtask_name] = worker.execute(subtask_desc)
-
-        # 3. Synthesize
-        final_output = self._synthesize_results(task, results)
-
-        return {
-            'output': final_output,
-            'subtasks': subtasks,
-            'worker_outputs': results
-        }
-
-    def _decompose_task(self, task: str) -> Dict[str, str]:
-        """Break task into subtasks."""
-        prompt = f"""Break this task into 2-4 specialized subtasks:
-
-Task: {task}
-
-Format:
-SUBTASK_1: [description]
-SUBTASK_2: [description]
-..."""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=512,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        # Parse subtasks
-        subtasks = {}
-        for line in response.content[0].text.strip().split('\n'):
-            if line.startswith('SUBTASK_'):
-                parts = line.split(':', 1)
-                if len(parts) == 2:
-                    key = parts[0].strip()
-                    value = parts[1].strip()
-                    subtasks[key] = value
-
-        return subtasks
-
-    def _select_worker(self, subtask: str) -> Worker:
-        """Select best worker for subtask (simple matching)."""
-        # In production: use embeddings or more sophisticated matching
-        for worker in self.workers.values():
-            if any(word in subtask.lower() for word in worker.expertise.lower().split()):
-                return worker
-
-        # Default: return first worker
-        return list(self.workers.values())[0]
-
-    def _synthesize_results(self, original_task: str, results: Dict) -> str:
-        """Combine worker outputs into final result."""
-        results_text = "\n\n".join([
-            f"{key}:\n{value}" for key, value in results.items()
-        ])
-
-        prompt = f"""Original task: {original_task}
-
-Worker results:
-{results_text}
-
-Synthesize into coherent final output:"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=2048,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text.strip()
-
-
-# Usage
-orchestrator = Orchestrator(api_key="your-key")
-
-# Register specialist workers
-orchestrator.register_worker("researcher", "web search and research")
-orchestrator.register_worker("analyst", "data analysis and statistics")
-orchestrator.register_worker("writer", "technical writing and documentation")
-
-# Delegate complex task
-result = orchestrator.delegate_task(
-    "Research the top 3 AI trends in 2025, analyze their market impact, and write a summary report"
-)
-
-print(result['output'])
 ```
 
 **Design notes:**
@@ -17721,532 +9989,56 @@ python basic_orchestrator.py
 ---
 
 ## LangGraph Implementation
-
 ```python
+**Full implementation:** See [`../code/examples/advanced/langgraph_07_pattern.py`](../code/examples/advanced/langgraph_07_pattern.py)
+
+**Key excerpt (30 lines):**
+
 from langgraph.graph import StateGraph, Send
 from typing import TypedDict, List
 
-class OrchestratorState(TypedDict):
-    task: str
-    subtasks: List[dict]
-    results: List[str]
-    final_output: str
+
+# ...
+
 
 def orchestrator_node(state: OrchestratorState):
     """Decompose and delegate."""
     # Create subtasks
-    subtasks = decompose_task(state['task'])
 
-    # Use Send API to create dynamic workers
-    return [Send("worker", {"subtask": st}) for st in subtasks]
+# ...
+
 
 def worker_node(state: dict):
     """Execute subtask."""
     return {"result": execute_subtask(state['subtask'])}
 
-def synthesizer_node(state: OrchestratorState):
-    """Combine results."""
-    return {"final_output": synthesize(state['results'])}
+# ...
 
-# Build graph
-workflow = StateGraph(OrchestratorState)
-workflow.add_node("orchestrator", orchestrator_node)
-workflow.add_node("worker", worker_node)
-workflow.add_node("synthesizer", synthesizer_node)
-
-workflow.set_entry_point("orchestrator")
-# orchestrator sends to workers dynamically
-workflow.add_edge("worker", "synthesizer")
-workflow.add_edge("synthesizer", END)
-
-app = workflow.compile()
-```text
-
----
-
-## Implementation Variations
-
-The Orchestrator-Worker pattern can be implemented in several ways, each suited to different requirements and constraints. Understanding these variations helps you choose the right approach for your specific use case.
-
-### Static Worker Pool
-
-In this variation, workers are pre-registered with fixed specializations. The orchestrator maintains a registry of available workers and routes subtasks based on keyword matching or simple heuristics. This approach works well when task types are predictable and the number of specializations is limited. For example, a technical writing system might always need research, analysis, and writing workers.
-
-The main advantage is simplicity and predictability. Workers can be initialized once with specialized prompts and tools, reducing orchestration overhead. However, this approach lacks flexibility. If a task requires a specialization not in the pool, the system must fall back to a general-purpose worker or fail gracefully. Static pools work best for well-defined domains where task types rarely change.
-
-### Dynamic Worker Creation
-
-More sophisticated implementations create workers on-demand based on task analysis. The orchestrator examines the input task, determines required specializations, and spawns workers with custom prompts tailored to specific subtasks. This is particularly powerful for open-ended tasks where requirements emerge during decomposition.
 
 LangGraph's Send API exemplifies this approach, allowing the orchestrator to dynamically create worker nodes during graph execution. The framework in AutoGen and CrewAI supports spawning agents with role-specific configurations. Dynamic creation provides maximum flexibility but introduces complexity in worker lifecycle management and potential performance overhead from repeated initialization.
 
 ### Hierarchical Orchestration
 
-For extremely complex workflows, orchestration itself can be hierarchical. A top-level orchestrator delegates to mid-level orchestrators, which in turn manage specialized workers. This pattern mirrors organizational structures in large companies where executives delegate to managers who supervise individual contributors.
+# ...
 
-Hierarchical orchestration shines when tasks have natural decomposition levels. For instance, a product launch task might decompose into marketing, engineering, and sales subtasks, each requiring its own set of specialized workers. The trade-off is increased coordination complexity and the risk of communication overhead between orchestration layers. Use this variation only when task complexity genuinely requires multiple coordination levels.
-
-### Hybrid Coordination Models
-
-Modern systems often blend orchestration with peer-to-peer communication. While a central orchestrator handles task decomposition and result synthesis, workers can communicate directly for subtask dependencies or information sharing. This reduces bottlenecks where workers would otherwise wait for the orchestrator to relay messages.
-
-The AutoGen framework supports this through its group chat mechanism, where the manager agent orchestrates high-level flow while agents can engage in direct dialogue. The challenge lies in maintaining coherence when both centralized and decentralized communication occur simultaneously. Careful protocol design ensures workers know when to coordinate directly versus routing through the orchestrator.
-
----
-
-## Consequences
-
-### Benefits
-- **Specialization:** Workers excel at specific tasks
-- **Parallelization:** Independent workers run concurrently
-- **Scalability:** Add workers as needed
-- **Modularity:** Replace/upgrade workers independently
-
-### Drawbacks
-- **Coordination overhead:** Orchestrator complexity
-- **Communication costs:** Multiple LLM calls
-- **Synthesis challenges:** Combining diverse outputs
-
----
-
-## Trade-off Analysis
-
-Understanding the performance, cost, and maintenance implications of the Orchestrator-Worker pattern is crucial for making informed architectural decisions. This pattern involves trade-offs that may make it unsuitable for certain applications despite its power.
-
-### Performance Implications
-
-The orchestrator-worker pattern introduces latency through multiple sequential phases: task decomposition, worker assignment, parallel execution, and result synthesis. Each phase requires at least one LLM call, with workers executing in parallel. For a task with three workers, you face a minimum of three serial LLM calls (decompose, execute, synthesize) plus the parallel worker execution time.
-
-However, this overhead often pays dividends in quality. Research shows that specialized agents in orchestrated systems can outperform single-agent approaches by 90% on complex tasks requiring diverse expertise. The key is ensuring that task complexity justifies the coordination cost. For simple queries answerable in a single turn, orchestration is overkill.
-
-Throughput considerations matter too. While individual tasks may take longer, an orchestrator can manage many tasks concurrently by maintaining separate worker pools or reusing workers across requests. This makes the pattern attractive for high-volume scenarios where amortizing orchestration costs across many tasks improves overall system efficiency.
-
-### Cost Considerations
-
-The economic impact centers on API call volume. A typical orchestrator-worker flow makes N+2 LLM calls where N is the number of workers: one for decomposition, N for worker execution, and one for synthesis. If decomposition creates four subtasks, you incur six API calls versus one for a monolithic approach.
-
-Smart cost optimization involves using tiered models. Use smaller, cheaper models (Claude Haiku or GPT-3.5) for routine workers and reserve premium models (Claude Opus or GPT-4) for complex synthesis or critical workers. Research on agentic plan caching shows that caching decomposition results can reduce serving costs by 46% when similar tasks repeat.
-
-Token consumption is another factor. Synthesis prompts include all worker outputs, potentially creating large contexts. If three workers each produce 500-token responses, the synthesis prompt starts with 1500 tokens of context before any new generation. Monitor cumulative token usage across all phases to avoid cost surprises.
 
 ### Maintenance Burden
 
 Orchestrator-worker systems are inherently more complex than single-agent systems. You must maintain prompts for decomposition, worker selection logic, synthesis strategies, and individual worker specializations. Each component becomes a potential failure point requiring monitoring and debugging.
 
-Debugging distributed agent failures presents unique challenges. When output quality degrades, is the problem in task decomposition, a specific worker, worker selection logic, or synthesis? Comprehensive logging becomes essential, tracking inputs and outputs at each phase. The worker_outputs dictionary in the implementation serves this purpose, preserving the full execution trace.
+# ...
 
-Evolution and experimentation also grow more complex. Improving a worker's performance might require retuning the orchestrator's selection logic or synthesis approach. Changes cascade through the system in ways that make A/B testing more involved than with monolithic agents. Plan for infrastructure to support versioning and parallel experimentation.
-
-### When NOT to Use This Pattern
-
-The Orchestrator-Worker pattern is powerful but not universally applicable. Avoid it when tasks are simple enough for single-agent handling. The coordination overhead cannot be justified for straightforward queries like factual lookups or simple transformations.
-
-Low-latency requirements also discourage this pattern. If response time matters more than quality, the multiple serial orchestration phases introduce unacceptable delays. Consider prompt chaining or sequential workflows for time-sensitive applications.
-
-Budget constraints matter too. If you are operating under strict API cost limits, the N+2 call structure may exceed your budget. Single-agent approaches with careful prompt engineering can deliver adequate results at fraction of the cost.
-
-Finally, avoid orchestration when task decomposition is unstable or unpredictable. If your orchestrator cannot reliably break tasks into coherent subtasks, workers receive poorly specified work and synthesis becomes impossible. The pattern assumes that decomposition is a solvable problem for your domain.
-
----
-
-## Known Uses
-
-The Orchestrator-Worker pattern has seen widespread adoption across AI agent frameworks and production systems. These real-world examples demonstrate how organizations apply the pattern to solve complex problems.
-
-### Framework Implementations
-
-LangGraph provides native support through its Send API, which enables dynamic worker creation during graph execution. The hierarchical teams pattern allows agents themselves to be LangGraph objects, creating recursive orchestration where subagents form specialized teams. This flexibility has made LangGraph popular for building sophisticated multi-agent systems.
-
-Microsoft's AutoGen framework implements the pattern through its group chat with manager agent architecture. The manager orchestrates conversation flow among specialized agents, deciding which agent should speak next based on the current context. AutoGen's strength lies in enabling both orchestrated and peer-to-peer agent communication within the same system.
-
-CrewAI takes a role-based approach where crews organize agents with defined responsibilities. The framework supports both sequential and parallel task execution under a central crew controller. CrewAI's structured task hand-offs make it particularly suitable for business process automation where clearly defined roles mirror organizational structures.
-
-Amazon Web Services released its Multi-Agent Orchestrator in late 2024, providing cloud-native infrastructure for orchestrated agent systems. AWS Bedrock achieved general availability for multi-agent collaboration in March 2025, bringing enterprise-grade orchestration to production environments with built-in monitoring and cost management.
-
-### Production Applications
-
-Claude's subagent system demonstrates the pattern at scale. A lead Claude Opus 4 agent coordinates multiple Claude Sonnet 4 subagents working in parallel, with benchmarks showing 90.2% performance improvements on complex research tasks. For queries like identifying all board members of S&P 500 IT companies, the orchestrator decomposes the research across multiple specialized subagents that execute concurrently.
 
 Cybersecurity platforms employ orchestrator-worker architectures for threat detection and response. One agent queries log data from network nodes, another interprets compliance frameworks like GDPR or HIPAA to assess regulatory severity, a third simulates mitigation strategies, and the orchestrator evaluates collective outputs to recommend actions to human analysts. This distributed analysis provides comprehensive threat assessment beyond any single agent's capability.
 
 Uber's systems utilize orchestration for ride-sharing optimization. Different AI agents handle driver-rider matching, dynamic pricing, and demand prediction. The orchestration layer ensures that demand predictions inform matching algorithms, positioning drivers in high-demand areas while pricing adjusts dynamically based on real-time forecasts and availability. This coordination across specialized agents enables the complex optimization required for efficient ride-sharing at global scale.
 
-Technical analysis platforms have built stock analysis systems where orchestrators fetch data once, distribute it to workers computing different indicators like RSI, MACD, Bollinger Bands, and moving averages, wait for results, build a comprehensive summary, and generate markdown reports. This demonstrates the pattern's applicability to financial analysis requiring multiple analytical perspectives.
+# ...
 
-### Research and Content Generation
-
-Content generation pipelines increasingly employ orchestrator-worker architectures. Specialized agents handle research, outlining, drafting, citation formatting, and fact-checking under central coordination. The orchestrator manages role dependencies and integrates outputs into coherent documents. This mirrors human writing teams where researchers, writers, and editors collaborate.
-
-Customer service systems combine ChatGPT agents for natural language interaction with SQL agents for database queries under orchestrator control. The orchestrator routes user questions to appropriate specialists and synthesizes responses that blend conversational context with retrieved data. One startup reported that this architecture enabled their AI to handle both customer dialogue and internal database operations within single support sessions.
 
 Academic research platforms use orchestrated agents for literature review automation. Workers retrieve papers from different databases, extract methodologies, synthesize findings across sources, and identify research gaps. The orchestrator ensures comprehensive coverage and produces structured literature reviews that would require weeks of manual research.
 
 ---
-
-## Related Patterns
-
-The Orchestrator-Worker pattern relates to and composes with other agent patterns in meaningful ways. Understanding these relationships helps you design comprehensive systems that leverage multiple patterns appropriately.
-
-### Composition with Other Patterns
-
-Orchestrator-Worker combines naturally with the Planner-Executor-Critic pattern. The orchestrator can function as the planner, decomposing tasks and creating execution plans for workers. Workers then act as executors carrying out planned subtasks. A critic agent can evaluate worker outputs before synthesis, creating a feedback loop that improves result quality. This composition provides both task decomposition and quality assurance.
-
-The pattern also layers well with Prompt Chaining. Individual workers can internally use prompt chains for multi-step subtask execution while the orchestrator manages higher-level workflow. This creates a two-tier architecture where orchestration handles coarse-grained task decomposition and chaining manages fine-grained processing within workers.
-
-Routing patterns can enhance worker selection. Rather than simple keyword matching, use a Router agent to analyze subtasks and intelligently assign them to workers based on semantic similarity or learned routing logic. This improves worker utilization and reduces misrouted subtasks that degrade output quality.
-
-### Alternative Patterns
-
-Sequential Workflow represents the primary alternative for multi-step processing. Where Orchestrator-Worker creates a hub-and-spoke topology with parallel worker execution, Sequential Workflow chains steps linearly. Choose sequential patterns when subtasks have strict dependencies and must execute in order. Choose orchestration when subtasks are independent and benefit from parallel execution.
-
-MapReduce for Agents offers another alternative for embarrassingly parallel problems. If your task involves applying the same operation to many independent inputs, MapReduce provides simpler coordination than full orchestration. However, MapReduce assumes homogeneous workers while Orchestrator-Worker supports specialized heterogeneous agents.
-
-Blackboard architectures provide decentralized coordination where agents independently read from and write to shared memory. This contrasts with Orchestrator-Worker's centralized control. Blackboard patterns suit problems where coordination emerges from shared state rather than explicit delegation, like collaborative problem-solving where agents contribute insights asynchronously.
-
-### Evolution Path
-
-Teams often evolve toward Orchestrator-Worker as systems grow complex. The progression typically starts with a single agent handling all tasks. As limitations emerge, teams add Prompt Chaining to break work into sequential steps. When parallel processing becomes necessary, Sequential Workflow gives way to Orchestrator-Worker for independent subtasks.
-
-Further evolution may introduce hierarchical orchestration as task complexity increases. What began as a simple orchestrator with three workers might grow into a two-tier system where domain-specific orchestrators manage worker teams. This mirrors organizational scaling where flat structures become hierarchical as teams grow.
-
-The key is evolving intentionally based on measured need rather than premature optimization. Start simple with single agents or prompt chains. Introduce orchestration when profiling reveals parallel execution opportunities or when task complexity overwhelms monolithic approaches. Add hierarchy only when a single orchestration layer cannot effectively manage worker coordination.
-
----
-
-## Design Considerations
-
-Implementing the Orchestrator-Worker pattern successfully requires attention to several critical design aspects that can make the difference between a robust production system and a fragile prototype.
-
-### Task Decomposition Strategy
-
-The quality of task decomposition fundamentally determines system effectiveness. A poorly decomposed task creates misaligned subtasks that workers cannot execute meaningfully. Invest effort in tuning your decomposition prompts with diverse examples. Test decomposition with edge cases like ambiguous requests, multi-domain tasks spanning several specializations, and tasks requiring sequential dependencies between subtasks.
-
-Consider whether decomposition should be fixed or adaptive. Fixed decomposition uses template-based splitting where task types map to predefined subtask structures. This works well for repetitive workflows with consistent patterns. Adaptive decomposition uses the LLM to analyze each unique task and create custom subtasks. This handles variety better but introduces uncertainty in subtask quality and count.
-
-Validation of decomposition outputs proves essential. After generating subtasks, verify they are complete, covering all aspects of the original task without gaps or redundancy. Check that subtasks are independent where possible, minimizing coordination overhead, and appropriately scoped so workers can execute them within reasonable token and time budgets. Failed validation should trigger regeneration with refined prompts or fall back to simpler decomposition strategies.
-
-### Worker Selection and Routing
-
-Naive keyword matching for worker selection quickly breaks down with realistic task diversity. More sophisticated approaches include embedding-based similarity where subtask descriptions are embedded and matched to worker expertise vectors using cosine similarity, learned routing using classifier models trained on historical subtask-worker pairings and their outcome quality, and capability-based selection where workers advertise capabilities as structured metadata and subtasks specify required capabilities.
-
-Dynamic routing introduces latency as each subtask requires selection logic execution. For high-throughput systems, consider caching routing decisions for common subtask patterns. If database query subtasks consistently route to the SQL worker, skip the selection process for recognized patterns.
-
-Handle routing failures gracefully. When no worker clearly matches a subtask, options include delegating to a generalist fallback worker with broad capabilities, requesting decomposition refinement to create more specific subtasks, or splitting the problematic subtask further to create more targetable pieces. Never silently drop subtasks as this creates incomplete results that degrade downstream synthesis.
-
-### Synthesis Complexity
-
-Synthesis represents the most challenging phase in many orchestrator-worker implementations. The orchestrator must combine diverse outputs potentially using different formats, terminologies, and levels of detail into a coherent final result. Poor synthesis creates disjointed outputs that read like concatenated fragments rather than integrated responses.
-
-Effective synthesis prompts provide clear integration goals, specify desired output structure and format, highlight relationships between worker outputs that synthesis should emphasize, and give examples of well-integrated results. Consider multi-stage synthesis for complex tasks where preliminary synthesis combines related outputs before final integration.
-
-Token limits become acute during synthesis when all worker outputs must fit in the synthesis prompt context. Strategies for managing this include summarizing verbose worker outputs before synthesis, synthesizing incrementally by combining outputs in pairs then merging results, and using larger context models specifically for synthesis while employing smaller models for workers.
-
-### Monitoring and Observability
-
-Production orchestrator-worker systems require comprehensive monitoring to diagnose failures and optimize performance. Critical metrics include task decomposition success rates and subtask quality, worker selection accuracy and routing distribution, individual worker success rates and latency, synthesis quality and token consumption, and end-to-end workflow latency and cost.
-
-Implement detailed logging capturing complete execution traces. For each workflow execution, preserve the original task, generated subtasks, worker assignments, individual worker inputs and outputs, synthesis inputs and final output, and timing data for each phase. This enables post-hoc analysis when issues arise and supports continuous improvement through pattern identification.
-
-Alerting should trigger on anomalies like unusually high subtask counts suggesting decomposition problems, worker failures exceeding baseline rates, synthesis timeouts indicating context size issues, and cost spikes from unexpected API usage patterns. Early detection prevents minor issues from cascading into systemic failures.
-
-### Scaling and Resource Management
-
-As orchestrator-worker systems handle increasing load, resource management becomes critical. Worker pools may need autoscaling based on queue depth or latency targets. Consider whether workers should be persistent processes that handle multiple requests or ephemeral instances created per subtask.
-
-Rate limiting protects against API quota exhaustion. Implement per-worker rate limits to prevent any single worker from consuming disproportionate resources, orchestrator-level limits to control total API consumption, and graceful degradation strategies when approaching limits. Queue subtasks rather than failing requests, and prioritize important workflows over background processing.
-
-Connection pooling and request batching can improve efficiency. If your infrastructure supports batch API requests, group multiple independent worker executions into single batch calls to reduce overhead and latency. This works particularly well when orchestrators handle multiple concurrent tasks with overlapping worker requirements.
-
----
-
-## Testing and Validation Strategies
-
-Orchestrator-worker systems present unique testing challenges due to their distributed nature and the non-deterministic behavior of LLM components. Comprehensive testing requires strategies beyond traditional unit tests.
-
-### Component-Level Testing
-
-Test individual components in isolation before integration. For orchestrators, verify that task decomposition produces expected subtask counts and structures for representative input tasks, handles edge cases like empty inputs or excessively long tasks, and generates valid subtask descriptions that workers can interpret. Mock worker responses to test orchestrator behavior without incurring API costs.
-
-For workers, validate that they correctly interpret various subtask formulations, produce outputs in expected formats, handle errors gracefully when given malformed inputs, and stay within token and latency budgets. Use fixed test prompts to enable regression testing despite LLM non-determinism.
-
-Synthesis components require testing with diverse worker output combinations. Verify that synthesis handles scenarios where workers return varying output lengths from terse to verbose, conflicting information requiring reconciliation, partial failures with missing worker outputs, and outputs in unexpected formats requiring normalization.
-
-### Integration Testing
-
-Integration tests validate that components cooperate correctly. Test complete workflows with known inputs and verify that final outputs meet quality criteria even if exact wording varies due to LLM stochasticity. Use semantic similarity metrics or LLM-based evaluation to assess output quality rather than exact string matching.
-
-Test failure scenarios explicitly. Simulate worker timeouts to verify orchestrator retry and fallback behavior, invalid decompositions to check validation and recovery, and synthesis context overflow to ensure graceful degradation. Systems should fail safely rather than producing incorrect results.
-
-Load testing reveals performance characteristics under realistic conditions. Generate representative task distributions matching production workloads and measure latency, throughput, and cost at various load levels. Identify bottlenecks whether in orchestrator processing, worker capacity, or synthesis complexity that limit scaling.
-
-### Continuous Evaluation
-
-Production monitoring should include ongoing quality evaluation. Sample workflow outputs regularly and assess them against quality rubrics, compare orchestrated results to baseline single-agent performance to ensure the pattern adds value, and track user satisfaction metrics when available to validate real-world effectiveness.
-
-Regression detection catches quality degradation over time. Maintain a test suite of challenging tasks with known good outputs and monitor whether system performance on these benchmarks remains stable. Degradation might indicate that prompt drift, model updates, or code changes have impacted effectiveness.
-
-Use shadow mode testing when evolving the system. Run experimental versions alongside production, compare outputs, and analyze differences before switching traffic. This reduces risk when deploying improvements or migrating to new models.
-
----
-
-## References
-
-1. LangGraph. *Multi-Agent Workflows.* https://blog.langchain.com/langgraph-multi-agent-workflows/
-2. Anthropic. *Building Effective Agents.* https://www.anthropic.com/research/building-effective-agents
-3. Microsoft Research. *AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation.* 2024.
-4. AWS. *Multi-Agent Orchestrator Framework Documentation.* 2024.
-5. Confluent. *Four Design Patterns for Event-Driven Multi-Agent Systems.* 2025.
-
----
-
-*Pattern documented: 2025-10-19*
-
----
-
-### 4.2.5 Hierarchical Workflow
-
-# Hierarchical Workflow Pattern
-
-## Pattern Name and Classification
-
-**Name:** Hierarchical Workflow (Multi-level Orchestration)
-**Classification:** Compositional Orchestration Pattern
-**Category:** Architectural Pattern
-
----
-
-## Intent
-
-Structure complex workflows as hierarchies of managers and workers, where high-level orchestrators decompose tasks into subtasks, delegate to specialized sub-orchestrators, and aggregate results, enabling scalable multi-level agent systems.
-
----
-
-## Also Known As
-
-- Hierarchical Multi-Agent System
-- Recursive Orchestration
-- Tree-Structured Workflow
-- Manager-Worker Hierarchy
-
----
-
-## Motivation
-
-### Problem
-
-Flat orchestration patterns (Orchestrator-Worker, Sequential) struggle with:
-- **Complexity limits:** Too many workers for one orchestrator
-- **Cognitive overload:** Single orchestrator managing diverse subtasks
-- **Scalability:** Cannot decompose into smaller units
-- **Reusability:** Cannot compose workflows from sub-workflows
-
-Example: Building a software product requires:
-- Product Manager (top-level)
-  - Engineering Manager → Backend team, Frontend team
-  - Design Manager → UX team, Visual design team
-  - QA Manager → Test automation, Manual testing
-
-### Solution
-
-```text
-                CEO Agent
-                    │
-        ┌───────────┼───────────┐
-        │           │           │
-    Engineering  Design        QA
-    Manager      Manager     Manager
-        │           │           │
-    ┌───┴───┐   ┌───┴───┐   ┌───┴───┐
-  Backend Front  UX   Visual Auto Manual
-   Team   Team  Team  Team   Test  Test
-```text
-
-Each level:
-- Decomposes its task
-- Delegates to subordinates
-- Aggregates results upward
-
----
-
-## Structure
-
-### Components
-
-**Root Orchestrator:**
-- Top-level task decomposition
-- Delegates to sub-orchestrators
-- Aggregates final result
-
-**Sub-Orchestrators:**
-- Domain-specific decomposition
-- Manage specialized worker teams
-- Report results to parent
-
-**Workers:**
-- Execute atomic tasks
-- Specialized implementations
-- Report to direct manager
-
----
-
-## Implementation
-
-**Design approach:** Hierarchical Workflow implements a multi-tier delegation structure where a top-level coordinator delegates to mid-level sub-orchestrators, which in turn delegate to specialized worker agents. This tree structure mirrors organizational hierarchies, enabling efficient handling of complex tasks that span multiple domains. Each tier focuses on appropriate abstraction levels: strategic planning at top, domain coordination in middle, task execution at bottom.
-
-**Key components:**
-- `TopLevelOrchestrator`: Strategic coordinator decomposing high-level goals into domain-specific phases
-- `SubOrchestrator`: Domain manager handling mid-level coordination within specific areas
-- `Worker`: Leaf-level executor performing concrete tasks
-- Delegation hierarchy: Top → Sub → Worker with results flowing back up the tree
-- Result aggregation: Each tier synthesizes outputs from its subordinates
-
-```python
-from typing import List, Dict, Any
-import anthropic
-
-class Worker:
-    """Leaf-level task executor."""
-
-    def __init__(self, name: str, specialty: str, client: anthropic.Anthropic):
-        self.name = name
-        self.specialty = specialty
-        self.client = client
-
-    def execute(self, task: str) -> str:
-        """Execute assigned task."""
-        prompt = f"As a {self.specialty}, complete this task:\n{task}"
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=1024,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text.strip()
-
-
-class SubOrchestrator:
-    """Mid-level manager of workers."""
-
-    def __init__(self, name: str, domain: str, client: anthropic.Anthropic):
-        self.name = name
-        self.domain = domain
-        self.client = client
-        self.workers: List[Worker] = []
-
-    def add_worker(self, worker: Worker):
-        """Add worker to team."""
-        self.workers.append(worker)
-
-    def delegate(self, task: str) -> Dict[str, str]:
-        """Decompose task and delegate to workers."""
-        # Decompose into subtasks
-        worker_list = ", ".join([w.specialty for w in self.workers])
-
-        prompt = f"""Break down this {self.domain} task into subtasks for these roles: {worker_list}
-
-Task: {task}
-
-Output format:
-- [role]: subtask description"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=500,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        subtasks = self._parse_subtasks(response.content[0].text)
-
-        # Assign to workers
-        results = {}
-        for worker in self.workers:
-            if worker.specialty in subtasks:
-                subtask = subtasks[worker.specialty]
-                result = worker.execute(subtask)
-                results[worker.name] = result
-
-        return results
-
-    def _parse_subtasks(self, text: str) -> Dict[str, str]:
-        """Parse subtask assignments (simplified)."""
-        # In production, use structured output
-        return {"backend developer": "Build API", "frontend developer": "Build UI"}
-
-
-class RootOrchestrator:
-    """Top-level orchestrator managing sub-orchestrators."""
-
-    def __init__(self, api_key: str):
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.sub_orchestrators: List[SubOrchestrator] = []
-
-    def add_sub_orchestrator(self, orchestrator: SubOrchestrator):
-        """Add sub-orchestrator."""
-        self.sub_orchestrators.append(orchestrator)
-
-    def execute(self, goal: str) -> Dict[str, Any]:
-        """Execute hierarchical workflow."""
-        # Top-level decomposition
-        domains = ", ".join([so.domain for so in self.sub_orchestrators])
-
-        prompt = f"""Break down this goal into tasks for these departments: {domains}
-
-Goal: {goal}
-
-Output format:
-- [department]: task description"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=500,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        tasks = self._parse_tasks(response.content[0].text)
-
-        # Delegate to sub-orchestrators
-        all_results = {}
-        for sub_orch in self.sub_orchestrators:
-            if sub_orch.domain in tasks:
-                task = tasks[sub_orch.domain]
-                results = sub_orch.delegate(task)
-                all_results[sub_orch.name] = results
-
-        # Aggregate results
-        return self._aggregate(all_results)
-
-    def _parse_tasks(self, text: str) -> Dict[str, str]:
-        """Parse department tasks."""
-        return {"engineering": "Build system", "design": "Create mockups"}
-
-    def _aggregate(self, results: Dict[str, Any]) -> Dict[str, Any]:
-        """Aggregate results from all levels."""
-        return {
-            "status": "completed",
-            "results": results
-        }
-
-
-# Usage: Software Product Development
-root = RootOrchestrator(api_key="your-key")
-
-# Engineering sub-orchestrator
-engineering = SubOrchestrator("Engineering", "engineering", root.client)
-engineering.add_worker(Worker("Backend Dev", "backend developer", root.client))
-engineering.add_worker(Worker("Frontend Dev", "frontend developer", root.client))
-
-# Design sub-orchestrator
-design = SubOrchestrator("Design", "design", root.client)
-design.add_worker(Worker("UX Designer", "UX designer", root.client))
-design.add_worker(Worker("Visual Designer", "visual designer", root.client))
-
-root.add_sub_orchestrator(engineering)
-root.add_sub_orchestrator(design)
-
-# Execute
-result = root.execute("Build a todo app with modern UI")
-print(result)
 ```
 
 **Design notes:**
@@ -18267,505 +10059,56 @@ python basic_hierarchical.py
 ---
 
 ## LangGraph Hierarchical Implementation
-
 ```python
+**Full implementation:** See [`../code/examples/advanced/langgraph_02_hierarchical_orchestration.py`](../code/examples/advanced/langgraph_02_hierarchical_orchestration.py)
+
+**Key excerpt (30 lines):**
+
 from langgraph.graph import StateGraph, END
 from typing import TypedDict, List
 
-class WorkerState(TypedDict):
-    task: str
-    result: str
+
+# ...
+
 
 class ManagerState(TypedDict):
     tasks: List[str]
     worker_results: List[str]
 
-# Worker subgraph
-def worker_node(state: WorkerState):
-    # Execute task
-    return {"result": f"Completed: {state['task']}"}
-
-worker_graph = StateGraph(WorkerState)
-worker_graph.add_node("execute", worker_node)
-worker_graph.set_entry_point("execute")
-worker_graph.add_edge("execute", END)
-worker_subgraph = worker_graph.compile()
+# ...
 
 # Manager graph that uses worker subgraph
 def manager_delegate(state: ManagerState):
     results = []
     for task in state["tasks"]:
-        # Invoke worker subgraph
-        result = worker_subgraph.invoke({"task": task})
-        results.append(result["result"])
-    return {"worker_results": results}
 
-manager_graph = StateGraph(ManagerState)
-manager_graph.add_node("delegate", manager_delegate)
-manager_graph.set_entry_point("delegate")
-manager_graph.add_edge("delegate", END)
-```text
+# ...
 
----
-
-## Implementation Variations
-
-The hierarchical workflow pattern can be implemented in several fundamentally different ways, each with distinct characteristics that make them suitable for different scenarios. Understanding these variations helps you choose the right approach for your specific use case.
-
-### Static Hierarchies with Predefined Roles
-
-The most straightforward implementation uses a fixed organizational structure where all roles, responsibilities, and reporting relationships are defined upfront. This mirrors traditional corporate structures where each manager knows exactly which workers report to them, and workers have clearly defined specialties.
-
-In this approach, you create a rigid tree structure before execution begins. The engineering manager always has backend and frontend developers. The design manager always has UX and visual designers. The root orchestrator knows exactly which sub-orchestrators exist and what they handle. This predictability makes the system easier to reason about and debug.
 
 This variation works exceptionally well when you have well-understood, repeatable workflows. Software development teams, content production pipelines, and research processes all benefit from static hierarchies because the domain expertise required is known in advance. You wouldn't suddenly need a mobile developer to appear mid-workflow if your structure doesn't include mobile development.
 
 The primary trade-off is inflexibility. If a task requires capabilities outside the predefined hierarchy, the system cannot adapt. You must either force-fit the work into existing roles or manually reconfigure the hierarchy. For many enterprise applications, however, this rigidity is actually beneficial—it enforces process consistency and prevents scope creep.
 
-### Dynamic Hierarchies with Agent Discovery
+# ...
 
-A more sophisticated variation allows the root orchestrator to dynamically discover and recruit agents based on task requirements. Rather than having a fixed team, the system analyzes the goal, determines what capabilities are needed, and assembles an appropriate hierarchy on the fly.
-
-Consider a complex research task that might require domain experts in biology, statistics, and natural language processing. A dynamic hierarchy would identify these needs during the planning phase, instantiate appropriate sub-orchestrators for each domain, and assign them workers with the right specialties. For a different research question requiring physics and mathematics expertise, the same system would assemble an entirely different hierarchy.
-
-This approach requires sophisticated planning capabilities at the root level. The orchestrator must understand not just how to decompose tasks, but also what types of expertise each subtask demands. It must maintain a registry or catalog of available agent types and their capabilities, then match requirements to available resources.
-
-The benefits are substantial: maximum flexibility, efficient resource utilization (you only instantiate what you need), and the ability to handle novel task types without system reconfiguration. The drawbacks include increased complexity, potential for poor agent selection, and higher computational overhead during the planning phase. Dynamic hierarchies make sense when task variety is high and requirements cannot be predicted in advance.
-
-### Delegation Patterns: Push vs. Pull
-
-Within any hierarchical structure, you must decide how work flows through the system. The two fundamental approaches are push-based delegation and pull-based task claiming.
-
-In push-based delegation, managers actively assign work to specific workers. The manager analyzes subtasks, evaluates worker capabilities and current workload, then pushes specific assignments to chosen workers. This provides tight control and ensures optimal distribution of work according to the manager's understanding of priorities and worker strengths.
-
-Pull-based delegation inverts this relationship. Managers decompose tasks and make subtasks available in a shared queue or workspace. Workers monitor these queues and claim tasks matching their capabilities and availability. This approach reduces coordination overhead and allows workers more autonomy in choosing work they're best suited for.
-
-Hybrid approaches combine both patterns. Managers push high-priority or time-sensitive tasks to specific workers while maintaining a queue of lower-priority tasks that any qualified worker can pull from. This balances control with flexibility and helps smooth out workload variations.
-
-The choice significantly impacts system behavior. Push-based systems work better when managers have good visibility into worker capabilities and availability, and when task assignment requires nuanced judgment. Pull-based systems excel when workers can accurately self-assess their suitability for tasks and when the manager's time is better spent on planning than assignment logistics.
-
-### Error Propagation Strategies
-
-Hierarchical systems face unique challenges when errors occur, requiring careful consideration of how failures propagate through the hierarchy and how recovery happens.
-
-The simplest strategy is fail-fast propagation, where any worker failure immediately bubbles up through all management levels to the root. The root orchestrator then decides whether to retry the entire workflow, abort, or attempt partial recovery. This approach keeps the logic simple and ensures the root maintains full awareness of all failures, but it can be inefficient—a single worker failure might abort hours of successful work by other branches of the hierarchy.
-
-Resilient local recovery allows sub-orchestrators to handle worker failures autonomously. If a backend developer agent fails to complete a task, the engineering manager might retry with a different backend agent or adjust the task breakdown to work around the failure. Only if the manager exhausts local recovery options does the failure propagate upward. This approach minimizes disruption and allows work to continue in unaffected parts of the hierarchy, but it increases complexity and can mask systemic issues.
-
-Compensation-based recovery implements a rollback mechanism similar to database transactions. When a failure occurs, the system identifies all completed work that depends on the failed component and systematically reverses those changes before attempting recovery. This maintains consistency but requires careful tracking of dependencies and the ability to undo completed work, which may not always be possible in external systems.
-
-Most production implementations use a hybrid approach: local recovery for transient failures (network timeouts, rate limits), fail-fast propagation for fundamental errors (capability mismatches, invalid inputs), and compensation for failures detected after apparent success (validation failures, integration errors). The strategy must match the workflow's consistency requirements and the cost of retrying work.
-
----
-
-## Consequences
-
-### Benefits
-- **Scalability:** Distribute complexity across hierarchy
-- **Modularity:** Reusable sub-orchestrators
-- **Specialization:** Domain-focused at each level
-- **Clear structure:** Mirrors organizational hierarchies
-
-### Drawbacks
-- **Latency:** Multiple delegation levels
-- **Coordination overhead:** Managing inter-level communication
-- **Complexity:** More components to maintain
-- **Error propagation:** Failures cascade through levels
-
----
-
-## Known Uses
 
 Hierarchical workflow patterns have been deployed across numerous real-world systems, from research frameworks to enterprise production environments. These implementations demonstrate both the pattern's versatility and the practical considerations that emerge when scaling multi-level agent systems.
 
 ### MetaGPT: Software Company Simulation
 
-MetaGPT pioneered the application of hierarchical agents to software development by simulating an entire software company's organizational structure. The system assigns different roles to GPT instances—product managers, architects, project managers, engineers, and testers—orchestrated through Standard Operating Procedures (SOPs) that mirror real development workflows.
+# ...
 
-The product manager agent sits at the top, decomposing user requirements into specifications. These flow to architect agents who design system structures, which then cascade to engineer agents for implementation, and finally to tester agents for validation. This multi-level decomposition demonstrates how hierarchical structures can capture complex domain workflows that wouldn't fit into flat orchestration patterns. MetaGPT showed that explicitly modeling organizational roles and workflows as a hierarchy improves coordination and output quality compared to having multiple agents work without clear reporting structures.
-
-### AgentCoder: Multi-Agent Code Generation
-
-AgentCoder implements a three-tier hierarchy specifically for code generation tasks: programmer agents, test designer agents, and test executor agents working under a coordinating orchestrator. The system achieved 77.4% pass@1 on HumanEval-ET benchmarks with GPT-3.5, significantly outperforming single-agent approaches.
-
-The orchestrator decomposes programming tasks and delegates to programmer agents. Simultaneously, test designer agents create validation criteria. Test executor agents then verify the programmer's output against these criteria. Failed tests trigger iterative refinement through the hierarchy. This hierarchical test-driven development approach demonstrates how task specialization at different organizational levels can improve both accuracy and reliability in code generation workflows.
-
-### Accenture's Beehive Architecture
-
-Accenture deployed a production hierarchical system they call the "Beehive architecture" for enterprise automation. Utility agents (worker bees) perform specific tasks, super agents function as middle managers coordinating workflows, and orchestrator agents at the apex maintain harmony across the entire system.
-
-Real-world deployments in Accenture's marketing function resulted in 25-35% reduction in manual steps, 6% cost savings, and 25-55% speed improvements. Their partnership with BMW created multi-agent systems that use hierarchical orchestration to drive decisions across North American operations. These production deployments validate that hierarchical patterns can scale to enterprise complexity while delivering measurable business value.
-
-### BabyAGI: Task Management Hierarchy
-
-BabyAGI introduced an elegant three-agent hierarchy for autonomous task management: an execution agent handles work, a task creation agent generates new subtasks based on results, and a prioritization agent maintains the task queue. While simpler than enterprise systems, BabyAGI demonstrated how minimal hierarchies—even with just three specialized roles—can create sophisticated autonomous behavior.
-
-The prioritization agent acts as a lightweight manager, continuously reorganizing work based on the execution agent's progress and the task creation agent's suggestions. This lightweight hierarchy proved particularly effective for research and exploration tasks where the goal structure evolves during execution rather than being fully known upfront.
-
-### Banking Application Modernization
-
-A major banking institution deployed hierarchical multi-agent systems to modernize legacy applications. Human supervisors manage squads of AI agents organized in a three-tier hierarchy: documentation agents retroactively document legacy code, development agents write new code, review agents validate other agents' work, and integration agents assemble components into features.
-
-This real-world deployment demonstrates hierarchical patterns handling high-stakes, regulated work. The human-in-the-loop supervision at the apex provides accountability while the specialized agent hierarchy handles the scale and complexity of modernizing massive legacy codebases. The banking case illustrates how hierarchical patterns can augment rather than replace human expertise.
-
-### Self-Organized Agents (SoA) Framework
-
-The Self-Organized Agents framework implements dynamic hierarchies that automatically adjust their structure based on problem complexity. For large-scale code generation, the system spawns additional sub-orchestrators and workers as needed, creating deeper or wider hierarchies depending on the task's characteristics.
 
 SoA demonstrates an adaptive approach where the hierarchy isn't predefined but emerges from the task requirements. Simple problems might result in shallow hierarchies with few agents, while complex problems trigger the creation of multiple levels with specialized teams. This elastic architecture shows how hierarchical patterns can be made more resource-efficient through dynamic structural adjustment.
 
 ### LangGraph Hierarchical Teams
 
-LangGraph's hierarchical teams tutorial showcases nested subgraphs where each agent node is itself a complete LangGraph workflow. This recursive composition enables arbitrary nesting depths—teams of teams of teams. The framework has been adopted for complex research workflows, customer service automation, and content production pipelines.
+# ...
 
-Production deployments use LangGraph's hierarchical capabilities for tasks like comprehensive research projects where a root orchestrator manages domain specialist teams, each of which manages individual researcher agents. The graph-based state management provides visibility into workflow progress at every level of the hierarchy.
-
-### AgentOrchestra: Symphony-Inspired Coordination
-
-AgentOrchestra applies hierarchical orchestration inspired by musical conductors leading orchestras. A high-level planner agent manages the overall composition (task breakdown) while section leader agents coordinate specialist musicians (worker agents) in their domains. This metaphor-driven design helps reason about coordination complexity in systems with dozens of specialized agents.
-
-### FlowGen: Software Engineering Methodology Simulation
-
-FlowGen implements classic software engineering methodologies (Waterfall, TDD, Scrum) through four-layer agent hierarchies: requirement engineers, architects, developers, and testers. Each methodology reconfigures the same hierarchy with different communication and coordination patterns, demonstrating how hierarchical structures can flexibly adapt to different workflow philosophies while maintaining the same underlying organizational model.
-
-### Warehouse Robotics Systems
-
-Beyond purely LLM-based agents, hierarchical patterns appear in warehouse robotics where spatially partitioned hierarchies manage both local traffic (worker robots) and global workflow (coordinator robots). While not LLM-based, these systems validate the hierarchical pattern's effectiveness for coordinating numerous autonomous agents in dynamic environments where decisions must be made at multiple levels simultaneously.
-
----
-
-## Trade-off Analysis
-
-Deploying hierarchical workflows involves navigating a complex set of trade-offs that affect performance, cost, and maintainability. Understanding these trade-offs helps you make informed decisions about when hierarchical patterns are worth their complexity.
-
-### Performance Implications
-
-The most obvious performance consideration is latency. Each level in the hierarchy adds sequential delay as tasks flow downward and results flow upward. A three-level hierarchy might involve: root orchestrator decomposes the goal (5 seconds), sub-orchestrator breaks down subtasks (3 seconds per domain), workers execute (10 seconds each), sub-orchestrators aggregate their results (2 seconds), and the root orchestrator produces final output (4 seconds). This sequential processing means total latency is the sum of all levels in the critical path.
-
-However, hierarchies enable parallelization that can actually improve throughput compared to flat structures. Once the root orchestrator delegates to sub-orchestrators, those managers can work simultaneously on their domains. The engineering, design, and QA teams all work in parallel. Within each team, workers can execute their tasks concurrently. A workflow that would take 50 seconds sequentially might complete in 20 seconds with a well-designed hierarchy, despite the coordination overhead.
-
-The latency-throughput trade-off becomes especially pronounced as scale increases. For small tasks with few agents, the coordination overhead dominates and flat structures perform better. For large, complex tasks with dozens of specialized agents, the parallelization benefits outweigh the coordination costs. The crossover point typically occurs around 8-12 agents—beyond this, hierarchical organization starts providing net performance benefits.
-
-Recent research on difficulty-aware orchestration shows that intelligently routing tasks through hierarchy levels based on complexity can reduce inference costs by up to 36% while improving accuracy by 11%. Simple subtasks can bypass intermediate management levels, while complex subtasks receive full hierarchical planning and coordination. This adaptive approach addresses one of the classic criticisms of rigid hierarchies.
-
-### Cost Considerations
-
-Token consumption in hierarchical workflows follows a different pattern than flat orchestration. Each management level consumes tokens for decomposition, delegation, and aggregation. A root orchestrator might use 500 tokens to plan, each sub-orchestrator 300 tokens to delegate, and each worker 1000 tokens to execute—but the total depends on the specific hierarchy depth and branching factor.
-
-Counterintuitively, hierarchies can reduce total costs for complex workflows through better specialization. A single flat orchestrator handling ten diverse tasks might need a large context window with extensive examples for each task type, consuming 10,000+ tokens. A hierarchy with specialized sub-orchestrators can use smaller, focused prompts—500 tokens for engineering tasks, 400 for design tasks, 300 for QA tasks—totaling less even with management overhead.
-
-The key cost optimization is routing simple queries to cheaper models at lower hierarchy levels while reserving expensive models for complex reasoning at higher levels. A worker agent might use Claude Haiku for straightforward execution while the root orchestrator uses Claude Sonnet for strategic decomposition. Organizations should avoid the trap of using the most expensive, largest LLM for every task at every level.
-
-API call volume also escalates with hierarchies. A flat orchestrator might make 5 API calls total; a three-level hierarchy could make 15-20 calls for the same workflow. Rate limits, request latency, and API costs scale with call volume. For workflows executed frequently, this multiplication effect can become a significant operational consideration.
 
 ### Maintenance Burden
 
 Debugging hierarchical workflows presents unique challenges. When something goes wrong, the failure could originate at any level, and the error might not surface until much later. A worker misunderstands a subtask due to vague delegation from their manager, produces incorrect output, which the manager uncritically aggregates, and the error only becomes apparent when the root orchestrator tries to synthesize the final result.
-
-Observability becomes critical but complex. You need visibility into state and decisions at every level: what decomposition did the root choose? How did each manager interpret their assigned task? What exactly did each worker do? Logging and tracing must capture the full execution tree with relationships between levels clearly preserved. Tools like LangSmith or custom instrumentation become necessary for production hierarchical systems.
-
-Testing is similarly complicated. Unit testing individual agents is straightforward, but integration testing requires setting up the full hierarchy. You need test scenarios covering different decomposition paths, various delegation strategies, and multiple error conditions at each level. The combinatorial explosion of possible execution paths through a multi-level hierarchy makes comprehensive testing challenging.
-
-Prompt engineering multiplies across the hierarchy. Each agent type—root orchestrator, each sub-orchestrator specialty, each worker type—needs carefully crafted prompts. Changes to the workflow might require coordinated updates across multiple prompt templates. Managing this prompt library and keeping it consistent as requirements evolve becomes a significant maintenance task.
-
-The complexity accumulation is real but manageable with proper engineering discipline. Hierarchies require more upfront architectural work, more sophisticated monitoring, and more rigorous testing than flat patterns. Organizations should assess whether they have the engineering capability to manage this complexity before committing to hierarchical patterns.
-
-### When NOT to Use This Pattern
-
-Hierarchical workflows are powerful but not universally applicable. Several scenarios suggest simpler patterns would be more appropriate.
-
-For simple, linear tasks that don't require specialized expertise, the coordination overhead of a hierarchy is pure waste. If your entire workflow is "analyze this text, summarize it, then translate the summary," a sequential chain pattern will be faster, cheaper, and easier to maintain than building a three-level hierarchy.
-
-When tasks require deep context that would be fragmented by delegation, hierarchies work against you. If understanding the full problem context is essential for good execution, breaking that context into pieces and distributing it across a hierarchy degrades quality. A single sophisticated agent with the full context might produce better results than a hierarchy where context gets lost in translation between levels.
-
-For real-time applications with strict latency requirements, the serial overhead of hierarchical delegation might be unacceptable. If you need to respond in under 500 milliseconds, adding multiple levels of coordination is likely to push you over your latency budget no matter how much you parallelize.
-
-When agent expertise is uniform rather than specialized, the hierarchical pattern provides no benefit. If all your agents have the same capabilities, there's no advantage to organizing them hierarchically versus coordinating them through a simple orchestrator. The specialization benefit only emerges when different parts of the hierarchy have genuinely different capabilities.
-
-For exploratory or creative tasks where the path forward emerges from experimentation, rigid hierarchies can stifle the iterative exploration needed. Patterns like ReAct loops or human-in-the-loop workflows might be more appropriate when the task structure isn't well-defined upfront.
-
-Finally, if your organization lacks the engineering maturity to properly instrument, test, and operate complex multi-agent systems, deploying hierarchical patterns is premature. Start with simpler patterns, build operational competence, then graduate to hierarchies as your capabilities grow. The pattern should fit your team's capabilities, not just your problem's complexity.
-
----
-
-## Related Patterns
-
-Hierarchical workflows don't exist in isolation—they compose with other patterns and represent one point in a spectrum of orchestration approaches. Understanding these relationships helps you choose the right tool for each situation and shows how patterns can evolve as requirements change.
-
-### Relationship to Orchestrator-Worker Pattern
-
-The orchestrator-worker pattern is essentially a single-level hierarchy—one manager, multiple workers, no middle management. Every hierarchical workflow contains orchestrator-worker patterns as building blocks. The sub-orchestrators managing their specialized teams are each running orchestrator-worker patterns. This composition is the key insight: hierarchies are recursive applications of the basic orchestration concept.
-
-When should you use a flat orchestrator-worker pattern versus introducing hierarchy? The decision hinges on the number and diversity of workers. Up to about 5-7 workers with similar specializations, a flat structure works well. Beyond this, or when workers have very different capabilities requiring different delegation strategies, introducing sub-orchestrators creates clearer responsibilities and better scaling.
-
-You can migrate from orchestrator-worker to hierarchical incrementally. Start with a flat orchestrator managing ten workers. As complexity grows, group related workers under sub-orchestrators (engineering workers get an engineering manager, design workers get a design manager) while keeping the same workers. This refactoring improves organization without changing functionality, then enables adding more workers within each group without overwhelming the root orchestrator.
-
-### Comparison with Sequential Workflow Pattern
-
-Sequential workflows process tasks linearly: step 1 completes, its output feeds step 2, which feeds step 3, and so on. Hierarchical workflows process tasks in a tree structure: the root decomposes into branches that process in parallel, then reconverge. These patterns address fundamentally different workflow shapes.
-
-Use sequential patterns when tasks have strict dependencies where each step requires the previous step's complete output. Writing code must happen before testing it; testing must happen before deployment. The linear dependency chain makes sequential patterns natural. Use hierarchical patterns when tasks can be decomposed into independent subtasks that can proceed in parallel. Building a product requires engineering and design, but those workstreams can proceed simultaneously with occasional synchronization.
-
-Interestingly, these patterns commonly compose. Within each branch of a hierarchical workflow, you might use sequential processing. The engineering sub-orchestrator might coordinate a sequential workflow: design → implementation → testing. Meanwhile, the design sub-orchestrator runs its own sequential workflow: research → wireframes → visual design. The hierarchy enables parallelizing these independent sequential workflows.
-
-### Integration with Planner-Executor-Critic Pattern
-
-The planner-executor-critic pattern involves an agent that plans, an agent that executes, and an agent that evaluates results, iterating until quality thresholds are met. This pattern can be applied at any level of a hierarchy. The root orchestrator might use planner-executor-critic logic: plan the decomposition, execute the delegation, critique the aggregated results. Similarly, workers might use the pattern internally: plan the approach to their subtask, execute it, self-critique before returning results.
-
-The composition enables hierarchical quality assurance. Critics at each level evaluate work appropriate to that level. Worker-level critics ensure task execution quality. Manager-level critics ensure delegation appropriateness and result aggregation quality. Root-level critics ensure the overall goal is met. This multi-level quality control can achieve higher reliability than single-point evaluation.
-
-### Alternative: Collaborative Networks
-
-Instead of hierarchical reporting structures, collaborative network patterns allow agents to communicate laterally, forming a graph rather than a tree. Agents discover and coordinate with relevant peers directly rather than routing everything through management layers. This pattern trades hierarchical structure for flexibility and reduced coordination bottlenecks.
-
-Collaborative networks excel when task structure is unpredictable or when expertise needs to be dynamically combined. However, they struggle with accountability (who's responsible for the overall goal?) and coherence (how do we ensure agents aren't working at cross purposes?). Hierarchies provide clear accountability and coordination at the cost of flexibility.
-
-Hybrid approaches exist. Strict hierarchy for accountability and planning, but lateral communication channels between workers for coordination. The engineering and design teams report up through their managers, but individual engineers and designers can communicate directly to align on details. This "matrix organization" pattern appears in both human organizations and multi-agent systems.
-
-### Evolution Path: From Simple to Complex
-
-A typical pattern evolution might follow this path: start with a single agent for simple tasks; add tools to extend capabilities; introduce orchestrator-worker when you need specialization; add sequential chaining when tasks have dependencies; graduate to hierarchical workflows when you exceed the scaling limits of flat orchestration; and potentially introduce collaborative networks for highly dynamic environments.
-
-This progression reflects growing sophistication in both the problems being solved and the organization's capability to build and operate complex systems. Not every application needs to progress through all stages—many tasks are perfectly served by simpler patterns. The hierarchy should match the problem's inherent complexity, not exceed it.
-
----
-
-## References
-
-1. Yu et al. *Agent Workflow Memory.* ArXiv, 2025.
-2. LangGraph. *Subgraphs.* https://langchain-ai.github.io/langgraph/how-tos/subgraph/
-3. LangGraph. *Hierarchical Agent Teams.* https://langchain-ai.github.io/langgraph/tutorials/multi_agent/hierarchical_agent_teams/
-4. AutoGPT. *Hierarchical Planning.* https://github.com/Significant-Gravitas/AutoGPT
-5. Ding et al. *A Survey on LLM-Based Multi-Agent Systems for Software Engineering.* ArXiv, 2024. https://arxiv.org/html/2508.00083v1
-6. Dong et al. *Self-Organized Agents: A LLM Multi-Agent Framework toward Ultra Large-Scale Code Generation and Optimization.* ArXiv, 2024. https://arxiv.org/abs/2404.02183
-7. Huang et al. *AgentCoder: Multiagent-Code Generation with Iterative Testing and Optimisation.* ArXiv, 2023. https://arxiv.org/html/2312.13010v2
-8. Wu et al. *Difficulty-Aware Agent Orchestration in LLM-Powered Workflows.* ArXiv, 2025. https://arxiv.org/html/2509.11079v1
-9. Hong et al. *MetaGPT: Meta Programming for A Multi-Agent Collaborative Framework.* DeepWisdom, 2024. https://docs.deepwisdom.ai/
-10. Liu et al. *AgentOrchestra: A Hierarchical Multi-Agent Framework for General-Purpose Task Solving.* ArXiv, 2025. https://arxiv.org/html/2506.12508v1
-11. Accenture. *Harnessing the Power of AI Agents.* https://www.accenture.com/us-en/insights/data-ai/hive-mind-harnessing-power-ai-agents
-12. Microsoft Azure. *AI Agent Design Patterns - Orchestration.* https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/ai-agent-design-patterns
-13. AWS. *Workflow Orchestration Agents - Prescriptive Guidance.* https://docs.aws.amazon.com/prescriptive-guidance/latest/agentic-ai-patterns/workflow-orchestration-agents.html
-
----
-
-*Pattern documented: 2025-10-19*
-
----
-
-### 4.2.6 Routing
-
-# Routing Pattern
-
-## Pattern Name and Classification
-
-**Name:** Routing (Semantic Router)
-**Classification:** Control Flow Pattern
-**Category:** Behavioral Pattern
-
----
-
-## Intent
-
-Dynamically direct requests to specialized handlers based on semantic classification of intent, enabling modular and scalable multi-capability systems.
-
----
-
-## Also Known As
-
-- Semantic Router
-- Intent Classifier
-- Dynamic Dispatcher
-- Smart Router
-
----
-
-## Motivation
-
-### Problem
-
-Complex systems need to handle diverse request types:
-- Technical questions → Code assistant
-- Creative writing → Content generator
-- Data analysis → Analytics engine
-- Customer support → Support bot
-
-Using a single monolithic agent leads to:
-- Diluted specialization (jack of all trades, master of none)
-- Complex prompts (handling all cases)
-- Poor performance (context overload)
-- Difficult maintenance (one giant prompt)
-
-### Solution
-
-```text
-User Input → Router (Classifier) → Specialized Handler
-                                    ├─ Code Expert
-                                    ├─ Writer
-                                    ├─ Analyst
-                                    └─ Support Agent
-```text
-
-Router classifies intent and dispatches to appropriate specialist.
-
----
-
-## Structure
-
-### Components
-
-**Router:**
-- Classifies incoming requests
-- Maps to appropriate handler
-- Falls back to default if ambiguous
-
-**Handlers:**
-- Specialized agents/prompts
-- Domain-specific expertise
-- Independent implementations
-
-**Routes:**
-- Intent definitions
-- Classification criteria
-- Handler mappings
-
----
-
-## Implementation
-
-**Design approach:** The Routing pattern classifies incoming requests and directs them to specialized handlers based on intent or content type. This enables a single entry point that intelligently dispatches to domain-specific agents or workflows. Classification can use keyword matching, LLM-based intent detection, or embedding similarity depending on accuracy requirements.
-
-**Key components:**
-- `SemanticRouter` class: Central dispatcher managing routes and classification logic
-- `Route` class: Route definition with name, classification criteria (keywords), and handler function
-- `add_route()`: Registers intent-handler mappings
-- `classify()`: Determines which route matches the input using LLM or heuristics
-- `route()`: Orchestrates classify-then-execute workflow with fallback handling
-
-```python
-from typing import Dict, List, Callable
-import anthropic
-
-class Route:
-    """Single route definition."""
-
-    def __init__(self, name: str, keywords: List[str], handler: Callable):
-        self.name = name
-        self.keywords = keywords
-        self.handler = handler
-
-
-class SemanticRouter:
-    """Route requests to specialized handlers."""
-
-    def __init__(self, api_key: str):
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.routes: List[Route] = []
-        self.default_handler = None
-
-    def add_route(self, name: str, keywords: List[str], handler: Callable):
-        """Register a route."""
-        route = Route(name, keywords, handler)
-        self.routes.append(route)
-        return self
-
-    def set_default(self, handler: Callable):
-        """Set default handler for unmatched requests."""
-        self.default_handler = handler
-        return self
-
-    def classify(self, user_input: str) -> str:
-        """Classify user intent using LLM."""
-        routes_desc = "\n".join([
-            f"- {r.name}: {', '.join(r.keywords)}"
-            for r in self.routes
-        ])
-
-        prompt = f"""Classify this user request into ONE category:
-
-User request: {user_input}
-
-Available categories:
-{routes_desc}
-
-Respond with ONLY the category name."""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=50,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text.strip()
-
-    def route(self, user_input: str) -> str:
-        """Classify and route to handler."""
-        # Classify intent
-        intent = self.classify(user_input)
-
-        # Find matching route
-        for route in self.routes:
-            if route.name.lower() == intent.lower():
-                print(f"[Router] Routing to: {route.name}")
-                return route.handler(user_input)
-
-        # Fallback to default
-        if self.default_handler:
-            print(f"[Router] Using default handler")
-            return self.default_handler(user_input)
-
-        return "Sorry, I couldn't handle that request."
-
-
-# Handler functions
-def code_handler(request: str) -> str:
-    """Handle coding requests."""
-    return f"[Code Expert] Processing: {request}"
-
-def writing_handler(request: str) -> str:
-    """Handle creative writing."""
-    return f"[Writer] Processing: {request}"
-
-def analysis_handler(request: str) -> str:
-    """Handle data analysis."""
-    return f"[Analyst] Processing: {request}"
-
-def support_handler(request: str) -> str:
-    """Handle support requests."""
-    return f"[Support] Processing: {request}"
-
-
-# Usage
-router = SemanticRouter(api_key="your-key")
-
-router.add_route(
-    "code",
-    ["programming", "debug", "implement", "function"],
-    code_handler
-).add_route(
-    "writing",
-    ["write", "creative", "story", "essay"],
-    writing_handler
-).add_route(
-    "analysis",
-    ["analyze", "data", "statistics", "trends"],
-    analysis_handler
-).add_route(
-    "support",
-    ["help", "how to", "question", "explain"],
-    support_handler
-).set_default(support_handler)
-
-# Test routing
-requests = [
-    "Debug this Python function",
-    "Write a story about AI",
-    "Analyze sales trends",
-    "How do I use this feature?"
-]
-
-for req in requests:
-    result = router.route(req)
-    print(result)
 ```
 
 **Design notes:**
@@ -19098,10 +10441,6 @@ This architecture appears in personal assistant applications where skills repres
 
 ---
 
-*Pattern documented: 2025-10-19*
-
----
-
 ## 4.3 Capability Patterns
 
 ### 4.3.1 Clarifier-Loop
@@ -19138,7 +10477,6 @@ Enable iterative quality improvement by pairing a generator agent with an evalua
 
 You're building a technical documentation generator. The first draft is often incomplete:
 
-**First Draft (Generator alone):**
 ```markdown
 # API Documentation
 
@@ -19180,331 +10518,12 @@ Implement a generator-evaluator feedback loop:
          ↓
 ┌─────────────────┐
 │   GENERATOR     │ "Add auth section, error codes..."
-│   (Revision)    │
-└────────┬────────┘
-         │ Draft 2: Improved, still missing examples
-         ↓
-┌─────────────────┐
-│   EVALUATOR     │ "Better! Still need code examples"
-└────────┬────────┘
-         │ Critique
-         ↓
-┌─────────────────┐
-│   GENERATOR     │ "Add curl examples..."
-│   (Final)       │
-└────────┬────────┘
-         │ Draft 3: Complete ✓
-         ↓
-┌─────────────────┐
-│   EVALUATOR     │ "Approved! Meets all criteria"
-└─────────────────┘
-```text
 
-Through iterative critique and refinement, output quality systematically improves.
+# ... (321 additional lines omitted for brevity) ...
 
----
-
-## Applicability
-
-Use Clarifier-Loop when:
-
-- **Quality criteria are clear:** Can define what "good" looks like
-- **Iterative refinement valuable:** First draft is rarely perfect
-- **Specific feedback needed:** Generic "try again" insufficient
-- **Multiple quality dimensions:** Accuracy, completeness, clarity, style, etc.
-- **Expert review beneficial:** Human-like critique improves output
-- **Can afford iterations:** 2-4 rounds acceptable
-
-Do NOT use when:
-- **Single-pass sufficient:** Output quality already high
-- **No clear quality criteria:** Cannot define "better"
-- **Extremely tight latency:** Iterations too slow
-- **Simple pass/fail:** Binary evaluation (use Planner-Executor-Critic instead)
-- **Output is creative/subjective:** No objective improvement metric
-
----
-
-## Structure
-
-### Architectural Diagram
-
-```text
-                User Request
-                     │
-                     ↓
-         ┌───────────────────────┐
-         │   Initial Prompt      │
-         │   + Quality Criteria  │
-         └───────────┬───────────┘
-                     │
-                     ↓
-┌────────────────────────────────────────────┐
-│  GENERATION-EVALUATION LOOP                │
-│                                            │
-│  ┌──────────────────┐                     │
-│  │  Generator Agent │                     │
-│  │  (Writer)        │                     │
-│  └────────┬─────────┘                     │
-│           │ Output Draft                  │
-│           ↓                               │
-│  ┌──────────────────┐                     │
-│  │ Evaluator Agent  │                     │
-│  │ (Critic)         │                     │
-│  └────────┬─────────┘                     │
-│           │                               │
-│      ┌────┴────┐                          │
-│      │         │                          │
-│  Approved  Not Approved                   │
-│      │         │                          │
-│      │    Feedback + Suggestions          │
-│      │         │                          │
-│      │         └──→ [Loop back to         │
-│      │              Generator with        │
-│      │              critique]             │
-│      │                                    │
-│      └──→ [Exit: Approved Output]        │
-│                                            │
-└────────────────────────────────────────────┘
-```text
-
-### Sequence Flow
-
-```text
-1. User provides task + quality criteria
-
-2. Generator creates initial draft
-
-3. Evaluator reviews against criteria
-   ├─ If meets criteria → Done
-   └─ If not → Provide specific feedback
-
-4. Generator revises based on feedback
-
-5. Repeat steps 3-4 until:
-   - Quality criteria met, OR
-   - Max iterations reached
-
-6. Return final output (+ metadata)
-```python
-
----
-
-## Participants
-
-### 1. Generator Agent (Writer)
-**Responsibilities:**
-- Create initial draft
-- Accept feedback from Evaluator
-- Revise output based on critique
-- Incorporate specific suggestions
-- Track revision history
-
-**Characteristics:**
-- Can use generalist or specialized model
-- Focuses on content creation
-- Responds to actionable feedback
-
-### 2. Evaluator Agent (Critic)
-**Responsibilities:**
-- Review output against quality criteria
-- Identify gaps, errors, omissions
-- Provide specific, actionable feedback
-- Decide when quality threshold is met
-- Rate/score output quality
-
-**Characteristics:**
-- May use same or different model than Generator
-- Needs clear evaluation rubric
-- Provides constructive criticism
-
-### 3. Loop Controller
-**Responsibilities:**
-- Orchestrate generator-evaluator cycle
-- Track iteration count
-- Manage state (drafts, critiques)
-- Enforce max iterations
-- Return final output
-
-### 4. Quality Criteria (Configuration)
-**Responsibilities:**
-- Define what "good" means
-- Checklist of requirements
-- Scoring rubric
-- Examples of quality outputs
-
----
-
-## Collaborations
-
-### Normal Flow (Success)
-
-1. **User** provides task to **Loop Controller**
-2. **Controller** sends task to **Generator**
-3. **Generator** creates Draft 1
-4. **Controller** sends draft to **Evaluator**
-5. **Evaluator** reviews, provides feedback
-6. **Controller** sends feedback to **Generator**
-7. **Generator** creates Draft 2
-8. **Controller** sends draft to **Evaluator**
-9. **Evaluator** approves
-10. **Controller** returns final output to **User**
-
-### Sequence Diagram
-
-```text
-User  Controller  Generator  Evaluator
- |        |          |           |
- |--task->|          |           |
- |        |--create->|           |
- |        |          |           |
- |        |<-draft1--|           |
- |        |--review------------->|
- |        |<-feedback------------|
- |        |          |           |
- |        |--revise->|           |
- |        |  (with   |           |
- |        | feedback)|           |
- |        |          |           |
- |        |<-draft2--|           |
- |        |--review------------->|
- |        |<-feedback------------|
- |        |          |           |
- |        |--revise->|           |
- |        |<-draft3--|           |
- |        |--review------------->|
- |        |<-approved------------|
- |        |          |           |
- |<-final-|          |           |
-```text
-
-### Feedback Loop Detail
-
-```yaml
-Draft N
-   ↓
-Evaluate
-   ↓
-Quality Score: 6/10
-Feedback:
-  ✗ Missing authentication
-  ✗ No error codes
-  ✓ Good structure
-  ⚠ Examples needed
-   ↓
-Revise Draft N+1
-   ↓
-Evaluate
-   ↓
-Quality Score: 8/10
-Feedback:
-  ✓ Auth added
-  ✓ Error codes added
-  ✓ Good structure
-  ⚠ Examples still brief
-   ↓
-Revise Draft N+2
-   ↓
-Evaluate
-   ↓
-Quality Score: 9.5/10
-✓ APPROVED
-```text
-
----
-
-## Consequences
-
-### Benefits
-
-1. **Systematic Quality Improvement:**
-   - Each iteration addresses specific gaps
-   - Measurable progress toward criteria
-   - Converges to quality threshold
-
-2. **Actionable Feedback:**
-   - Not just "try again" but specific issues
-   - Generator knows what to fix
-   - Reduces trial-and-error
-
-3. **Separation of Concerns:**
-   - Generator focuses on creation
-   - Evaluator focuses on quality
-   - Each agent has clear role
-
-4. **Transparency:**
-   - Can inspect each draft
-   - See evolution of output
-   - Understand what was improved
-
-5. **Flexible Quality Control:**
-   - Easy to adjust criteria
-   - Can tune number of iterations
-   - Works across content types
-
-6. **Cost-Effective:**
-   - More efficient than regenerating from scratch
-   - Iterative improvement cheaper than perfect first-shot
-   - Can use smaller models for evaluation
-
-### Drawbacks
-
-1. **Multiple LLM Calls:**
-   - 2N calls for N iterations (generate + evaluate each round)
-   - Higher cost than single-pass
-   - Increased latency
-
-2. **Convergence Not Guaranteed:**
-   - May not reach quality threshold
-   - Generator might not understand feedback
-   - Can get stuck in local optima
-
-3. **Evaluation Quality Critical:**
-   - Poor evaluator → poor guidance
-   - Inconsistent criteria → thrashing
-   - Too strict → endless iterations
-
-4. **Feedback Loop Design:**
-   - Requires well-designed evaluation rubric
-   - Feedback must be actionable
-   - Need good stopping criteria
-
-5. **Diminishing Returns:**
-   - Early iterations improve most
-   - Later iterations may barely improve
-   - Need max iteration limit
-
----
-
-## Implementation
-
-**Design approach:** This implementation creates a generator-evaluator feedback loop where outputs are iteratively refined based on structured critique. The architecture separates concerns between content generation (Generator agent) and quality assessment (Evaluator agent), with a Controller orchestrating the cycle. The key insight is that specific, actionable feedback enables systematic improvement rather than random regeneration—the evaluator identifies precise gaps, and the generator addresses them in subsequent drafts.
-
-**Key components:**
-- `ClarifierLoop` class: Orchestrates the generation-evaluation cycle with configurable quality thresholds and iteration limits
-- `generate_and_refine()`: Main workflow method that manages the iterative refinement process
-- `_generate()`: Creates drafts incorporating previous feedback into generation prompts
-- `_evaluate()`: Assesses drafts against quality criteria, producing scores and actionable feedback
-- Quality criteria dictionary: Defines explicit dimensions for evaluation (completeness, accuracy, clarity, etc.)
-- Draft tracking: Maintains history of all iterations with scores and feedback for transparency
-
-**Design notes:**
-- Evaluation rubric design is critical—vague criteria produce vague feedback that doesn't drive improvement
-- The approval threshold (default 8.0/10) balances quality demands against iteration costs; stricter thresholds may never converge
-- Maximum iteration limits (default 4) prevent infinite loops when quality criteria are unrealistic or feedback is ineffective
-- Generator and Evaluator can use different models—a larger model for generation with a smaller, faster model for evaluation often provides cost savings
-- Feedback should be specific and actionable ("add authentication section" vs "improve completeness") to enable targeted revisions
-- Early iterations typically show the largest improvements; consider stopping if score deltas fall below a minimum threshold
-
-**Full implementation:** See `code/examples/07-clarifier-loop/basic_clarifier_loop.py`
-
-**Run it:**
-```bash
-cd code/examples/07-clarifier-loop
-python clarifier_loop.py
 ```
 
 ### Illustrative Code Excerpt
-
 ```python
 class ClarifierLoop:
     """Generator-Evaluator feedback loop for iterative refinement."""
@@ -19521,218 +10540,9 @@ class ClarifierLoop:
 
         for iteration in range(1, self.max_iterations + 1):
             if verbose:
-                print(f"\n{'='*60}")
-                print(f"ITERATION {iteration}/{self.max_iterations}")
-                print('='*60)
 
-            # Generate (or revise)
-            if iteration == 1:
-                content = self._generate_initial(task, initial_context, verbose)
-            else:
-                content = self._revise(
-                    task,
-                    drafts[-1].content,
-                    drafts[-1].feedback,
-                    verbose
-                )
+# ... (212 lines of trace omitted) ...
 
-            # Evaluate
-            eval_result = self._evaluate(content, task, verbose)
-
-            draft = Draft(
-                content=content,
-                iteration=iteration,
-                score=eval_result.score,
-                feedback=eval_result.feedback
-            )
-            drafts.append(draft)
-
-            if verbose:
-                print(f"\nScore: {eval_result.score:.1f}/10")
-                print(f"Approved: {eval_result.approved}")
-                if not eval_result.approved:
-                    print(f"Feedback: {eval_result.feedback}")
-
-            if eval_result.approved:
-                return {
-                    'final_output': content,
-                    'iterations': iteration,
-                    'drafts': drafts,
-                    'approved': True,
-                    'final_score': eval_result.score
-                }
-
-        # Max iterations reached
-        return {
-            'final_output': drafts[-1].content,
-            'iterations': self.max_iterations,
-            'drafts': drafts,
-            'approved': False,
-            'final_score': drafts[-1].score
-        }
-
-    def _generate_initial(
-        self,
-        task: str,
-        context: str,
-        verbose: bool
-    ) -> str:
-        """Generate initial draft."""
-        if verbose:
-            print("Generating initial draft...")
-
-        criteria_text = "\n".join([
-            f"- {k}: {v}" for k, v in self.criteria.items()
-        ])
-
-        prompt = f"""Task: {task}
-
-{f"Context: {context}" if context else ""}
-
-Quality Criteria:
-{criteria_text}
-
-Generate output that meets these criteria:"""
-
-        response = self.client.messages.create(
-            model=self.gen_model,
-            max_tokens=2048,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text.strip()
-
-    def _revise(
-        self,
-        task: str,
-        previous_draft: str,
-        feedback: str,
-        verbose: bool
-    ) -> str:
-        """Revise draft based on feedback."""
-        if verbose:
-            print("Revising based on feedback...")
-
-        prompt = f"""Task: {task}
-
-Previous Draft:
-{previous_draft}
-
-Feedback from Evaluator:
-{feedback}
-
-Revise the draft to address all feedback points. Improve where needed but keep what works well:"""
-
-        response = self.client.messages.create(
-            model=self.gen_model,
-            max_tokens=2048,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text.strip()
-
-    def _evaluate(
-        self,
-        content: str,
-        task: str,
-        verbose: bool
-    ) -> EvaluationResult:
-        """Evaluate content quality."""
-        if verbose:
-            print("Evaluating draft...")
-
-        criteria_text = "\n".join([
-            f"- {k}: {v}" for k, v in self.criteria.items()
-        ])
-
-        prompt = f"""Evaluate this output for the task: {task}
-
-Output:
-{content}
-
-Quality Criteria:
-{criteria_text}
-
-Provide:
-1. SCORE: Rate 0-10 overall quality
-2. ASSESSMENT: For each criterion, state if met (✓) or not (✗)
-3. FEEDBACK: Specific improvements needed (or "Excellent work" if approved)
-
-Approval threshold: {self.threshold}/10
-
-Format:
-SCORE: [number]
-ASSESSMENT:
-- [criterion 1]: ✓/✗ [brief note]
-- [criterion 2]: ✓/✗ [brief note]
-...
-FEEDBACK: [specific improvements or approval]
-APPROVED: yes/no"""
-
-        response = self.client.messages.create(
-            model=self.eval_model,
-            max_tokens=1024,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return self._parse_evaluation(response.content[0].text)
-
-    def _parse_evaluation(self, text: str) -> EvaluationResult:
-        """Parse evaluation response."""
-        score = 0.0
-        approved = False
-        feedback = ""
-        issues = []
-
-        for line in text.split('\n'):
-            line = line.strip()
-
-            if line.startswith("SCORE:"):
-                try:
-                    score = float(line.split(':')[1].strip().split()[0])
-                except:
-                    score = 0.0
-
-            elif line.startswith("APPROVED:"):
-                approved = "yes" in line.lower()
-
-            elif line.startswith("FEEDBACK:"):
-                feedback = line.replace("FEEDBACK:", "").strip()
-
-            elif "✗" in line:
-                issues.append(line)
-
-        # Auto-approve if score meets threshold
-        if score >= self.threshold:
-            approved = True
-
-        return EvaluationResult(
-            approved=approved,
-            score=score,
-            feedback=feedback or text[:200],
-            specific_issues=issues
-        )
-
-
-# Usage Example
-def documentation_example():
-    """Example: API documentation generation with refinement."""
-
-    criteria = {
-        "Completeness": "All endpoints documented with methods, paths, parameters",
-        "Authentication": "Auth requirements clearly stated",
-        "Error Codes": "All possible error responses listed with codes",
-        "Examples": "Working code examples provided",
-        "Clarity": "Clear, concise descriptions"
-    }
-
-    loop = ClarifierLoop(
-        api_key="your-api-key",
-        quality_criteria=criteria,
-        approval_threshold=8.5,
-        max_iterations=4,
-        verbose=True
-    )
 
     task = "Document the POST /users API endpoint"
 
@@ -19821,624 +10631,56 @@ Choose **different models** when the task is high-stakes or when you're using a 
 ## Sample Code
 
 ### Document Writing with Quality Tracking
-
 ```python
+**Full implementation:** See [`../code/examples/advanced/extracted_impl_03.py`](../code/examples/advanced/extracted_impl_03.py)
+
+**Key excerpt (30 lines):**
+
 class DocumentWriter:
     """Advanced Clarifier-Loop for document writing."""
 
-    def __init__(self, api_key: str):
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.quality_dimensions = {
-            "Accuracy": "Factually correct, no errors",
-            "Completeness": "All required sections present",
-            "Clarity": "Easy to understand, well-structured",
-            "Conciseness": "No unnecessary verbosity",
-            "Professional Tone": "Appropriate for audience"
-        }
+
+# ...
+
 
     def write_document(
         self,
         topic: str,
-        requirements: List[str],
-        target_audience: str
-    ) -> Dict:
-        """Write document with iterative refinement."""
-        print(f"Writing document on: {topic}")
-        print(f"Audience: {target_audience}\n")
 
-        draft = self._generate_initial_draft(topic, requirements, target_audience)
-        iterations = [{"draft": draft, "iteration": 1}]
+# ...
 
-        max_iterations = 5
-        for i in range(2, max_iterations + 1):
-            # Evaluate current draft
-            evaluation = self._evaluate_draft(draft, requirements)
-
-            # Track scores
-            iterations[-1]["evaluation"] = evaluation
-
-            print(f"\n--- Iteration {i-1} Evaluation ---")
-            print(f"Overall Score: {evaluation['overall_score']:.1f}/10")
-
-            for dim, score in evaluation['dimension_scores'].items():
-                status = "✓" if score >= 8 else "✗"
-                print(f"{status} {dim}: {score:.1f}/10")
-
-            if evaluation['overall_score'] >= 8.5:
-                print("\n✓ Quality threshold met!")
-                break
-
-            # Generate improved draft
-            print(f"\n--- Generating Iteration {i} ---")
-            print(f"Addressing: {', '.join(evaluation['improvements_needed'])}")
-
-            draft = self._improve_draft(
-                draft,
-                evaluation['feedback'],
-                evaluation['improvements_needed']
-            )
-
-            iterations.append({"draft": draft, "iteration": i})
-
-        return {
-            "final_draft": draft,
-            "iterations": iterations,
-            "total_iterations": len(iterations)
-        }
 
     def _generate_initial_draft(
         self,
         topic: str,
-        requirements: List[str],
-        audience: str
-    ) -> str:
-        """Generate first draft."""
-        reqs_text = "\n".join([f"- {r}" for r in requirements])
 
-        prompt = f"""Write a document on: {topic}
+# ...
 
-Target Audience: {audience}
-
-Requirements:
-{reqs_text}
-
-Quality Standards:
-{chr(10).join([f"- {k}: {v}" for k, v in self.quality_dimensions.items()])}
-
-Write the document:"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=3000,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text.strip()
 
     def _evaluate_draft(
         self,
         draft: str,
-        requirements: List[str]
-    ) -> Dict:
-        """Evaluate draft across quality dimensions."""
-        reqs_text = "\n".join([f"- {r}" for r in requirements])
-        dims_text = "\n".join([f"- {k}: {v}" for k, v in self.quality_dimensions.items()])
 
-        prompt = f"""Evaluate this document draft:
+# ...
 
-{draft}
-
-Requirements:
-{reqs_text}
-
-Quality Dimensions (rate each 0-10):
-{dims_text}
-
-Provide scores and specific feedback for improvement.
-
-Format:
-SCORES:
-- Accuracy: X/10
-- Completeness: X/10
-- Clarity: X/10
-- Conciseness: X/10
-- Professional Tone: X/10
-
-IMPROVEMENTS NEEDED:
-- [specific improvement 1]
-- [specific improvement 2]
-
-FEEDBACK:
-[Detailed feedback]"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=1024,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return self._parse_evaluation_response(response.content[0].text)
 
     def _parse_evaluation_response(self, text: str) -> Dict:
         """Parse evaluation into structured format."""
         scores = {}
-        improvements = []
-        feedback = ""
 
-        in_improvements = False
-        in_feedback = False
+# ...
 
-        for line in text.split('\n'):
-            line = line.strip()
-
-            if "IMPROVEMENTS NEEDED:" in line:
-                in_improvements = True
-                in_feedback = False
-            elif "FEEDBACK:" in line:
-                in_improvements = False
-                in_feedback = True
-            elif in_improvements and line.startswith('-'):
-                improvements.append(line.lstrip('- '))
-            elif in_feedback:
-                feedback += line + " "
-            elif ':' in line and '/10' in line:
-                parts = line.split(':')
-                if len(parts) == 2:
-                    dim = parts[0].strip('- ')
-                    try:
-                        score = float(parts[1].strip().split('/')[0])
-                        scores[dim] = score
-                    except:
-                        pass
-
-        overall = sum(scores.values()) / len(scores) if scores else 0
-
-        return {
-            "dimension_scores": scores,
-            "overall_score": overall,
-            "improvements_needed": improvements,
-            "feedback": feedback.strip()
-        }
 
     def _improve_draft(
         self,
         current_draft: str,
-        feedback: str,
-        improvements: List[str]
-    ) -> str:
-        """Improve draft based on feedback."""
-        improvements_text = "\n".join([f"- {imp}" for imp in improvements])
 
-        prompt = f"""Improve this draft based on feedback:
+# ...
 
-Current Draft:
-{current_draft}
-
-Feedback:
-{feedback}
-
-Specific Improvements Needed:
-{improvements_text}
-
-Revise the draft to address all feedback while keeping what works well:"""
-
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=3000,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text.strip()
-
-
-# Usage
-writer = DocumentWriter(api_key="your-key")
-
-result = writer.write_document(
-    topic="Microservices Best Practices",
-    requirements=[
-        "Explain what microservices are",
-        "List 5 key benefits",
-        "Describe 3 common pitfalls",
-        "Include a decision framework for adoption"
-    ],
-    target_audience="Software architects"
-)
-
-print(f"\nCompleted in {result['total_iterations']} iterations")
-print(f"\nFinal Draft:\n{result['final_draft']}")
-```text
-
----
-
-## Known Uses
-
-The Clarifier-Loop pattern has emerged as a fundamental technique in production AI systems across diverse domains. Real-world implementations demonstrate both the pattern's versatility and the practical considerations that determine success.
-
-### Self-Refine Framework (2023-Present)
-
-One of the earliest and most influential implementations of this pattern is Self-Refine, introduced by researchers in early 2023. Self-Refine demonstrated that even state-of-the-art models like GPT-4 could significantly improve their outputs through iterative self-critique and refinement, without any additional training or fine-tuning.
 
 The framework operates in a simple but effective loop: generate an initial output, evaluate that output against quality criteria, provide specific feedback, and refine based on the feedback. What made Self-Refine particularly notable was its demonstration that a single LLM could serve as both generator and evaluator—the same model critiques its own work and improves it. Across tasks ranging from code optimization to dialogue generation to mathematical reasoning, Self-Refine showed consistent improvements over single-pass generation, often matching or exceeding the performance of larger models through iterative refinement.
 
 Production deployments of Self-Refine-inspired systems report quality improvements of fifteen to thirty percent compared to single-pass generation, measured through both automated metrics and human evaluation. The approach proved especially valuable for code generation, where compile errors and test failures provide concrete feedback that guides refinement.
-
-### LangChain Reflection Agents (2024)
-
-LangChain popularized the Clarifier-Loop pattern through their "Reflection Agents" implementation in LangGraph. This architecture separates the generator and evaluator into distinct nodes in a graph, with explicit feedback edges connecting them. The pattern has become one of LangChain's recommended approaches for building high-quality agents.
-
-LangChain's implementation extends basic Clarifier-Loop with several production enhancements. First, it supports external feedback—the evaluator can incorporate not just the output itself but also tool observations, execution results, or retrieved context. When a code generation agent produces buggy code, the evaluator receives both the code and the error messages from attempting to run it, producing more informed critique.
-
-Second, LangGraph's checkpointing system persists the entire refinement history, enabling powerful debugging capabilities. When an agent produces poor output even after multiple iterations, developers can inspect each draft and the corresponding feedback to understand where the loop went wrong. Did the evaluator provide vague feedback? Did the generator misinterpret clear feedback? This transparency proves invaluable for improving the system.
-
-Third, LangChain enables mixed evaluation strategies. An agent might use LLM-based evaluation for subjective quality dimensions and programmatic checks for objective criteria. A documentation generator could check programmatically for required sections while using an LLM to evaluate clarity and tone.
-
-### CrewAI Content Production (2024)
-
-CrewAI, a framework for building collaborative agent teams, implements Clarifier-Loop through role-based agent design. A typical CrewAI content production workflow assigns three agents: an idea analyst, a writer, and an editor. The analyst creates a content blueprint, the writer drafts the article, and the editor critiques and sends feedback back to the writer for revision.
-
-What makes CrewAI's implementation distinctive is the collaborative framing. Rather than a generic "generator" and "evaluator," agents have specific personas and expertise. The editor agent might be prompted as "a senior editor with expertise in technical communication, known for rigorous standards on clarity and accuracy." This persona-based prompting often produces more consistent, higher-quality feedback than generic evaluation prompts.
-
-Production users of CrewAI for content generation report that the writer-editor loop typically requires two to three iterations to reach publication quality, matching human writing workflows. The editor's feedback patterns are remarkably consistent across documents, establishing a recognizable "house style" that writers learn to anticipate.
-
-### Spring AI Evaluator-Optimizer (2025)
-
-Spring AI, a framework for building AI applications in the Java ecosystem, formally codified the Evaluator-Optimizer pattern as a core agentic workflow. Their implementation provides structured interfaces for both roles, making it easy to swap different evaluation strategies or generation approaches.
-
-Spring AI's implementation emphasizes enterprise requirements: structured logging of all drafts and feedback, metrics collection for monitoring improvement rates, timeout handling to prevent runaway loops, and graceful degradation when quality thresholds aren't met within iteration budgets.
-
-The framework includes pre-built evaluators for common tasks. A code generation evaluator automatically checks for syntax errors, runs tests, and measures code coverage, providing both pass/fail verdicts and specific failure details. A document generation evaluator can verify required sections are present, check reading level against target audience, and flag potential compliance issues.
-
-Production deployments using Spring AI's Evaluator-Optimizer report average iteration counts of 2.4 rounds for code generation tasks and 3.1 rounds for documentation tasks, with quality threshold achievement rates above ninety percent.
-
-### Anthropic Cookbook Examples (2024-2025)
-
-Anthropic's official cookbook includes detailed Evaluator-Optimizer examples demonstrating best practices for the pattern. These examples showcase several advanced techniques that have emerged from Anthropic's work with enterprise customers.
-
-One technique is dynamic quality criteria—adjusting evaluation strictness based on context. Early iterations might use lenient criteria to encourage exploration, with stricter criteria applied in later rounds. This prevents the generator from getting stuck trying to perfect minor details before the overall structure is sound.
-
-Another technique is feedback templating—structuring evaluator output in consistent formats that generators learn to interpret reliably. Rather than free-form critique, the evaluator provides feedback as structured lists: "Strengths: [bullet points], Weaknesses: [bullet points], Priority improvements: [ranked list]." This consistency helps the generator extract actionable guidance even from complex feedback.
-
-Anthropic's examples also demonstrate progressive disclosure of quality criteria. Rather than overwhelming the generator with all quality dimensions at once, early iterations focus on fundamental requirements (correctness, completeness) while later iterations introduce refinements (clarity, style, optimization). This staged approach often converges faster than evaluating all dimensions simultaneously.
-
-### Multi-Agent System Research (2024-2025)
-
-Recent research systems have pushed the Clarifier-Loop pattern toward full autonomy. A December 2024 paper described a multi-agent system that not only generates and evaluates outputs but also autonomously modifies its own evaluation criteria based on task performance. The system includes specialized agents for refinement, execution, evaluation, modification, and documentation, all coordinating through LLM-driven feedback loops.
-
-These research systems demonstrate the pattern's potential for complex domains. In one experiment, the system autonomously optimized a customer support workflow, iteratively testing different response strategies, evaluating customer satisfaction metrics, and refining its approach without human intervention. Over hundreds of iterations, the system achieved performance comparable to human-designed workflows, discovering effective patterns that human designers hadn't considered.
-
-### Customer Support Applications
-
-Production customer support systems increasingly use Clarifier-Loop for response generation. A typical implementation generates an initial response to a customer query, evaluates it against company guidelines and the specific customer context, and refines it before sending. This process happens in seconds, invisible to the customer, but significantly improves response quality.
-
-One enterprise deployment reported that two-iteration refinement reduced escalations to human agents by eighteen percent compared to single-pass generation. The evaluator particularly excelled at catching tone issues—detecting when responses sounded too formal for casual queries or too casual for serious complaints—and guiding the generator toward appropriate communication style.
-
-### Code Generation and Review
-
-GitHub Copilot, Cursor, and similar AI coding assistants have begun incorporating feedback loops similar to Clarifier-Loop. When generating code, these systems increasingly run generated code through linters, type checkers, and tests, using the results as feedback for refinement before presenting the code to developers.
-
-Replit's agent, launched in fall 2024, explicitly uses multi-agent setups with human-in-the-loop at key decision points. While not pure Clarifier-Loop (human feedback replaces some evaluator decisions), the pattern of generate-evaluate-refine structures the entire interaction. Early results suggest that code generated through this iterative process requires thirty to forty percent fewer developer edits compared to single-pass generation.
-
-### Documentation Generation at Scale
-
-Several companies use Clarifier-Loop for maintaining documentation. Box, for instance, uses document transformation workflows that generate documentation from specifications, evaluate completeness and clarity, and refine until quality metrics are met. This automated pipeline processes thousands of documents monthly, maintaining consistency that would be impossible with purely human authoring at that scale.
-
-The system uses a hybrid evaluation approach: programmatic checks ensure all required sections are present and properly formatted, while LLM evaluation assesses clarity, tone, and technical accuracy. Most documents converge in two to three iterations, with complex technical specifications sometimes requiring four or five rounds to meet quality bars.
-
-### Metrics and Outcomes
-
-Across these implementations, several consistent patterns emerge in metrics. Iteration counts typically range from two to four rounds for most tasks, with diminishing returns apparent after the third iteration. Quality improvements from iteration one to two average twenty to thirty-five percent across subjective quality dimensions. Convergence rates—the percentage of tasks that meet quality thresholds within iteration budgets—typically exceed eighty-five percent for well-tuned systems.
-
-Cost implications vary by implementation but generally follow predictable patterns. Two-iteration systems roughly double LLM costs compared to single-pass generation (one generation call, one evaluation call, one refinement call), but this cost increase is usually justified by quality improvements and downstream efficiency gains—fewer customer escalations, less developer editing time, reduced documentation maintenance burden.
-
----
-
-## Trade-off Analysis
-
-Implementing Clarifier-Loop involves significant architectural decisions with far-reaching implications for system performance, operational costs, and engineering complexity. Understanding these trade-offs helps you determine whether the pattern justifies its overhead for your specific use case.
-
-### Performance and Latency Implications
-
-The most immediate trade-off is latency. Every refinement iteration adds end-to-end delay roughly equal to a complete generation cycle. If single-pass generation takes two seconds, a two-iteration refinement loop will take approximately six seconds—two seconds for initial generation, two for evaluation, and two for refinement. Three iterations pushes this to ten seconds.
-
-For interactive applications where users expect sub-second responses, this latency is prohibitive. A chatbot that takes ten seconds to respond will frustrate users, regardless of output quality. In these scenarios, Clarifier-Loop makes sense only if you can run it asynchronously—generate an initial response immediately, then refine in the background and update the response when ready. This works for some interfaces (like streaming responses that progressively improve) but not for others.
-
-For batch processing or asynchronous workflows, latency matters less. A documentation generation pipeline that processes files overnight can easily afford three-iteration refinement if it improves quality. A code review system that returns feedback within minutes rather than seconds can similarly justify the overhead. The key consideration is whether your SLA permits multi-second delays.
-
-Parallelization opportunities partially mitigate latency costs. Some systems generate multiple candidate drafts in parallel, evaluate all of them, and then refine only the best candidate. This trades additional generation cost for lower latency—you pay for N generations upfront but reduce iteration count. Empirically, generating three candidates in parallel and refining the best one often converges faster than iteratively refining a single candidate.
-
-### Cost Structure and Scalability
-
-Clarifier-Loop's cost structure differs fundamentally from single-pass generation. Token costs scale multiplicatively with iteration count. Each iteration processes the original task description, the previous draft, and the evaluator feedback. Context grows with each round, consuming progressively more tokens.
-
-Consider a documentation task: the initial prompt might be 500 tokens, the first draft 1,500 tokens, evaluation adds 300 tokens of feedback, and the second draft is 1,600 tokens. Generation calls consume 500 tokens (initial) plus 2,300 tokens (prompt + draft + feedback for round two), totaling 2,800 tokens. Evaluation calls add 2,000 tokens (evaluating first draft) plus 2,400 tokens (evaluating second draft). A two-iteration loop consumes roughly 7,200 tokens versus 2,000 for single-pass generation—a 3.6x multiplier.
-
-This multiplier varies with task complexity and refinement depth. Simple tasks with compact outputs have lower multipliers (maybe 2.5x). Complex tasks with lengthy outputs and detailed feedback have higher multipliers (potentially 5x or more). At scale, these differences matter enormously. A system processing one million tasks monthly might see LLM costs increase from ten thousand dollars to thirty-five thousand dollars with two-iteration refinement.
-
-However, cost accounting must include downstream effects. If refinement reduces customer escalations by twenty percent, the savings in human support time might dwarf the additional LLM costs. If it reduces developer editing time by thirty percent, the engineering hours saved justify the expense. If it prevents compliance violations that would trigger regulatory penalties, the risk reduction alone makes it worthwhile. Total cost of ownership analysis often favors Clarifier-Loop despite higher direct LLM expenses.
-
-Scalability concerns arise at high volumes. Rate limits on LLM APIs become constraints faster with iterative patterns—each user interaction generates multiple API calls. A system serving ten thousand concurrent users might need to carefully batch and throttle refinement loops to avoid hitting provider limits. Infrastructure costs for managing stateful iteration loops exceed those for stateless single-pass systems.
-
-### Maintenance and Debugging Complexity
-
-Clarifier-Loop systems are substantially harder to debug than single-pass systems. When output quality is poor, you must diagnose whether the problem lies in the generator's capabilities, the evaluator's criteria, the feedback's actionability, or the generator's interpretation of feedback. Each component can fail independently, and failures interact in complex ways.
-
-A generator might consistently produce poor outputs because the evaluator provides vague, unusable feedback. Or the evaluator might provide excellent feedback that the generator misinterprets. Or both might work well individually but have mismatched assumptions—the evaluator expects formal documentation while the generator optimizes for casual readability. Untangling these failure modes requires examining draft sequences, feedback content, and revision patterns across many examples.
-
-Iteration loops can also enter failure modes that single-pass systems never encounter. Loops might oscillate—draft quality improves in dimension A while worsening in dimension B, then the next iteration reverses this, cycling indefinitely without convergence. Loops might plateau at local optima—reaching "good enough" quality that satisfies some criteria but missing obvious improvements. Loops might diverge—successive drafts get progressively worse as the generator misinterprets feedback.
-
-These failure modes require active monitoring and intervention strategies. Production systems need metrics that track not just final output quality but iteration-by-iteration improvement rates, convergence patterns, and failure classifications. When loops consistently fail to converge for certain task types, you need tooling to analyze failure commonalities and adjust evaluation criteria or feedback formats.
-
-Prompt engineering complexity also increases. You're now engineering at least two prompts—one for the generator and one for the evaluator—and they must be carefully coordinated. Changes to evaluation criteria must consider whether the generator can realistically address the feedback. Changes to generation strategy must consider whether the evaluator will recognize improvements. This interdependence makes prompt iteration more challenging than for independent components.
-
-### Quality Consistency and Predictability
-
-Paradoxically, Clarifier-Loop can reduce output consistency even as it improves average quality. Single-pass generation produces outputs with predictable variance—most are mediocre, some are good, few are excellent. Clarifier-Loop broadens this distribution. Many tasks converge to high quality, but some fail to converge and produce poor outputs despite multiple iterations.
-
-This inconsistency complicates system design. If you need guaranteed minimum quality, you must either set very conservative iteration budgets (potentially wasteful for easy tasks) or implement fallback strategies when loops don't converge. Some systems use human review as a backstop—if automated refinement fails to reach quality thresholds, route to human editors. This hybrid approach maintains quality guarantees but adds operational complexity.
-
-Convergence rates themselves vary unpredictably with task characteristics. Tasks with clear, objective quality criteria (like code that must pass tests) converge reliably. Tasks with subjective criteria (like marketing copy that must be "engaging") converge less reliably. If your application mixes task types, you may need task-specific iteration strategies, further increasing system complexity.
-
-### When NOT to Use This Pattern
-
-Clarifier-Loop is powerful but not universally applicable. Several scenarios argue against its use.
-
-Skip Clarifier-Loop for **low-stakes outputs** where quality improvements don't justify costs. Internal notes, exploratory drafts, and throwaway prototypes rarely benefit from iterative refinement. The engineering and operational overhead exceeds the value of quality gains.
-
-Avoid it for **real-time interactions** requiring sub-second latency. Users won't wait ten seconds for responses, regardless of quality. Consider single-pass generation with more capable models instead—GPT-4o might produce in two seconds what GPT-4o-mini with refinement produces in ten.
-
-Don't use it when **quality criteria are unclear or unstable**. If you can't articulate what "better" means, the evaluator can't provide useful feedback. Investing in clear quality criteria is prerequisite to useful refinement loops. Without them, you'll build oscillating systems that iterate without improving.
-
-Skip it for **tasks with reliable single-pass quality**. Modern frontier models produce excellent outputs for many tasks on first try. Adding refinement loops adds cost and latency without meaningful quality gains. Measure baseline quality first; implement refinement only if there's room for improvement.
-
-Avoid it when **evaluation is unreliable**. If the evaluator can't consistently distinguish good outputs from bad ones, feedback will mislead the generator. This happens when quality is deeply subjective, when evaluators lack domain knowledge, or when evaluation prompts are poorly designed. Reliable evaluation is prerequisite to useful refinement.
-
-Finally, don't use Clarifier-Loop as a **band-aid for poor prompts**. If your generator produces bad outputs because the prompt is vague or misleading, fix the prompt rather than adding refinement loops. Iterative refinement should amplify good baseline generation, not compensate for bad prompting.
-
-### The Sweet Spot
-
-Clarifier-Loop excels in a specific niche: important outputs where quality variance is high, quality criteria are clear, and latency permits multiple iterations. Technical documentation, customer-facing communications, code generation, and content production often fall in this sweet spot. Quick responses, low-stakes outputs, and tasks with unclear quality criteria typically don't.
-
-Start simple. Implement single-pass generation, measure quality, and only add refinement when you have evidence that it improves outcomes enough to justify the costs. When you do implement it, start with two iterations—enough to realize most quality gains without excessive overhead. Add more iterations only for high-stakes tasks where quality justifies the expense.
-
----
-
-## Related Patterns
-
-Understanding how Clarifier-Loop relates to other agent patterns helps you compose systems that leverage multiple patterns effectively and choose the right pattern for your specific needs.
-
-### Relationship to Reflexion
-
-Clarifier-Loop and Reflexion both employ feedback loops, but serve fundamentally different purposes. Clarifier-Loop focuses on refining a single output through iterative critique—you want the best possible version of this particular document, this specific piece of code, this individual response. Reflexion focuses on learning across tasks—you want the agent to improve its general approach based on past experiences.
-
-In practice, these patterns often compose. A coding agent might use Reflexion to learn debugging strategies from past failures (long-term learning) and Clarifier-Loop to refine each individual code snippet it generates (immediate quality improvement). The Reflexion layer stores insights like "when generating async JavaScript, always check for unhandled promise rejections" while the Clarifier-Loop layer iteratively improves each specific function until it passes tests.
-
-The key distinction is memory and scope. Reflexion maintains episodic memory of past attempts and extracts generalizable lessons. Clarifier-Loop operates on the current task in isolation, discarding draft history once the final version is approved. If your agent needs to get better over time, use Reflexion. If you need each output to be as good as possible, use Clarifier-Loop. If you need both, compose them.
-
-### Relationship to Self-Consistency
-
-Self-Consistency generates multiple independent outputs and selects the best one through voting or ranking. Clarifier-Loop generates one output and iteratively refines it. These approaches tackle quality improvement from opposite angles—parallel diversity versus sequential refinement.
-
-Which works better depends on the problem structure. For tasks with verifiable correct answers (like mathematical reasoning or code that must pass tests), Self-Consistency often outperforms Clarifier-Loop. Generating ten independent solutions and selecting the one that most frequently arrives at the same answer leverages wisdom-of-crowds effects. For tasks with subjective quality criteria (like documentation clarity or marketing copy effectiveness), Clarifier-Loop typically wins. There's no single "correct" documentation structure, but iterative refinement based on specific feedback can systematically improve clarity.
-
-Some production systems combine both patterns: generate three candidate drafts using Self-Consistency, evaluate all three, then use Clarifier-Loop to refine the highest-scoring candidate. This hybrid captures benefits of both diversity and refinement, at the cost of substantial computational overhead.
-
-### Relationship to Planner-Executor-Critic
-
-Planner-Executor-Critic (PEC) superficially resembles Clarifier-Loop—both have generator and evaluator roles, both involve iteration and feedback. However, they address different problems. PEC separates planning from execution, adding a critique layer to evaluate results and optionally replan. Clarifier-Loop doesn't distinguish planning from execution; it simply generates output and iteratively refines it.
-
-PEC shines for complex, multi-step tasks where planning quality determines success—like orchestrating API calls, managing multi-stage workflows, or coordinating multiple tools. Clarifier-Loop excels for quality-critical output generation where the task is clear but execution quality varies—like writing documentation, generating code, or composing responses.
-
-You can compose these patterns: use PEC to plan and execute a complex task, then use Clarifier-Loop to refine the final output. A research assistant might use PEC to plan a search strategy (what to search, which sources to prioritize, how to synthesize findings), execute the searches, and critique whether the plan found sufficient information. Once information gathering is complete, Clarifier-Loop refines the final research summary through iterative editing.
-
-### Composition with Chain-of-Thought
-
-Chain-of-Thought (CoT) prompting improves reasoning by having the model articulate its thinking process. Clarifier-Loop can incorporate CoT in both the generator and evaluator. A generator using CoT might explain its writing decisions: "I'll start with an overview because readers need context before details." An evaluator using CoT might articulate its assessment: "The introduction is clear (score: 9/10) because it defines all key terms before using them."
-
-This composition produces better results than either pattern alone. CoT helps the generator make more deliberate choices, producing higher-quality initial drafts. CoT helps the evaluator provide more insightful feedback, explaining not just what's wrong but why. The generator can then use the evaluator's reasoning to understand feedback more deeply, leading to more effective revisions.
-
-Production systems often implement this by including "reasoning" fields in both generation and evaluation prompts: "Before generating the document, briefly explain your approach. Before scoring the draft, explain your assessment of each quality dimension."
-
-### Alternatives and When to Choose Them
-
-Several patterns address quality improvement through different mechanisms, and choosing between them requires understanding their trade-offs.
-
-**Single-pass generation with more capable models** trades model cost for simplicity. Instead of using GPT-4o-mini with three-iteration refinement, use GPT-4o or Claude Opus with single-pass generation. If the more capable model produces sufficiently high quality on first try, you eliminate iteration complexity, reduce latency, and potentially even reduce costs (one call to an expensive model versus multiple calls to cheaper models).
-
-**Human-in-the-loop review** provides higher quality feedback than any automated evaluator but doesn't scale. For critical outputs produced infrequently—like regulatory filings, major announcements, or high-stakes communications—human review beats Clarifier-Loop. For outputs produced at scale—like customer support responses, code generation, or documentation—Clarifier-Loop's automation is essential.
-
-**Retrieval-Augmented Generation (RAG)** improves quality by grounding generation in retrieved examples rather than iterative refinement. If you have a corpus of high-quality past outputs, RAG can help the generator produce good output on first try by showing it relevant examples. This approach complements Clarifier-Loop—use RAG to improve initial draft quality, then use Clarifier-Loop to refine the RAG-enhanced output.
-
-**Fine-tuning** bakes quality improvements into model weights rather than achieving them through iteration. If you repeatedly perform the same type of task with consistent quality criteria, fine-tuning might be more efficient than running Clarifier-Loop for every instance. However, fine-tuning requires substantial training data, doesn't adapt quickly to changing requirements, and involves ongoing model management. Clarifier-Loop works immediately with off-the-shelf models and adapts instantly to new quality criteria.
-
-### Evolution and Progression
-
-Clarifier-Loop often emerges naturally in system evolution. Teams typically start with single-pass generation, observe quality issues, add basic evaluation, then gradually introduce refinement loops. This progression reflects growing sophistication: first make it work, then make it good.
-
-As systems mature, Clarifier-Loop often evolves toward more sophisticated variants. Simple two-iteration loops expand to include conditional iteration (continue refining only dimensions that need improvement), parallel refinement (multiple generators proposing different improvements), or hierarchical refinement (coarse-grained refinement followed by fine-grained polishing).
-
-Eventually, some teams move beyond Clarifier-Loop toward more automated approaches—Reflexion for learning across tasks, fine-tuning to internalize quality patterns, or adversarial training where the evaluator becomes increasingly sophisticated. These advanced patterns build on Clarifier-Loop's foundation, incorporating its core insight that iteration with feedback improves quality while addressing its limitations around cost and complexity.
-
----
-
-## References
-
-1. LangChain. *Evaluator-Optimizer Workflow.* https://blog.langchain.com/how-to-think-about-agent-frameworks/
-
-2. Google. *Agent Loop Patterns.* https://google.github.io/adk-docs/agents/workflow-agents/loop-agents/
-
-3. Anthropic. *Building Effective Agents.* https://www.anthropic.com/research/building-effective-agents
-
-4. Agent Development Patterns. *Clarifier-Loop.* https://www.philschmid.de/agentic-pattern
-
----
-
-*Pattern documented: 2025-10-19*
-*Format: Gang-of-Four Design Pattern*
-
----
-
-### 4.3.2 Modular Prompt Packs (Skills)
-
-# Modular Prompt Packs (Skills) Pattern
-
-## Pattern Name and Classification
-
-**Name:** Modular Prompt Packs (Skills)
-**Classification:** Modularity and Composition Pattern
-**Category:** Structural Pattern
-
----
-
-## Intent
-
-Enable reusable, composable, and portable agent capabilities through self-contained folders of instructions, examples, and resources that can be dynamically loaded and combined, allowing agents to specialize on-demand without retraining while maintaining consistency across platforms.
-
----
-
-## Also Known As
-
-- Skills Pattern
-- Prompt Modules
-- Capability Packs
-- Agent Skills
-- Dynamic Expertise Loading
-
----
-
-## Motivation
-
-### Problem Scenario
-
-You're building an AI assistant that needs to handle diverse tasks:
-- Excel spreadsheet manipulation
-- PowerPoint generation
-- Code review
-- Brand guideline enforcement
-- Customer support responses
-
-**Traditional approaches fail:**
-
-1. **Monolithic Prompts:**
-```yaml
-System: You are an assistant that can do Excel, PowerPoint,
-code review, brand guidelines, and customer support...
-[10,000 token mega-prompt that's hard to maintain]
-```text
-- Unwieldy
-- Hard to update
-- Cannot be shared
-- All or nothing loading
-
-2. **Separate Agents:**
-```text
-excel_agent = Agent(excel_instructions)
-ppt_agent = Agent(ppt_instructions)
-code_agent = Agent(code_instructions)
-...
-```text
-- Duplication across projects
-- No portability
-- Hard to compose
-- Reinventing the wheel
-
-### Solution
-
-Package capabilities as modular skills:
-
-```text
-/skills/
-├── excel-manipulation/
-│   ├── SKILL.md          # Instructions, examples
-│   ├── formulas.json     # Reference data
-│   └── examples/
-│       └── sample.xlsx
-├── powerpoint-generation/
-│   ├── SKILL.md
-│   └── templates/
-├── code-review/
-│   ├── SKILL.md
-│   └── checklist.md
-└── brand-guidelines/
-    ├── SKILL.md
-    ├── style-guide.pdf
-    └── examples.md
-```bash
-
-**Benefits:**
-- **Composable:** Load excel + brand-guidelines together
-- **Portable:** Same skill works across Claude.ai, Claude Code, API
-- **Efficient:** Progressive disclosure (only load when needed)
-- **Maintainable:** Update skill file, changes propagate everywhere
-- **Shareable:** Distribute skills across teams/projects
-
----
-
-## Applicability
-
-Use Modular Prompt Packs when:
-
-- **Multiple specialized capabilities needed:** Agent must handle diverse tasks
-- **Want reusability:** Same expertise across projects
-- **Team collaboration:** Share capabilities across developers
-- **Dynamic loading beneficial:** Only load what's needed
-- **Portable solutions:** Same code across platforms/contexts
-- **Maintainability important:** Centralize expertise management
-- **Combination valuable:** Skills stack together
-
-Do NOT use when:
-- **Single, simple task:** Overhead not justified
-- **Highly contextual:** Cannot be generalized
-- **Tightly coupled:** Skills cannot be separated
-- **Extremely dynamic:** Requirements change too fast to package
-
----
-
-## Structure
-
-### Skill Package Architecture
-
-```text
-skill-name/
-├── SKILL.md              # Required: Core definition
-│   ├── YAML Frontmatter  # Metadata
-│   │   ├── name          # Unique identifier
-│   │   └── description   # What skill does
-│   └── Markdown Body     # Instructions, examples
-├── resources/            # Optional: Supporting files
-│   ├── data.json
-│   ├── reference.pdf
-│   └── templates/
-├── examples/             # Optional: Demonstration files
-│   └── sample-output.xlsx
-└── scripts/              # Optional: Executable code
-    └── helper.py
-```yaml
-
-### SKILL.md Format
-
-```markdown
----
-name: skill-identifier
-description: Clear explanation of what this skill enables
----
-
-# Skill Name
-
-## What This Skill Does
-[Clear description]
-
-## When to Use
-[Situations where skill applies]
-
-## Instructions
-[Step-by-step guidance for agent]
-
-## Examples
-[Concrete demonstrations]
-
-## Important Notes
-[Edge cases, limitations, tips]
 ```
 
 ### System Integration
@@ -20648,7 +10890,6 @@ cat skills/api-documentation/SKILL.md
 ```
 
 ### Basic Skill Structure
-
 ```yaml
 # excel-manipulation/SKILL.md
 ---
@@ -20690,209 +10931,9 @@ Enables comprehensive Excel operations including:
 - Dates: MM/DD/YYYY or user preference
 - Currency: $ prefix, 2 decimals
 
-## Examples
 
-### Example 1: Sales Report
-```text
-| Product  | Q1 Sales | Q2 Sales | Total      |
-|----------|----------|----------|------------|
-| Widget A | 10000    | 12000    | =B2+C2     |
-| Widget B | 8000     | 9500     | =B3+C3     |
-| Total    | =SUM(B2:B3) | =SUM(C2:C3) | =SUM(D2:D3) |
-```text
+# ... (203 additional lines omitted for brevity) ...
 
-## Important Notes
-- Always validate formula syntax
-- Use absolute references ($A$1) when needed
-- Check for #DIV/0! errors
-- Confirm number formatting matches user needs
-```python
-
-### Skill Loader Implementation
-
-```python
-from typing import Dict, List, Optional
-from pathlib import Path
-import yaml
-
-class Skill:
-    """Represents a loaded skill."""
-
-    def __init__(self, name: str, description: str, content: str, resources_path: Path):
-        self.name = name
-        self.description = description
-        self.content = content  # Full markdown
-        self.resources_path = resources_path
-
-    @classmethod
-    def from_file(cls, skill_path: Path) -> 'Skill':
-        """Load skill from SKILL.md file."""
-        skill_md_path = skill_path / "SKILL.md"
-
-        if not skill_md_path.exists():
-            raise FileNotFoundError(f"No SKILL.md in {skill_path}")
-
-        with open(skill_md_path, 'r') as f:
-            content = f.read()
-
-        # Parse frontmatter
-        if content.startswith('---'):
-            parts = content.split('---', 2)
-            frontmatter = yaml.safe_load(parts[1])
-            markdown_body = parts[2].strip()
-        else:
-            raise ValueError(f"SKILL.md must start with YAML frontmatter")
-
-        return cls(
-            name=frontmatter['name'],
-            description=frontmatter['description'],
-            content=markdown_body,
-            resources_path=skill_path
-        )
-
-    def get_summary(self) -> str:
-        """Get brief summary for discovery (low token count)."""
-        return f"{self.name}: {self.description}"
-
-    def get_full_instructions(self) -> str:
-        """Get complete skill instructions."""
-        return f"# {self.name}\n\n{self.description}\n\n{self.content}"
-
-
-class SkillsRegistry:
-    """Manages available skills."""
-
-    def __init__(self, skills_dir: Path):
-        self.skills_dir = Path(skills_dir)
-        self.skills: Dict[str, Skill] = {}
-        self._load_all_skills()
-
-    def _load_all_skills(self):
-        """Load all skills from directory."""
-        for skill_path in self.skills_dir.iterdir():
-            if skill_path.is_dir() and (skill_path / "SKILL.md").exists():
-                try:
-                    skill = Skill.from_file(skill_path)
-                    self.skills[skill.name] = skill
-                except Exception as e:
-                    print(f"Warning: Failed to load {skill_path}: {e}")
-
-    def get_skill(self, name: str) -> Optional[Skill]:
-        """Get specific skill by name."""
-        return self.skills.get(name)
-
-    def find_relevant_skills(self, task: str, max_skills: int = 5) -> List[Skill]:
-        """Find skills relevant to task (simple keyword matching)."""
-        task_lower = task.lower()
-        relevant = []
-
-        for skill in self.skills.values():
-            # Simple relevance check: keyword matching
-            if any(word in task_lower for word in skill.name.split('-')):
-                relevant.append(skill)
-            elif any(word in task_lower for word in skill.description.lower().split()):
-                relevant.append(skill)
-
-        return relevant[:max_skills]
-
-    def list_skills(self) -> List[str]:
-        """List all available skill names."""
-        return list(self.skills.keys())
-
-
-class SkillsAgent:
-    """Agent with dynamic skill loading."""
-
-    def __init__(self, api_key: str, skills_dir: Path):
-        import anthropic
-        self.client = anthropic.Anthropic(api_key=api_key)
-        self.registry = SkillsRegistry(skills_dir)
-        self.loaded_skills: List[Skill] = []
-
-    def execute_with_skills(self, task: str, skill_names: List[str] = None) -> str:
-        """Execute task with specified skills (or auto-detect)."""
-
-        # Auto-detect skills if not specified
-        if skill_names is None:
-            relevant_skills = self.registry.find_relevant_skills(task)
-            print(f"Auto-detected skills: {[s.name for s in relevant_skills]}")
-        else:
-            relevant_skills = [
-                self.registry.get_skill(name)
-                for name in skill_names
-                if self.registry.get_skill(name)
-            ]
-
-        # Build prompt with skill instructions
-        prompt = self._build_prompt_with_skills(task, relevant_skills)
-
-        # Execute
-        response = self.client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=2048,
-            messages=[{"role": "user", "content": prompt}]
-        )
-
-        return response.content[0].text.strip()
-
-    def _build_prompt_with_skills(self, task: str, skills: List[Skill]) -> str:
-        """Build prompt with loaded skill instructions."""
-        parts = []
-
-        if skills:
-            parts.append("You have access to these specialized skills:\n")
-            for skill in skills:
-                parts.append(f"\n{'='*60}")
-                parts.append(skill.get_full_instructions())
-                parts.append('='*60 + "\n")
-
-            parts.append("Use the relevant skills above to complete this task.\n")
-
-        parts.append(f"Task: {task}")
-
-        return "\n".join(parts)
-
-
-# Usage Example
-def demo_skills():
-    """Demonstrate skills usage."""
-
-    # Assume skills are in /path/to/skills/
-    # skills/
-    # ├── excel-manipulation/
-    # │   └── SKILL.md
-    # ├── brand-guidelines/
-    # │   └── SKILL.md
-    # └── code-review/
-    #     └── SKILL.md
-
-    agent = SkillsAgent(
-        api_key="your-api-key",
-        skills_dir=Path("/path/to/skills")
-    )
-
-    # List available skills
-    print("Available skills:")
-    for skill_name in agent.registry.list_skills():
-        skill = agent.registry.get_skill(skill_name)
-        print(f"  - {skill.get_summary()}")
-
-    # Execute task with auto-detected skills
-    print("\n" + "="*60)
-    result = agent.execute_with_skills(
-        "Create an Excel sales report with Q1-Q4 data and totals"
-    )
-    print(result)
-
-    # Execute with explicitly loaded skills
-    print("\n" + "="*60)
-    result = agent.execute_with_skills(
-        "Review this Python code for best practices",
-        skill_names=["code-review"]
-    )
-    print(result)
-
-demo_skills()
 ```
 
 ---
@@ -21370,11 +11411,6 @@ Skills sit in the middle of this spectrum—more structured than monolithic prom
 
 ---
 
-*Pattern documented: 2025-10-19*
-*Format: Gang-of-Four Design Pattern*
-
----
-
 ### 4.3.3 Memory Patterns
 
 # Memory Patterns
@@ -21685,354 +11721,38 @@ long_chain = ConversationChain(llm=llm, memory=summary_memory)
 ---
 
 ## LangGraph Checkpointing
-
 ```python
+**Full implementation:** See [`../code/examples/advanced/langgraph_04_checkpointing.py`](../code/examples/advanced/langgraph_04_checkpointing.py)
+
+**Key excerpt (30 lines):**
+
 from langgraph.graph import StateGraph
 from langgraph.checkpoint.sqlite import SqliteSaver
 
-# Define state
-class State(TypedDict):
-    messages: List[str]
-    user_info: Dict[str, str]
 
-# Create graph with persistence
-memory = SqliteSaver.from_conn_string(":memory:")
+# ...
 
-graph = StateGraph(State)
-# ... add nodes ...
-
-app = graph.compile(checkpointer=memory)
-
-# Run with thread_id for persistence
-config = {"configurable": {"thread_id": "user-123"}}
-app.invoke({"messages": ["Hi"]}, config)
-app.invoke({"messages": ["What did I say?"]}, config)
-# Remembers previous messages
-```yaml
-
----
-
-## Implementation Variations
-
-Memory patterns can be implemented in several different ways, each suited to different application requirements and constraints. Understanding when to use each variation helps you design systems that balance performance, cost, and capability.
-
-### Episodic vs Semantic Memory
 
 Drawing inspiration from cognitive psychology, agent memory systems increasingly distinguish between episodic and semantic memory. This distinction, popularized by the CoALA (Cognitive Architectures for Language Agents) framework, provides a powerful organizing principle for long-term memory.
 
 **Episodic memory** stores sequences of past actions and experiences—the "how" of accomplishing tasks. When an agent successfully resolves a complex customer issue through a specific sequence of steps, that entire episode becomes a memory. In practice, episodic memory is often implemented through few-shot example prompting, where the agent retrieves relevant past experiences and includes them as examples in the prompt. This helps the agent learn from experience, adapting its behavior based on what worked before in similar situations.
 
-**Semantic memory**, in contrast, stores structured factual knowledge—the "what" of the world. This includes user preferences, extracted facts about entities, and generalized rules. Implementation typically involves using an LLM to extract information from conversations, storing it in a structured format, and retrieving it in future conversations to insert into the system prompt. A customer support agent might store in semantic memory that "User Alice prefers Python libraries over JavaScript" or "Company XYZ's account renewal date is March 15th."
+# ...
 
-The choice between these approaches depends on your application needs. Use episodic memory when the agent needs to learn procedures and patterns from past interactions—like a coding assistant that remembers successful debugging workflows. Use semantic memory when the agent needs to accumulate and recall discrete facts—like a personal assistant that remembers dietary restrictions or communication preferences. Many production systems implement both, creating a richer cognitive architecture.
-
-### Buffer-Based vs Database-Backed Memory
-
-The simplest memory implementation stores recent messages in an in-memory buffer. This works well for short sessions where conversation context fits comfortably within token limits. The ConversationBuffer pattern shown earlier exemplifies this approach—fast, simple, with no external dependencies. However, buffers are ephemeral; they disappear when the process ends, making them unsuitable for applications that need persistence across sessions.
-
-Database-backed memory solves this limitation by persisting conversation state to external storage. LangGraph's checkpointing system demonstrates this pattern effectively. For development, you might use SqliteSaver to store state in a local file. For production, PostgresSaver or RedisSaver provide the reliability and performance needed for multi-user systems. Redis-backed memory offers sub-millisecond latency for read and write operations, crucial for real-time conversational applications. PostgreSQL provides robust querying capabilities and transaction support, valuable when you need to analyze conversation patterns or ensure data consistency.
-
-Choose buffer-based memory for short-lived, single-session interactions where simplicity matters most—like a command-line tool that helps with a specific task then exits. Choose database-backed memory when conversations span multiple sessions, when multiple users need isolated memory spaces (using thread IDs), or when you need to analyze historical interactions. The overhead of database operations adds latency (typically 5-50ms per checkpoint), but this cost is negligible compared to LLM inference time in most applications.
-
-### Summarization-Based vs Retrieval-Based Memory
-
-As conversations grow longer, they eventually exceed token limits. Two strategies handle this: compression through summarization or selective retrieval through vector search.
-
-Summarization-based memory, as shown in the SummarizingMemory implementation, periodically condenses old messages into natural language summaries. When the buffer fills, the system asks the LLM to summarize earlier messages, keeps the summary, and discards the originals. This approach maintains a chronological narrative of the conversation while staying within token limits. The advantage is that summaries preserve temporal relationships and can capture subtle conversational dynamics. The disadvantage is information loss—details mentioned once may disappear in successive summarizations, and you pay LLM costs for each summarization step.
 
 Retrieval-based memory stores all messages (or facts extracted from them) in a vector database. When processing a new query, the system retrieves only the most semantically relevant past messages. This works particularly well for long-running agents where earlier conversations might suddenly become relevant. A coding assistant might retrieve a conversation from three weeks ago when the user mentions a similar bug pattern. The retrieval approach preserves all information indefinitely and retrieves only what's relevant, minimizing token usage. However, it requires vector database infrastructure and can miss important context if retrieval doesn't surface the right memories.
 
 In practice, hybrid approaches work best: maintain a buffer of very recent messages (always relevant), use summarization for medium-term context (past hour or session), and use retrieval for long-term memory (across sessions). This three-tier approach balances completeness, cost, and relevance.
 
----
+# ...
 
-## Consequences
-
-### Benefits
-- **Coherence:** Maintains conversation context
-- **Personalization:** Remembers user preferences
-- **Learning:** Accumulates knowledge over time
-- **Continuity:** Resumes tasks across sessions
-
-### Drawbacks
-- **Token usage:** Context grows with history
-- **Latency:** Retrieving/processing memory takes time
-- **Complexity:** Managing multiple memory layers
-- **Privacy:** Storing conversation data
-
----
-
-## Trade-off Analysis
-
-Memory patterns introduce significant architectural complexity to agent systems. Understanding the practical implications helps you make informed decisions about when and how to implement them.
-
-### Performance Implications
-
-Memory operations add latency to every interaction. In-memory buffers are fast—typically under 1ms to retrieve conversation history. Database-backed checkpointing adds 5-50ms depending on the backing store, with Redis at the low end and network-attached PostgreSQL at the high end. Vector-based retrieval can add 100-500ms for embedding generation and similarity search. Summarization requires an additional LLM call, adding 500-2000ms.
-
-These latencies compound. An agent using database checkpointing, episodic memory retrieval, and dynamic summarization might add 1-2 seconds per turn—noticeable in real-time conversations. Production systems mitigate this through parallelization (retrieve memories while generating embeddings), caching (semantic caching for repeated queries), and lazy loading (retrieve memories only when needed).
-
-Throughput also suffers. Each memory operation consumes system resources—database connections, vector search compute, LLM API quota. A naive implementation might serialize these operations, processing one conversation turn at a time. Production systems use connection pooling, batch operations, and async I/O to maintain high throughput under load.
-
-### Cost Considerations
-
-Memory patterns directly impact operational costs through multiple channels. Token costs grow linearly with conversation length—a 10-turn conversation with full history might use 5,000 tokens per turn, while a buffer-limited implementation uses only 1,000 tokens. Over millions of interactions, this difference becomes financially significant.
-
-Database storage costs accumulate over time. Storing full conversation histories for all users can generate terabytes of data. A customer support system with 100,000 monthly active users, averaging 20 conversations per user with 50 messages each, stores 100 million messages monthly. At typical database prices, this can cost thousands of dollars per month just for storage, not counting I/O operations.
-
-Embedding costs for retrieval-based memory add up quickly. Generating embeddings for every message to enable semantic retrieval might cost $0.0001 per message (using typical embedding API pricing). For the same customer support system, that's $10,000 monthly just for embeddings. Self-hosted embedding models reduce this cost dramatically but require infrastructure management.
-
-The cost-benefit calculation depends heavily on your application. A personal productivity assistant used by hundreds of users might justify full memory persistence. A viral consumer chatbot serving millions of casual users might use minimal memory (last 5 messages only) to control costs.
 
 ### Maintenance Burden
 
 Memory systems introduce operational complexity that engineering teams must maintain. Database-backed memory requires schema migrations, backup procedures, and monitoring. When you need to add a new field to conversation state, you must migrate existing data. When a database fails, you need recovery procedures.
 
-Debugging memory-enabled agents becomes significantly more complex. An agent that behaves incorrectly might be responding to a memory from three weeks ago that seems irrelevant. Reproducing bugs requires replaying entire conversation histories. Production systems need tooling to inspect memory state, visualize what the agent "knows," and manually edit memories when they contain errors.
+# ... (324 additional lines) ...
 
-Privacy and compliance introduce another maintenance dimension. Storing conversation data raises GDPR, CCPA, and other privacy concerns. You need mechanisms for users to view their data, delete it, and export it. You need retention policies to automatically purge old conversations. Medical and financial applications face additional regulatory requirements about data handling.
-
-### When NOT to Use This Pattern
-
-Not every agent needs memory. Single-turn question answering requires no memory—each query is independent. When the LLM's context window comfortably fits all necessary context (e.g., a code review tool that receives one file at a time), memory adds unnecessary complexity.
-
-Avoid memory when privacy concerns outweigh benefits. Some users explicitly don't want agents remembering their interactions. Medical consultation tools might deliberately forget conversations unless explicitly saved. Financial advice applications might avoid memory to prevent data breach liability.
-
-Skip memory when the cost doesn't justify the value. A marketing chatbot that handles simple FAQ queries probably doesn't need to remember that a user asked about pricing last week. The infrastructure, maintenance, and token costs of memory might exceed any engagement benefit.
-
-Finally, consider whether you're solving the right problem. If users complain that your agent "doesn't remember anything," the real issue might be that your agent doesn't extract and use information from earlier in the same conversation—a prompting problem, not a memory architecture problem. Start simple, add memory only when you've validated that it solves a real user need.
-
----
-
-## Known Uses
-
-Memory patterns appear throughout production AI systems, from consumer applications to enterprise platforms. Understanding how real systems implement memory provides valuable insights for your own designs.
-
-### ChatGPT and Claude
-
-OpenAI's ChatGPT introduced conversation history early, maintaining context within a conversation thread. In 2024, ChatGPT added a "Memory" feature that persists facts across conversations—a form of semantic long-term memory. Users can explicitly tell ChatGPT to remember something, or the system automatically extracts preferences from conversations. This memory informs future conversations, even weeks later.
-
-Anthropic's Claude implements conversation history within threads but deliberately avoids cross-conversation memory in the main product, emphasizing privacy and user control. Claude's context window—up to 200K tokens—reduces the need for summarization in many use cases, keeping full conversation history in context rather than compressing it.
-
-### LangChain and LangGraph
-
-LangChain's memory module provides multiple implementations suited to different needs. ConversationBufferMemory stores all messages, ideal for short conversations. ConversationSummaryMemory periodically summarizes older messages using an LLM call. ConversationEntityMemory tracks facts about specific entities mentioned in conversation, building a knowledge graph over time. These abstractions allow developers to swap memory implementations without changing application code.
-
-LangGraph takes a different approach with checkpointing. Rather than memory being a separate module, the entire graph state persists at each super-step. This enables time-travel debugging (replay from any checkpoint), human-in-the-loop workflows (pause for approval), and fault tolerance (restart from last successful step). Production systems use PostgresSaver or RedisSaver to persist checkpoints across server restarts and scale across multiple workers.
-
-### Replit and Cursor
-
-Replit's AI coding assistant remembers user preferences about libraries and frameworks. If you consistently use Python with FastAPI, Replit's agent will suggest FastAPI solutions by default. This episodic learning—observing patterns in your coding behavior—creates a personalized experience. The implementation likely combines usage analytics with explicit preference storage.
-
-Cursor, another AI-first code editor, maintains memory of your codebase changes over time. When you ask about a function, Cursor can recall when you last modified it, what changes you made, and why (if you provided context). This temporal memory of code evolution helps the agent provide more relevant suggestions.
-
-### Enterprise Customer Support
-
-Salesforce's Agentforce, deployed by companies like Fisher & Paykel, uses memory to handle customer support queries. The system maintains conversation history within a support session and retrieves relevant past cases from a knowledge base. When a customer contacts support, Agentforce retrieves their previous interactions, current account status, and similar resolved cases. This multi-layered memory (session context + customer history + case database) enables personalized, informed responses.
-
-Similarly, Shopify's Sidekick chatbot uses memory to maintain context about a merchant's store. When a merchant asks about order fulfillment, Sidekick knows which products are in stock, which shipping integrations are configured, and what questions the merchant asked yesterday about inventory management. This state awareness transforms generic chatbot responses into actionable, context-specific guidance.
-
-### DoorDash Delivery Support
-
-DoorDash's delivery support agent for "Dashers" (delivery drivers) implements sophisticated memory management. When a Dasher reports a problem, the system first condenses the current conversation to understand the core issue, then searches for similar resolved cases from the past, and finally generates a response grounded in both current context and historical solutions. This pattern combines short-term memory (current conversation), episodic memory (past similar cases), and semantic memory (general troubleshooting knowledge).
-
-### Redis and Vector Databases
-
-Infrastructure providers have built specialized memory backends for agent systems. Redis offers langgraph-checkpoint-redis for ultra-low-latency persistence, achieving sub-millisecond read/write times. This performance makes Redis ideal for real-time conversational agents where every millisecond of latency matters.
-
-Vector database providers like Pinecone, Weaviate, and Qdrant serve as long-term semantic memory for agent systems. These databases store millions of conversation snippets, user preferences, and extracted facts, retrieving the most relevant memories in under 100ms. Production deployments often combine Redis for hot, recent memory and vector databases for cold, historical memory.
-
-### Personal Productivity Assistants
-
-Tools like Motion, Reclaim, and calendar assistants use memory extensively. They remember your meeting preferences (morning vs afternoon), your working hours across time zones, your typical meeting duration for different types of calls, and which colleagues you meet with regularly. Over time, the assistant learns patterns and proactively suggests scheduling decisions aligned with your preferences. This learning relies on both episodic memory (observing your past scheduling choices) and semantic memory (storing explicit preferences you've stated).
-
-### Research and Academic Systems
-
-Recent research systems demonstrate advanced memory architectures. The Agent Workflow Memory system (Yu et al., 2025) implements a multi-tiered memory system inspired by human cognition. MemGPT introduces virtual memory management for agents, treating LLM context like RAM and external storage like a hard drive, paging relevant memories in and out of context as needed.
-
-These examples illustrate that memory is not a single pattern but a family of techniques, each addressing different aspects of agent state management. Production systems typically combine multiple memory types, creating layered architectures that balance immediate context, recent history, and long-term knowledge.
-
----
-
-## Related Patterns
-
-Memory patterns rarely stand alone. They compose with and relate to other agent patterns, creating richer system capabilities. Understanding these relationships helps you build more sophisticated architectures.
-
-### Memory and Vector Store RAG
-
-Vector Store RAG can be understood as a form of semantic long-term memory. Rather than storing conversation snippets, RAG stores domain knowledge—documentation, past support tickets, research papers. The retrieval mechanism is identical: embed a query, search for similar vectors, retrieve top-k results.
-
-Many production systems blur the line between memory and RAG. A customer support agent might maintain three memory layers: (1) current conversation buffer, (2) user's past conversations retrieved from a vector store, and (3) relevant documentation retrieved from a knowledge base. The architecture is the same—vector retrieval—but the content differs.
-
-This suggests a design pattern: implement a unified retrieval interface that can query multiple vector stores—one for conversation history, one for documentation, one for past successful resolutions. The agent receives a rich context blending its "memories" with external knowledge, making more informed decisions.
-
-### Memory and Routing
-
-Routing patterns (directing queries to specialized sub-agents) interact interestingly with memory. Should memory be global (shared across all sub-agents) or local (each sub-agent has its own memory)?
-
-Global memory ensures consistency—if the user mentions their preference once, all sub-agents know it. However, global memory can become cluttered with specialist context that's irrelevant to most sub-agents. Local memory keeps each specialist focused on its domain but risks asking users to repeat information.
-
-Production systems often implement hierarchical memory: a shared "core" memory containing user identity, preferences, and conversation flow, plus specialist memory for each sub-agent containing domain-specific context. The routing layer decides which memories to activate based on the query.
-
-### Memory and Reflexion
-
-The Reflexion pattern—where agents reflect on failures and improve their approach—relies fundamentally on memory. Without memory, the agent cannot recall what it tried before or why it failed. Reflexion adds a specific memory type: error traces and their analyses.
-
-A Reflexion-enabled agent maintains episodic memory of failed attempts, semantic memory of learned heuristics ("avoid approach X for problem type Y"), and meta-cognitive memory (awareness of its own limitations). This multi-layered memory enables genuine learning from experience, not just context maintenance.
-
-### Evolution Path: Simple to Complex
-
-Memory patterns follow a natural progression from simple to complex, allowing you to start minimal and add sophistication as needed.
-
-**Level 1: Stateless**—Each interaction is independent. Suitable for single-shot Q&A, classification tasks, or when the LLM's context window contains all necessary information.
-
-**Level 2: Session Buffer**—Maintain recent conversation history in memory during a session. Discard when the session ends. This handles most multi-turn conversations and is trivial to implement (see ConversationBuffer example).
-
-**Level 3: Persistent Buffer**—Store conversation history in a database, resume across sessions. Users can return hours or days later and continue where they left off. Requires database infrastructure but uses standard patterns.
-
-**Level 4: Summarization**—When conversations grow long, summarize older messages to stay within token limits while maintaining continuity. Adds LLM calls for summarization but supports indefinitely long conversations.
-
-**Level 5: Retrieval-Based Memory**—Store all conversation history, retrieve only relevant snippets using vector search. Scales to very long conversation histories and multiple simultaneous conversation threads per user.
-
-**Level 6: Structured Memory**—Extract entities, facts, and relationships into a knowledge graph or structured database. Query this structured memory alongside conversational memory. Enables complex reasoning about accumulated knowledge.
-
-**Level 7: Cognitive Architecture**—Implement episodic, semantic, and working memory as distinct systems, with meta-cognitive processes managing what to remember and forget. This mirrors human memory organization and supports advanced learning and adaptation.
-
-Most applications need only Levels 2-4. Advanced research systems and long-running personal assistants might justify Levels 5-7. Start at the simplest level that meets your requirements, and increase complexity only when you have evidence it's necessary.
-
-### Alternative Patterns
-
-When developers think "memory," they often mean several distinct capabilities that might be better addressed by alternative patterns.
-
-If you need to give the agent access to a large knowledge base, consider **Vector Store RAG** instead of memory. RAG retrieves relevant documents on-demand rather than trying to "remember" everything.
-
-If the agent needs to maintain state across a multi-step workflow, consider **Sequential Workflow** patterns with explicit state passing rather than relying on conversation memory. This makes the workflow more debuggable and testable.
-
-If you're trying to give the agent "knowledge" about how to perform tasks, consider the **Skills Pattern**—explicitly defined tools and capabilities—rather than hoping it learns from episodic memory. Structured skills are more reliable than learned behaviors.
-
-Memory is powerful, but it's not the solution to every state management challenge. Choose the pattern that most directly addresses your specific requirements.
-
----
-
-## Related Patterns
-
-- **Vector Store RAG:** Semantic memory retrieval
-- **Reflexion:** Uses memory of past attempts
-- **Sequential Workflow:** Maintains state across steps
-
----
-
-## References
-
-1. Yu et al. *Agent Workflow Memory.* ArXiv, 2025.
-2. LangChain. *Memory.* https://python.langchain.com/docs/modules/memory
-3. LangGraph. *Checkpointing.* https://langchain-ai.github.io/langgraph/how-tos/persistence/
-
----
-
-*Pattern documented: 2025-10-19*
-
----
-
-### 4.3.4 Vector Store RAG
-
-# Vector Store RAG Pattern
-
-## Pattern Name and Classification
-
-**Name:** Vector Store RAG (Retrieval-Augmented Generation)
-**Classification:** Knowledge Augmentation Pattern
-**Category:** Structural Pattern
-
----
-
-## Intent
-
-Enhance LLM responses with relevant external knowledge by retrieving contextually similar documents from a vector database, combining retrieval and generation for accurate, grounded answers.
-
----
-
-## Also Known As
-
-- RAG (Retrieval-Augmented Generation)
-- Semantic Search + Generation
-- Vector-Enhanced Prompting
-- Knowledge-Grounded Generation
-
----
-
-## Motivation
-
-### Problem
-
-LLMs have limitations:
-- **Knowledge cutoff:** No access to recent information
-- **Hallucination:** Generate plausible but incorrect facts
-- **Domain gaps:** Lack specialized/proprietary knowledge
-- **Context limits:** Cannot process entire knowledge bases
-
-### Solution
-
-```text
-User Query → Embedding → Vector Search → Retrieve Docs →
-             LLM(Query + Retrieved Docs) → Grounded Answer
-```text
-
-**Process:**
-1. Embed user query
-2. Search vector store for similar documents
-3. Retrieve top-k most relevant documents
-4. Augment prompt with retrieved context
-5. Generate answer grounded in retrieved facts
-
----
-
-## Structure
-
-### Components
-
-**Vector Store:**
-- Stores document embeddings
-- Performs similarity search
-- Returns relevant documents
-
-**Retriever:**
-- Converts queries to embeddings
-- Queries vector store
-- Ranks and filters results
-
-**Generator:**
-- Receives query + retrieved docs
-- Generates grounded response
-- Cites sources when possible
-
----
-
-## Implementation
-
-**Design approach:** Retrieval-Augmented Generation combines semantic search with LLM generation in a two-phase pipeline. First, the user query is embedded into a vector and compared against a pre-indexed document store to retrieve the k most similar passages. Second, these retrieved passages are injected into the LLM prompt as context, grounding the generation in factual knowledge. This architecture separates knowledge storage (vector database) from knowledge utilization (LLM reasoning), enabling dynamic knowledge updates without retraining models.
-
-**Key components:**
-- `VectorStore`: Manages document embeddings and performs similarity search using cosine distance
-- Embedding function: Converts text (queries, documents) into dense vector representations (e.g., using Voyage AI, OpenAI, or Claude's native embeddings)
-- `similarity_search()`: Retrieves top-k most semantically similar documents to a query vector
-- RAG prompt template: Structured prompt that presents retrieved context before the query, instructing the LLM to answer based on provided documents
-- Citation logic: Tracks which retrieved documents were used, enabling source attribution in responses
-
-**Design notes:**
-- Chunk size matters: too large (>1000 tokens) and retrieval precision suffers; too small (<200 tokens) and context is fragmented
-- Top-k selection trades off between context richness (higher k) and noise introduction (lower k); k=3-5 typically works well
-- Reranking improves results: after initial vector retrieval, use a cross-encoder or LLM to rerank passages by actual relevance
-- Hybrid search (vector + keyword) outperforms pure vector search for queries with specific entities or technical terms
-- Embedding model choice impacts quality significantly—domain-specific embeddings beat general-purpose for specialized corpora
-- Handle "not found" cases gracefully: when retrieved docs don't answer the query, the LLM should say "I don't have information on this" rather than hallucinate
-
-**Full implementation:** See `code/examples/14-vector-store-rag/basic_vector_store_rag.py`
-
-**Run it:**
-```bash
-cd code/examples/14-vector-store-rag
-python rag.py
 ```
 
 ### Core Implementation
@@ -22493,11 +12213,6 @@ Choose the pattern that most directly addresses your specific knowledge access n
 1. Lewis et al. *Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks.* NeurIPS, 2020.
 2. LangChain. *RAG.* https://python.langchain.com/docs/use_cases/question_answering/
 3. Anthropic. *Prompt Engineering for RAG.* https://docs.anthropic.com/claude/docs/
-
----
-
-*Pattern documented: 2025-10-19*
-
 
 ---
 
