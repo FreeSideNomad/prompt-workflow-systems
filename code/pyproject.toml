@@ -1,0 +1,37 @@
+[project]
+name = "prompt-workflow-examples"
+version = "1.0.0"
+description = "Working examples for Prompt-Driven Agent Workflows guide"
+requires-python = ">=3.10"
+dependencies = [
+    "anthropic>=0.39.0",
+    "openai>=1.54.0",
+    "python-dotenv>=1.0.0",
+    "pydantic>=2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.21.0",
+    "black>=23.0.0",
+    "ruff>=0.1.0",
+    "mypy>=1.5.0",
+]
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.black]
+line-length = 70
+target-version = ['py310']
+
+[tool.ruff]
+line-length = 70
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "examples"]
+python_files = "test_*.py"
+python_functions = "test_*"
